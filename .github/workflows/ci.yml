@@ -88,6 +88,9 @@ jobs:
             triple: x86_64-unknown-linux-gnu
           - os: macos-26
             triple: aarch64-apple-darwin
+          # GitHub-hosted macOS 27 image; host_platform.rs accepts 26 and 27.
+          - os: xcode-27
+            triple: aarch64-apple-darwin
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
