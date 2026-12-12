@@ -11,11 +11,14 @@
 #include "stack-probe.h"
 extern SIPTR ami_sdk_startup_entry(STRPTR,ULONG,struct ExecBase *);
 static SIPTR __attribute__((noinline)) entry_body(STRPTR argstr,ULONG argsize,struct ExecBase *sysBase) {
- if(!sysBase || !sysBase->ThisTask || (IPTR)sysBase->ThisTask->tc_SPUpper-(IPTR)sysBase->ThisTask->tc_SPLower!=131072)return 20;
- if(!compatible_exec(&sysBase->LibNode))return 20;
-#ifdef AMI_SDK_TESTING
+ if(!sysBase || !compatible_exec(&sysBase->LibNode))return 20;
+ /* FindTask(NULL), not ExecBase->ThisTask: an SMP kernel leaves that field
+    empty and keeps the running task per CPU. */
  SysBase=sysBase;
- if(ami_stack_prepare(sysBase->ThisTask))return 20;
+ struct Task *self=FindTask(NULL);
+ if(!self || (IPTR)self->tc_SPUpper-(IPTR)self->tc_SPLower!=131072)return 20;
+#ifdef AMI_SDK_TESTING
+ if(ami_stack_prepare(self))return 20;
 #endif
  if(argsize>4096 || (argsize && !argstr))return 10;
  /* Stock startup/stdio use DOS before sdk_begin. Open at zero minimum, inspect
