@@ -24,6 +24,13 @@ for tool in jq curl tar unzip shasum awk wc git; do command -v "$tool" >/dev/nul
 jq -e '.schema == "ami-rust-native-cargo-qualification-prerequisites-v1"' "$pins" >/dev/null
 jq -e --arg host "$host" --arg triple "$triple" '.schema == "ami-rust-native-cargo-consumer-inputs-v1" and .hosts[$host].rust_host_triple == $triple' "$inputs" >/dev/null
 
+# The previous application campaign remains reproducible from its recorded
+# revision. Its compiler cannot supply evidence for a new campaign.
+legacy_compiler_url=$(jq -er --arg host "$host" '.hosts[$host].llvm.url' "$inputs")
+case "$legacy_compiler_url" in
+  */aros-toolchain-v1-llvm11.*) fail 'LLVM 11 inputs are retired. Native Cargo qualification awaits the GNU compiler and C SDK from aros-toolchains.' ;;
+esac
+
 sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 size() { wc -c < "$1" | tr -d '[:space:]'; }
 verify() { [[ -f "$1" && ! -L "$1" && $(size "$1") == "$2" && $(sha "$1") == "$3" ]] || fail "input identity differs: $1"; }
