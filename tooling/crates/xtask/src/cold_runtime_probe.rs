@@ -4,12 +4,12 @@ const COLD_RUNTIME_ARCHIVE_SHA256: &str =
 const COLD_RUNTIME_ARCHIVE_URL: &str =
     "https://static.rust-lang.org/dist/2026-09-18/rustc-nightly-x86_64-unknown-linux-gnu.tar.xz";
 const COLD_RUNTIME_INPUTS_SHA256: &str =
-    "70ea2900ba0e61213c6636fe1ee1c9bb0666e975847aee5ee5dc52797b437162";
+    "98e9e5ee264e95cafa2cfe439d2299ea801a83c8c3b0a9666da18e28d0db82ed";
 
 #[test]
 fn cold_runtime_input_digest_matches_current_sdk_manifest() {
     let inputs = include_bytes!("../../../../release/ci-sdk-inputs.json");
-    assert_eq!(inputs.len(), 6451);
+    assert_eq!(inputs.len(), 5334);
     assert_eq!(sha256_bytes(inputs), COLD_RUNTIME_INPUTS_SHA256);
 }
 const COLD_RUNTIME_RUST_COMMIT: &str = "330d317121e16b5db8e5adc63595910528ff2ee7";

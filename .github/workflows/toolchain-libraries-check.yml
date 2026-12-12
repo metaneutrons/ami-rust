@@ -14,6 +14,7 @@ on:
       - .github/workflows/toolchain-libraries-check.yml
       - examples/std-*/**
       - host/std-aros/**
+      - release/aros-toolchains.json
       - release/rust-production-contract.json
       - targets/*.json
       - tools/build-std-examples.sh
@@ -82,18 +83,25 @@ jobs:
       - name: Acquire the immutable contract inputs
         env:
           HOST_KEY: ${{ matrix.host.key }}
+          MAINTAINER: ${{ runner.temp }}/lib-maintainer
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           acquired="$RUNNER_TEMP/lib-acquired"
           mkdir -m 700 "$acquired"
-          jq -r --arg host "$HOST_KEY" '
-            .inputs[] |
-            select(.hosts | index($host)) |
-            select(.source.url != null) |
-            [.role, .source.url, (.bytes|tostring), .sha256] | @tsv
-          ' release/rust-production-contract.json |
+          # Compilers, ABI-v1 C SDK and their source come from the aros-toolchains
+          # release in release/aros-toolchains.json; this refuses while it waits.
+          {
+            jq -r --arg host "$HOST_KEY" '
+              .inputs[] |
+              select(.hosts | index($host)) |
+              select(.source.url != null) |
+              [.role, .source.url, (.bytes|tostring), .sha256] | @tsv
+            ' release/rust-production-contract.json
+            "$MAINTAINER/target/release/ami-rust-xtask" aros-toolchains-inputs \
+              --repository "$GITHUB_WORKSPACE" --remote-tsv "$HOST_KEY"
+          } |
           while IFS=$'\t' read -r role url bytes digest; do
             case "$role" in *[!a-z0-9_-]*|'') exit 1 ;; esac
             case "$url" in

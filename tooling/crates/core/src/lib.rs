@@ -5,6 +5,7 @@ mod error;
 pub use error::{Refusal, Result};
 
 pub mod acquisition;
+pub mod aros_toolchains;
 /// Maintainer-only retained bare-target command readback.
 #[doc(hidden)]
 pub mod bare_target_record_validation;
@@ -16,19 +17,8 @@ pub mod compact;
 pub mod component_archive;
 pub mod component_install;
 pub mod compression;
-pub mod consumer_provision;
 pub mod consumer_session;
 pub mod consumer_source;
-pub mod csdk_ar;
-pub mod csdk_headers;
-pub mod csdk_metadata;
-pub mod csdk_nouveau;
-pub mod csdk_pack;
-pub mod csdk_patches;
-pub mod csdk_prefix_map;
-pub mod csdk_recipes;
-pub mod csdk_source;
-pub mod csdk_staging;
 pub mod digest;
 pub mod directory;
 pub mod elf;

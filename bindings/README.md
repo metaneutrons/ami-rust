@@ -10,11 +10,14 @@ The complete MUI class surface has a separate canonical model in
 public class hierarchy and per-symbol metadata do not all exist in the binary
 SDK headers.
 
-The current pinned inputs are the ABI-v1 Developer SDK derived from AROS-NX
-commit `e0d5e367d15cc7da4ebac8f9db17868756c79569` and the Deadwood ABI-v11
-2026.09 Development SDK from release commit
+The ABI-v1 inputs are the `pc-x86_64` SDK and the upstream AROS source of
+the aros-toolchains release named in
+[`release/aros-toolchains.json`](../release/aros-toolchains.json). The ABI-v11
+inputs are the Deadwood 2026.09 Development SDK and source at release commit
 `fbc242c1046cffb5e5827a4626ee62bdd45664e9`. `provenance.json` records the
-actual consulted header bytes by SHA-256.
+actual consulted header bytes by SHA-256. The committed ABI-v1 bindings still
+come from the SDK of release 0.2.0; they are regenerated when the manifest is
+pinned.
 
 Generation uses the repository's Rust 1.98.1 formatter. Set `RUSTFMT` to an
 equivalent executable when that toolchain is not the active rustup default.

@@ -192,9 +192,9 @@ fn produce(request: ProducerRequest) -> Result<()> {
         "collector",
     )?;
     let csdk = extract_input(
-        local(&plan, "portable-csdk-archive", &repository)?,
+        remote(&plan, &acquired_inputs, "abi1-csdk-archive")?,
         &extracted_root,
-        "portable-csdk",
+        "abi1-csdk",
     )?;
     let abi11_csdk = extract_input(
         local(&plan, "abi11-portable-csdk-archive", &repository)?,
@@ -233,8 +233,11 @@ fn produce(request: ProducerRequest) -> Result<()> {
         let sdk_parent = stage.join("stage").join(host_key);
         fs::create_dir_all(&sdk_parent)?;
         let sdk = sdk_parent.join("sdk");
-        let llvm_root = component_payload(&llvm.outer, "toolchain")?;
-        let csdk_root = component_payload(&csdk.outer, "Developer")?;
+        let llvm_root = component_payload(
+            &llvm.outer,
+            &archive_root(&plan, &format!("native-link-tools-{host_key}"))?,
+        )?;
+        let csdk_root = component_payload(&csdk.outer, &archive_root(&plan, "abi1-csdk-archive")?)?;
         let abi11_csdk_root = component_payload(&abi11_csdk.outer, "Developer")?;
         let collector_root = component_payload(
             &collector.outer,
@@ -581,6 +584,14 @@ fn remote<'a>(
     Ok((input, path))
 }
 
+fn archive_root(plan: &ProductionPlan, role: &str) -> Result<String> {
+    plan.inputs
+        .iter()
+        .find(|input| input.role == role)
+        .and_then(|input| input.archive_root.clone())
+        .ok_or_else(|| Refusal::new(format!("production input {role} names no archive root")))
+}
+
 fn local<'a>(
     plan: &'a ProductionPlan,
     role: &str,
@@ -781,7 +792,6 @@ fn materialize_cargo_component(
         ("project-third-party-notices", "THIRD_PARTY_NOTICES.md"),
         ("aros-apl-license", "APL-1.1.txt"),
         ("csdk-source-availability", "SOURCE-AVAILABILITY.md"),
-        ("csdk-portability-changes", "CSDK-CHANGES.md"),
         ("abi11-csdk-notes", "ABI11-CSDK.md"),
         ("sdk-api", "SDK-API.md"),
         ("license-review", "licence-review.json"),

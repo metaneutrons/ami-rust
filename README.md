@@ -56,7 +56,7 @@ Qualified development hosts:
 
 | Host | Architecture |
 | --- | --- |
-| macOS 26 | Apple Silicon |
+| macOS 26 or 27 | Apple Silicon |
 | Ubuntu 24.04 | x86-64 |
 | Ubuntu 24.04 | ARM64 |
 

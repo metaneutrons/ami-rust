@@ -27,7 +27,7 @@ Generate the committed model from local clones containing the pinned commits:
 ```sh
 cargo +1.98.1 xtask generate mui \
   --repository . \
-  --abi1-source /path/to/AROS-NX \
+  --abi1-source /path/to/AROS \
   --abi11-source /path/to/deadwood-AROS
 ```
 

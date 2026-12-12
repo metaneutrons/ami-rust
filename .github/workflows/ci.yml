@@ -88,6 +88,9 @@ jobs:
             triple: x86_64-unknown-linux-gnu
           - os: macos-26
             triple: aarch64-apple-darwin
+          # GitHub-hosted macOS 27 image; host_platform.rs accepts 26 and 27.
+          - os: xcode-27
+            triple: aarch64-apple-darwin
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -157,7 +160,7 @@ jobs:
             LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH=1791936000 \
             "$toolchain/bin/cargo" check --workspace --all-targets --locked --offline \
               --manifest-path tooling/Cargo.toml -j 2
-          for filter in production_contract toolchain_release; do
+          for filter in production_contract toolchain_release aros_toolchains; do
             env -i \
               HOME="$work/home" TMPDIR="$work/tmp" \
               PATH="$toolchain/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
@@ -174,6 +177,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          "$RUNNER_TEMP/ami-rust-ci/target/release/ami-rust-xtask" \
+            aros-toolchains-inputs --repository "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/ami-rust-ci/target/release/ami-rust-xtask" \
             toolchain-release-cutover check \
             --source-root "$GITHUB_WORKSPACE" \

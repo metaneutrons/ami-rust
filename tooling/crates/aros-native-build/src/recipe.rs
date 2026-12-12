@@ -10,6 +10,10 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+/// Clang resource directory of the LLVM component, relative to its root. It
+/// follows the compiler version that `release/aros-toolchains.json` pins.
+const CLANG_RESOURCE_DIR: &str = "lib/clang/11.0.0";
+
 /// A program and its exact argument vector, ready for an external supervisor.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CommandRecipe {
@@ -285,7 +289,8 @@ impl NativeBuildRecipe {
         arguments.push(
             self.paths
                 .toolchain_root
-                .join("lib/clang/11.0.0/lib/aros/libclang_rt.builtins-x86_64.a")
+                .join(CLANG_RESOURCE_DIR)
+                .join("lib/aros/libclang_rt.builtins-x86_64.a")
                 .into_os_string(),
         );
 
@@ -355,6 +360,19 @@ fn validate_explicit_path(path: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use std::ffi::OsStr;
+
+    #[test]
+    fn clang_resource_dir_follows_the_pinned_compiler() {
+        let manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../release/aros-toolchains.json")).unwrap();
+        if manifest["status"] == "PINNED" {
+            let version = manifest["compiler"]["version"].as_str().unwrap();
+            let major = version.split('.').next().unwrap();
+            assert_eq!(CLANG_RESOURCE_DIR, format!("lib/clang/{major}"));
+        } else {
+            assert_eq!(manifest["status"], "AWAITING_AROS_TOOLCHAINS_RELEASE");
+        }
+    }
 
     fn recipe(testing: bool) -> NativeBuildRecipe {
         NativeBuildRecipe {
