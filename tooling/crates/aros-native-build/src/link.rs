@@ -25,9 +25,14 @@ static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 pub fn link(arguments: &[OsString]) -> Result<()> {
     let parsed = parse(arguments)?;
     let (toolchain, objects) = load_native_objects(&parsed.native_objects)?;
+    let recipe = toolchain.recipe(
+        objects.abi,
+        parsed.native_objects.join("source"),
+        objects.testing,
+    );
     let executable = fs::canonicalize(std::env::current_exe()?)?;
     toolchain.verify_link_executable(&executable)?;
-    verify_native_objects(&parsed.native_objects, &objects)?;
+    verify_native_objects(&parsed.native_objects, &objects, recipe.compiler)?;
     check_object_toolchain(
         &toolchain,
         &objects.toolchain_root,
@@ -73,12 +78,6 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
     let map = staging.path.join("linked.map");
     let stripped = staging.path.join("linked.stripped");
 
-    let recipe = toolchain.recipe(
-        objects.abi,
-        parsed.native_objects.join("source"),
-        objects.testing,
-    );
-
     let collector = recipe.collector_spec_for_cargo(
         &parsed.native_objects,
         &parsed.rust_arguments,
@@ -104,7 +103,7 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
     // The output file is not touched until the private workspace is removed
     // and every immutable input is checked again.
     staging.cleanup()?;
-    verify_native_objects(&parsed.native_objects, &objects)?;
+    verify_native_objects(&parsed.native_objects, &objects, recipe.compiler)?;
     check_object_toolchain(
         &toolchain,
         &objects.toolchain_root,

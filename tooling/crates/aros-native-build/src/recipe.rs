@@ -109,7 +109,7 @@ impl CSourceUnit {
         }
     }
 
-    fn output_name(self) -> &'static str {
+    pub(crate) fn output_name(self) -> &'static str {
         match self {
             Self::Entry => "entry.o",
             Self::Sdk => "sdk.o",
@@ -118,6 +118,25 @@ impl CSourceUnit {
             Self::BindDiagnostics => "bind.o",
         }
     }
+}
+
+pub(crate) fn c_source_units(
+    abi: ArosAbi,
+    testing: bool,
+    compiler: NativeCompiler,
+) -> Vec<CSourceUnit> {
+    let mut units = Vec::new();
+    if abi == ArosAbi::Abi1 {
+        units.push(CSourceUnit::Entry);
+    }
+    units.extend([CSourceUnit::Sdk, CSourceUnit::Layout]);
+    if compiler == NativeCompiler::Llvm {
+        units.push(CSourceUnit::EhFrameStart);
+    }
+    if testing {
+        units.push(CSourceUnit::BindDiagnostics);
+    }
+    units
 }
 
 impl NativeBuildRecipe {
@@ -131,6 +150,11 @@ impl NativeBuildRecipe {
         if unit == CSourceUnit::BindDiagnostics && !self.testing {
             return Err(Refusal::new(
                 "diagnostic binding C unit is available only to testing builds",
+            ));
+        }
+        if unit == CSourceUnit::EhFrameStart && self.compiler == NativeCompiler::Gnu {
+            return Err(Refusal::new(
+                "GNU links use the collector's generated frame boundaries",
             ));
         }
         validate_explicit_path(&self.paths.source_root)?;
@@ -250,8 +274,12 @@ impl NativeBuildRecipe {
             native_objects.join("startup.o").into_os_string(),
             native_objects.join("sdk.o").into_os_string(),
             native_objects.join("layout.o").into_os_string(),
-            native_objects.join("eh-frame-start.o").into_os_string(),
         ]);
+        // GNU BFD discards the zero-sized marker. The collector supplies
+        // __eh_frame_start for GNU at the beginning of the merged frame table.
+        if self.compiler == NativeCompiler::Llvm {
+            arguments.push(native_objects.join("eh-frame-start.o").into_os_string());
+        }
         if self.testing {
             arguments.push(native_objects.join("bind.o").into_os_string());
         }
@@ -622,6 +650,14 @@ mod tests {
             .unwrap();
         assert_eq!(compile.program, Path::new("/target tools/x86_64-aros-gcc"));
         assert_eq!(compile.arguments[0], OsStr::new("--sysroot=/sdk root"));
+        assert_eq!(
+            c_source_units(gnu.abi, gnu.testing, gnu.compiler),
+            [CSourceUnit::Entry, CSourceUnit::Sdk, CSourceUnit::Layout]
+        );
+        assert!(
+            gnu.c_compile_spec_into(CSourceUnit::EhFrameStart, objects)
+                .is_err()
+        );
         let startup = gnu.startup_spec_into(objects).unwrap();
         assert_eq!(
             startup.program,
@@ -634,6 +670,12 @@ mod tests {
         let link = gnu
             .collector_spec_for_cargo(objects, &[], output, map)
             .unwrap();
+        assert!(
+            !link
+                .arguments
+                .iter()
+                .any(|arg| arg == "/objects/eh-frame-start.o")
+        );
         assert_eq!(
             strings(&link.arguments[link.arguments.len() - 3..]),
             [
