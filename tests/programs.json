@@ -1038,6 +1038,9 @@
               "MakeDir RAM:N",
               "MakeDir RAM:N/C",
               "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
               "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
               "Run >NIL: RAM:N/C/AROSTCP",
               "WaitForPort AROSTCP"
@@ -1053,6 +1056,9 @@
               "MakeDir RAM:N",
               "MakeDir RAM:N/C",
               "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
               "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
               "Run >NIL: RAM:N/C/AROSTCP",
               "WaitForPort AROSTCP"
@@ -1068,6 +1074,9 @@
               "MakeDir RAM:N",
               "MakeDir RAM:N/C",
               "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
               "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
               "Run >NIL: RAM:N/C/AROSTCP",
               "WaitForPort AROSTCP"
@@ -1083,6 +1092,9 @@
               "MakeDir RAM:N",
               "MakeDir RAM:N/C",
               "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
               "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
               "Run >NIL: RAM:N/C/AROSTCP",
               "WaitForPort AROSTCP"
@@ -1098,6 +1110,9 @@
               "MakeDir RAM:N",
               "MakeDir RAM:N/C",
               "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
               "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
               "Run >NIL: RAM:N/C/AROSTCP",
               "WaitForPort AROSTCP"

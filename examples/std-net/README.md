@@ -23,6 +23,10 @@ from a copy of the daemon and these files, which are enough for a stack with the
 The modes that need a stack start it first (their `before` lines in `tests/programs.json`): the files go to `RAM:N/db`,
 the daemon is copied to `RAM:N/C`, started with `Run`, and `WaitForPort AROSTCP` waits until it has made its port.
 
+A newer AROSTCP loads its parts (`netconfig.atcp`, `inet.prot`, `resolver.atcp` and others) from the directory `Libs`
+next to `C`. Without them it reports that it cannot read its configuration and makes no port. So the set-up also copies
+`SYS:System/Network/AROSTCP/Libs` to `RAM:N/Libs` when the image has that directory (the pinned ABI-v11 image has none).
+
 ## Modes and results
 
 | Mode | Checks | What it covers |
