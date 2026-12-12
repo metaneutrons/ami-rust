@@ -157,7 +157,7 @@ jobs:
             LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH=1791936000 \
             "$toolchain/bin/cargo" check --workspace --all-targets --locked --offline \
               --manifest-path tooling/Cargo.toml -j 2
-          for filter in production_contract toolchain_release; do
+          for filter in production_contract toolchain_release aros_toolchains; do
             env -i \
               HOME="$work/home" TMPDIR="$work/tmp" \
               PATH="$toolchain/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
@@ -174,6 +174,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          "$RUNNER_TEMP/ami-rust-ci/target/release/ami-rust-xtask" \
+            aros-toolchains-inputs --repository "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/ami-rust-ci/target/release/ami-rust-xtask" \
             toolchain-release-cutover check \
             --source-root "$GITHUB_WORKSPACE" \

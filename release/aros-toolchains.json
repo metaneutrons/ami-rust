@@ -1,0 +1,28 @@
+{
+  "schema": "ami-rust-aros-toolchains-inputs-v1",
+  "status": "AWAITING_AROS_TOOLCHAINS_RELEASE",
+  "producer": {
+    "repository": "metaneutrons/aros-toolchains",
+    "release": null
+  },
+  "upstream": {
+    "repository": "aros-development-team/AROS",
+    "commit": null
+  },
+  "compiler": {
+    "family": "llvm",
+    "version": "23.1.0",
+    "profile": "pc-x86_64",
+    "hosts": {
+      "linux-aarch64": null,
+      "linux-x86_64": null,
+      "macos-aarch64": null
+    }
+  },
+  "sdk": {
+    "target": "x86_64-unknown-aros-abi1",
+    "profile": "pc-x86_64",
+    "archive": null
+  },
+  "sources": null
+}

@@ -8,13 +8,6 @@
     "sha256": "2b7ae1e4e2d50e09e80312706032ee8409ff7ace5c7d4faa78c40dce2c58c86d"
   },
   "shared": {
-    "csdk": {
-      "kind": "repository-tar",
-      "path": "release/inputs/csdk.tar.xz",
-      "bytes": 5621776,
-      "sha256": "70cc3e45969c6e1eca7e4c5c2183429b88424f6c22c8ec6bb90e6cc70452ab87",
-      "archive_root": "Developer"
-    },
     "vendor": {
       "kind": "repository-tar",
       "path": "release/inputs/vendor.tar.xz",
@@ -67,13 +60,6 @@
           "lib/rustlib/manifest-rustc"
         ]
       },
-      "toolchain": {
-        "kind": "tar",
-        "url": "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.1.4/aros-toolchain-v1-llvm11.0.0-macos-aarch64-pc-x86_64.tar.xz",
-        "bytes": 26451000,
-        "sha256": "969d150761a2a999a43992660ab6c84d8ab07c1396ce49b17024bb5b08993342",
-        "archive_root": "toolchain"
-      },
       "collector": {
         "kind": "tar",
         "url": "https://github.com/metaneutrons/aros-tools/releases/download/v0.3.19/aros-tools-v0.3.19-aarch64-apple-darwin.tar.gz",
@@ -125,13 +111,6 @@
           "lib/rustlib/manifest-rustc"
         ]
       },
-      "toolchain": {
-        "kind": "tar",
-        "url": "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.1.4/aros-toolchain-v1-llvm11.0.0-linux-x86_64-pc-x86_64.tar.xz",
-        "bytes": 38647276,
-        "sha256": "9661c2a000893f811a2bb0c442d9121e74cb0a2743b8d541e121061713bcbcaf",
-        "archive_root": "toolchain"
-      },
       "collector": {
         "kind": "tar",
         "url": "https://github.com/metaneutrons/aros-tools/releases/download/v0.3.19/aros-tools-v0.3.19-x86_64-unknown-linux-gnu.tar.gz",
@@ -146,10 +125,5 @@
     "path": "release/native-reference.json",
     "sha256": "93894f48757802841e067fa31d6a1624a3d35a80060d2927670cecfc81c4544e",
     "basis_source_record_sha256": "8916ae5fd5d9403f1b0592555f0c26e474893a913a4fe925b66d8c4fd1aa2250"
-  },
-  "portable_csdk": {
-    "path": "release/portable-csdk/spec.json",
-    "bytes": 3662,
-    "sha256": "1b6f413082dc2ee087d91bc9838850a9f42f7f4a28829bfcb88d60ed1dacfdb3"
   }
 }

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/toolchain-*.yml
+      - release/aros-toolchains.json
       - release/rust-production-contract.json
       - release/rust-production-target-libraries.json
       - tooling/crates/core/src/production_contract.rs

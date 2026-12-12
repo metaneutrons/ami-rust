@@ -30,12 +30,7 @@ const HOSTS: [(&str, &str); 3] = [
 const REQUIRED_INPUTS: &[&str] = &[
     "abi11-portable-csdk-archive",
     "abi11-portable-csdk-member-inventory",
-    "csdk-corresponding-source",
-    "csdk-source-inventory",
-    "next-genmodule-patch-series",
-    "portable-csdk-archive",
-    "portable-csdk-member-inventory",
-    "portable-csdk-patch-series",
+    "aros-toolchains-inputs",
     "producer-vendor-archive",
     "producer-vendor-inventory",
     "rust-channel-manifest",
@@ -133,7 +128,7 @@ struct Host {
     artifact_suffix: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Input {
     role: String,
@@ -147,14 +142,14 @@ struct Input {
     archive: Option<ArchiveContract>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Source {
     path: Option<String>,
     url: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ArchiveContract {
     format: String,
@@ -219,6 +214,8 @@ pub struct ProductionContractSummary {
     pub inputs: usize,
     pub outputs: usize,
     pub portable_csdk_members: usize,
+    /// `PINNED` or `AWAITING_AROS_TOOLCHAINS_RELEASE`; see [`crate::aros_toolchains`].
+    pub aros_toolchains: &'static str,
     pub decision: &'static str,
 }
 
@@ -275,6 +272,10 @@ pub fn verify_production_contract(
     let manifest_sha256 = sha256_file(&manifest_path)?;
     let contract: ProductionContract = read_json(&manifest_path, JsonProfile::ProductionContract)?;
     let portable_csdk_members = verify_contract(repository_root, &contract)?;
+    let aros_toolchains = match crate::aros_toolchains::read(repository_root)? {
+        crate::aros_toolchains::Inputs::Pinned(_) => "PINNED",
+        crate::aros_toolchains::Inputs::Awaiting { .. } => "AWAITING_AROS_TOOLCHAINS_RELEASE",
+    };
     let mut hosts = contract
         .hosts
         .iter()
@@ -290,6 +291,7 @@ pub fn verify_production_contract(
         inputs: contract.inputs.len(),
         outputs: contract.outputs.len(),
         portable_csdk_members,
+        aros_toolchains,
         decision: "candidate contract verification only; production, signing and publication remain separate",
     })
 }
@@ -313,6 +315,9 @@ pub fn production_plan(
     let manifest_sha256 = sha256_file(&manifest_path)?;
     let contract: ProductionContract = read_json(&manifest_path, JsonProfile::ProductionContract)?;
     verify_contract(repository_root, &contract)?;
+    // The compilers, the ABI-v1 C SDK and their corresponding source come
+    // only from the aros-toolchains release that the manifest pins.
+    let aros_toolchains = crate::aros_toolchains::require_pinned(repository_root)?;
     let host = contract
         .hosts
         .iter()
@@ -335,6 +340,21 @@ pub fn production_plan(
             archive_format: input.archive.as_ref().map(|archive| archive.format.clone()),
             archive_root: input.archive.as_ref().map(|archive| archive.root.clone()),
         })
+        .chain(
+            aros_toolchains
+                .remote_inputs()
+                .into_iter()
+                .filter(|input| input.hosts.contains(&host_key))
+                .map(|input| ProductionInput {
+                    role: input.role,
+                    repository_path: None,
+                    url: Some(input.asset.url.clone()),
+                    bytes: input.asset.bytes,
+                    sha256: input.asset.sha256.clone(),
+                    archive_format: Some(input.asset.format.to_owned()),
+                    archive_root: Some(input.asset.archive_root.clone()),
+                }),
+        )
         .collect::<Vec<_>>();
     let outputs = contract
         .outputs
@@ -434,7 +454,10 @@ fn verify_contract(repository_root: &Path, contract: &ProductionContract) -> Res
     verify_rules(&contract.rules)?;
 
     let mut members = 0_usize;
-    for role in ["portable-csdk-archive", "abi11-portable-csdk-archive"] {
+    // The ABI-v1 C SDK is a release asset (see `crate::aros_toolchains`); only
+    // the ABI-v11 selection is a repository archive.
+    #[allow(clippy::single_element_loop)]
+    for role in ["abi11-portable-csdk-archive"] {
         let input = contract
             .inputs
             .iter()
@@ -591,6 +614,14 @@ fn verify_inputs(
         {
             return Err(Refusal::new("production input role or identity is invalid"));
         }
+        if input.role.starts_with("native-link-tools-")
+            || ["abi1-csdk-archive", "aros-toolchains-sources"].contains(&input.role.as_str())
+        {
+            return Err(Refusal::new(format!(
+                "production input {} belongs to release/aros-toolchains.json",
+                input.role
+            )));
+        }
         verify_host_scope(&input.hosts, known_hosts, "production input")?;
         if !license_ids.contains(&input.license_ref) {
             return Err(Refusal::new(
@@ -656,13 +687,7 @@ fn verify_inputs(
         }
     }
     for host in known_hosts {
-        for prefix in [
-            "rustc",
-            "host-rust-std",
-            "upstream-cargo",
-            "native-link-tools",
-            "collector",
-        ] {
+        for prefix in ["rustc", "host-rust-std", "upstream-cargo", "collector"] {
             let role = format!("{prefix}-{host}");
             if !roles.contains(&role) {
                 return Err(Refusal::new(format!(
@@ -968,12 +993,55 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "d0ed3dff9f8c7c5efbf93cf5958b347b2dfc16904b4e5e845a272ed3085bfc35"
+            "c49f58227090b27c9cedb7d696ba13bde7f72aed97f0011ac752dd51527715b0"
         );
-        assert_eq!(summary.inputs, 42);
+        assert_eq!(summary.inputs, 35);
         assert_eq!(summary.outputs, 19);
-        assert_eq!(summary.portable_csdk_members, 3049);
+        assert_eq!(summary.portable_csdk_members, 214);
+        assert_eq!(summary.aros_toolchains, "AWAITING_AROS_TOOLCHAINS_RELEASE");
         assert_eq!(summary.hosts.len(), 3);
+    }
+
+    #[test]
+    #[ignore = "requires the complete M7 repository input closure"]
+    fn production_waits_for_the_aros_toolchains_release() {
+        let error = production_plan(
+            &repository_root(),
+            Path::new("release/rust-production-contract.json"),
+            "linux-x86_64",
+            "0.3.0",
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("waits for an aros-toolchains release"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the complete M7 repository input closure"]
+    fn refuses_a_compiler_declared_outside_the_aros_toolchains_manifest() {
+        let root = repository_root();
+        let mut contract: ProductionContract = read_json(
+            &root.join("release/rust-production-contract.json"),
+            JsonProfile::ProductionContract,
+        )
+        .unwrap();
+        assert!(verify_contract(&root, &contract).is_ok());
+        let mut compiler = contract
+            .inputs
+            .iter()
+            .find(|input| input.role == "collector-linux-x86_64")
+            .unwrap()
+            .clone();
+        compiler.role = "native-link-tools-linux-x86_64".to_owned();
+        contract.inputs.push(compiler);
+        let error = verify_contract(&root, &contract).unwrap_err().to_string();
+        assert!(
+            error.contains("belongs to release/aros-toolchains.json"),
+            "{error}"
+        );
     }
 
     #[test]

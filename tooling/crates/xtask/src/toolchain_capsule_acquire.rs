@@ -162,11 +162,24 @@ fn acquire(options: Options) -> Result<Value> {
     let manifest_path = local_file(&source, MANIFEST_PATH)?;
     let manifest_raw = read_regular(&manifest_path, MAX_JSON_BYTES)?;
     verify_git_blob(&git, &source, MANIFEST_PATH, &manifest_raw, started)?;
-    let manifest: Manifest = serde_json::from_slice(&manifest_raw).map_err(|error| {
+    let mut manifest: Manifest = serde_json::from_slice(&manifest_raw).map_err(|error| {
         Refusal::new(format!(
             "source input manifest has an invalid shape: {error}"
         ))
     })?;
+    validate_manifest(&manifest)?;
+    // The corresponding source of the compilers and the ABI-v1 C SDK is the
+    // `sources` asset of the pinned aros-toolchains release.
+    let aros_toolchains = ami_rust_core::aros_toolchains::require_pinned(&source)?;
+    manifest
+        .source_inputs
+        .push(SourceInput::Download(DownloadInput {
+            role: "aros-toolchains-sources".to_owned(),
+            filename: aros_toolchains.sources.name.clone(),
+            bytes: aros_toolchains.sources.bytes,
+            sha256: aros_toolchains.sources.sha256.clone(),
+            url: aros_toolchains.sources.url.clone(),
+        }));
     validate_manifest(&manifest)?;
 
     let parent = output

@@ -99,22 +99,6 @@
     },
     {
       "archive": {
-        "format": "tar.xz",
-        "root": "toolchain"
-      },
-      "bytes": 26451000,
-      "hosts": [
-        "macos-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "role": "native-link-tools-macos-aarch64",
-      "sha256": "969d150761a2a999a43992660ab6c84d8ab07c1396ce49b17024bb5b08993342",
-      "source": {
-        "url": "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.1.4/aros-toolchain-v1-llvm11.0.0-macos-aarch64-pc-x86_64.tar.xz"
-      }
-    },
-    {
-      "archive": {
         "format": "tar.gz",
         "root": "aros-tools-v0.3.19-aarch64-apple-darwin"
       },
@@ -179,22 +163,6 @@
     },
     {
       "archive": {
-        "format": "tar.xz",
-        "root": "toolchain"
-      },
-      "bytes": 38647276,
-      "hosts": [
-        "linux-x86_64"
-      ],
-      "license_ref": "aros-sdk",
-      "role": "native-link-tools-linux-x86_64",
-      "sha256": "9661c2a000893f811a2bb0c442d9121e74cb0a2743b8d541e121061713bcbcaf",
-      "source": {
-        "url": "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.1.4/aros-toolchain-v1-llvm11.0.0-linux-x86_64-pc-x86_64.tar.xz"
-      }
-    },
-    {
-      "archive": {
         "format": "tar.gz",
         "root": "aros-tools-v0.3.19-x86_64-unknown-linux-gnu"
       },
@@ -255,22 +223,6 @@
       "sha256": "adff85d2e0c165b55ebf526c7af195affa46a476fa0a1b64c7a99ba120c3b254",
       "source": {
         "url": "https://static.rust-lang.org/dist/2026-09-18/cargo-nightly-aarch64-unknown-linux-gnu.tar.xz"
-      }
-    },
-    {
-      "archive": {
-        "format": "tar.xz",
-        "root": "toolchain"
-      },
-      "bytes": 35097912,
-      "hosts": [
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "role": "native-link-tools-linux-aarch64",
-      "sha256": "8d9be3b71eb02f60177c77ed62931caf4ebedd9c34b6ca9312b57157685c572e",
-      "source": {
-        "url": "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.1.4/aros-toolchain-v1-llvm11.0.0-linux-aarch64-pc-x86_64.tar.xz"
       }
     },
     {
@@ -360,12 +312,7 @@
       }
     },
     {
-      "archive": {
-        "format": "tar.xz",
-        "member_inventory": "release/portable-csdk/profile.json",
-        "root": "Developer"
-      },
-      "bytes": 5619304,
+      "bytes": 607,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -373,31 +320,15 @@
       ],
       "license_ref": "aros-sdk",
       "required_for": [
-        "sysroot",
-        "direct",
-        "rustup"
+        "native-link-tools",
+        "abi1-csdk",
+        "source-closure",
+        "notices"
       ],
-      "role": "portable-csdk-archive",
-      "sha256": "942417c7b82218f5704eba168922fc348dc0ce5c17a236139c3353775209b99b",
+      "role": "aros-toolchains-inputs",
+      "sha256": "c1b0fd88626e95051a5c1be52b723e0e36206cbb896c2d243a096f75ef761aff",
       "source": {
-        "path": "release/inputs/portable-csdk.tar.xz"
-      }
-    },
-    {
-      "bytes": 467692,
-      "hosts": [
-        "macos-aarch64",
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "required_for": [
-        "portable-csdk-admission"
-      ],
-      "role": "portable-csdk-member-inventory",
-      "sha256": "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
-      "source": {
-        "path": "release/portable-csdk/profile.json"
+        "path": "release/aros-toolchains.json"
       }
     },
     {
@@ -439,82 +370,6 @@
       "sha256": "032a73355932bad9221bfec55631d4f77eff0ca298ae379341bf7ec42a334850",
       "source": {
         "path": "release/abi11-csdk/profile.json"
-      }
-    },
-    {
-      "bytes": 3087,
-      "hosts": [
-        "macos-aarch64",
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "required_for": [
-        "source-closure",
-        "portability"
-      ],
-      "role": "portable-csdk-patch-series",
-      "sha256": "2ba73be8a78d79b471f7fafde9a43c6310a1a58efd18818e9e3d97ed7206c607",
-      "source": {
-        "path": "release/patches/portable-csdk/series.json"
-      }
-    },
-    {
-      "bytes": 1332,
-      "hosts": [
-        "macos-aarch64",
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "required_for": [
-        "source-closure",
-        "portability"
-      ],
-      "role": "next-genmodule-patch-series",
-      "sha256": "88cd83ca5136e9b5698e3cfe05b4ce0eb35573deefbda1fdb77c362b6b61c8b2",
-      "source": {
-        "path": "release/portable-csdk/next-genmodule/series.json"
-      }
-    },
-    {
-      "archive": {
-        "format": "tar.xz",
-        "root": "ami-rust-csdk-source"
-      },
-      "bytes": 103277840,
-      "hosts": [
-        "macos-aarch64",
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "required_for": [
-        "source-closure",
-        "notices"
-      ],
-      "role": "csdk-corresponding-source",
-      "sha256": "7e62e28fb025e31aacdd3b6a6d14cef7d76703eb59dbaca02f2e2b4de68c6914",
-      "source": {
-        "path": "release/csdk-source/csdk-corresponding-source.tar.xz"
-      }
-    },
-    {
-      "bytes": 11954128,
-      "hosts": [
-        "macos-aarch64",
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "required_for": [
-        "source-closure",
-        "notices"
-      ],
-      "role": "csdk-source-inventory",
-      "sha256": "4e616c8373ac1dc36e5a109953b13e971783abcff0358f24eb49d78f606ad689",
-      "source": {
-        "path": "release/csdk-source/manifest.json"
       }
     },
     {
@@ -635,7 +490,7 @@
       }
     },
     {
-      "bytes": 13026,
+      "bytes": 12355,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -648,7 +503,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "57b1462ab5258ba342fa75a52af52677513b6e4696f988948484cc03e511a86e",
+      "sha256": "9156133a31b4b6318e864156cf75537b8971fe121a4e1e615e3fa907799de05d",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -669,11 +524,11 @@
       "role": "aros-apl-license",
       "sha256": "825705f4b1240cf5b88f44ac745dc9d9ebaa71ac087e53bbd69a1c3064ceb9c8",
       "source": {
-        "path": "release/portable-csdk/APL-1.1.txt"
+        "path": "release/APL-1.1.txt"
       }
     },
     {
-      "bytes": 2633,
+      "bytes": 1463,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -686,28 +541,9 @@
         "notices"
       ],
       "role": "csdk-source-availability",
-      "sha256": "c7476c743551edfab589ee7adb9e1c5465fbbbbe8659adc0ad892ef1354f7df2",
+      "sha256": "cd00990da61f08f63ad19c67100eccf2f734811baed169cf8aa458814ed79c18",
       "source": {
-        "path": "release/portable-csdk/SOURCE-AVAILABILITY.md"
-      }
-    },
-    {
-      "bytes": 2317,
-      "hosts": [
-        "macos-aarch64",
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "required_for": [
-        "direct",
-        "rustup",
-        "notices"
-      ],
-      "role": "csdk-portability-changes",
-      "sha256": "e97411d19aafcf6a0d316d33b36aaa22f24d9e6924cd2e2c1ab3622e5d0b29b2",
-      "source": {
-        "path": "release/portable-csdk/CHANGES.md"
+        "path": "release/SOURCE-AVAILABILITY.md"
       }
     },
     {
@@ -825,11 +661,11 @@
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {
-      "bytes": 11954128,
-      "declaration": "AROS, collector and LLVM source/licence closure inventory",
+      "bytes": 607,
+      "declaration": "AROS, collector and LLVM licences: the corresponding source of the aros-toolchains release named there",
       "id": "aros-sdk",
-      "path": "release/csdk-source/manifest.json",
-      "sha256": "4e616c8373ac1dc36e5a109953b13e971783abcff0358f24eb49d78f606ad689"
+      "path": "release/aros-toolchains.json",
+      "sha256": "c1b0fd88626e95051a5c1be52b723e0e36206cbb896c2d243a096f75ef761aff"
     },
     {
       "bytes": 78712,
