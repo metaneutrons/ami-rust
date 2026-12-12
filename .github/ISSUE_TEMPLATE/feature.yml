@@ -29,5 +29,5 @@ body:
       options:
         - label: This proposal keeps normal Cargo as the application build interface.
           required: true
-        - label: This proposal does not require changes to AROS-NX or aros-tools.
+        - label: This proposal does not require changes to upstream AROS or aros-tools.
           required: true

@@ -7,7 +7,10 @@ Keep the public workflow close to upstream Rust:
 - do not add an `ami-rust` CLI, a Cargo wrapper, or a Python runtime path;
 - keep the initial targets at AROS x86-64 ABI-v1 and ABI-v11;
 - treat additional targets and native AROS-hosted Rust as separate work;
-- do not modify AROS-NX or aros-tools from this repository;
+- do not modify upstream AROS, aros-tools or aros-toolchains from this
+  repository; ABI-v1 compilers and C SDK come only from the aros-toolchains
+  release in `release/aros-toolchains.json`, built from vanilla upstream AROS,
+  never from a fork;
 - preserve pinned third-party inputs, notices, source archives, and narrow
   portability patches byte for byte unless the change explicitly requalifies
   them.
