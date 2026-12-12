@@ -13,6 +13,16 @@ use std::{
 /// Clang resource directory of the LLVM component, relative to its root. It
 /// follows the compiler version that `release/aros-toolchains.json` pins.
 const CLANG_RESOURCE_DIR: &str = "lib/clang/11.0.0";
+const GNU_RUNTIME_ARCHIVE: &str = "lib/gcc/x86_64-aros/16.2.0/libgcc.a";
+
+/// Compiler component whose inventory the caller has verified.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NativeCompiler {
+    /// Clang, LLVM binutils and compiler-rt.
+    Llvm,
+    /// GCC 16.2.0, GNU binutils and libgcc for ABI-v1.
+    Gnu,
+}
 
 /// A program and its exact argument vector, ready for an external supervisor.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -31,8 +41,7 @@ pub struct NativeRecipePaths {
     /// `tests/measurement/`). It is also mapped to `/ami-rust` in compiled
     /// objects through `-ffile-prefix-map`.
     pub source_root: PathBuf,
-    /// Root of the LLVM component: `bin/clang`, `bin/llvm-objcopy`,
-    /// `bin/llvm-strip` and the `libclang_rt.builtins` archive live below it.
+    /// Root of the verified compiler component, including its runtime archive.
     pub toolchain_root: PathBuf,
     /// Root of the C SDK for the selected ABI: `include/`, `lib/startup.o` and
     /// the libraries linked by the collector live below it.
@@ -47,6 +56,8 @@ pub struct NativeRecipePaths {
 pub struct NativeBuildRecipe {
     /// The verified input paths.
     pub paths: NativeRecipePaths,
+    /// Compiler family for the selected ABI.
+    pub compiler: NativeCompiler,
     /// The AROS ABI the commands are built for.
     pub abi: ArosAbi,
     /// Whether the qualification-only testing hooks are included: the
@@ -123,12 +134,20 @@ impl NativeBuildRecipe {
             ));
         }
         validate_explicit_path(&self.paths.source_root)?;
+        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(&self.paths.sdk_root)?;
         validate_explicit_path(native_objects)?;
 
+        let (compiler, target) = match self.compiler {
+            NativeCompiler::Llvm => ("bin/clang", OsString::from("--target=x86_64-unknown-aros")),
+            NativeCompiler::Gnu => (
+                "bin/x86_64-aros-gcc",
+                prefixed_path("--sysroot=", &self.paths.sdk_root, ""),
+            ),
+        };
         let mut arguments = vec![
-            OsString::from("--target=x86_64-unknown-aros"),
+            target,
             OsString::from("-D__AROS__=1"),
             OsString::from("-D__AROS_VERSION__=1"),
             OsString::from("-DAMIGA=1"),
@@ -165,7 +184,7 @@ impl NativeBuildRecipe {
         arguments.push(native_objects.join(unit.output_name()).into_os_string());
 
         Ok(CommandRecipe {
-            program: self.paths.toolchain_root.join("bin/clang"),
+            program: self.paths.toolchain_root.join(compiler),
             arguments,
         })
     }
@@ -173,6 +192,7 @@ impl NativeBuildRecipe {
     /// Describe startup symbol rewriting with an explicit native object
     /// directory. The directory is selected by the caller and need not exist.
     pub fn startup_spec_into(&self, native_objects: &Path) -> Result<CommandRecipe> {
+        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(&self.paths.sdk_root)?;
         validate_explicit_path(native_objects)?;
@@ -189,7 +209,10 @@ impl NativeBuildRecipe {
             native_objects.join("startup.o").into_os_string(),
         ]);
         Ok(CommandRecipe {
-            program: self.paths.toolchain_root.join("bin/llvm-objcopy"),
+            program: self.paths.toolchain_root.join(match self.compiler {
+                NativeCompiler::Llvm => "bin/llvm-objcopy",
+                NativeCompiler::Gnu => "bin/x86_64-aros-objcopy",
+            }),
             arguments,
         })
     }
@@ -204,6 +227,7 @@ impl NativeBuildRecipe {
         map: &Path,
     ) -> Result<CommandRecipe> {
         validate_explicit_path(&self.paths.sdk_root)?;
+        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(&self.paths.collector)?;
         validate_explicit_path(native_objects)?;
@@ -285,14 +309,21 @@ impl NativeBuildRecipe {
             ],
         };
         arguments.extend(libraries.iter().copied().map(OsString::from));
-        arguments.push(OsString::from("--end-group"));
-        arguments.push(
-            self.paths
-                .toolchain_root
-                .join(CLANG_RESOURCE_DIR)
-                .join("lib/aros/libclang_rt.builtins-x86_64.a")
-                .into_os_string(),
-        );
+        let end_group = OsString::from("--end-group");
+        let toolchain = &self.paths.toolchain_root;
+        match self.compiler {
+            NativeCompiler::Llvm => arguments.extend([
+                end_group,
+                toolchain
+                    .join(CLANG_RESOURCE_DIR)
+                    .join("lib/aros/libclang_rt.builtins-x86_64.a")
+                    .into_os_string(),
+            ]),
+            NativeCompiler::Gnu => arguments.extend([
+                toolchain.join(GNU_RUNTIME_ARCHIVE).into_os_string(),
+                end_group,
+            ]),
+        }
 
         Ok(CommandRecipe {
             program: self.paths.collector.clone(),
@@ -303,12 +334,16 @@ impl NativeBuildRecipe {
     /// Describe the frozen strip command with explicit input and output paths.
     /// Both paths are checked lexically and need not exist.
     pub fn strip_spec_for_paths(&self, input: &Path, output: &Path) -> Result<CommandRecipe> {
+        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(input)?;
         validate_explicit_path(output)?;
 
         Ok(CommandRecipe {
-            program: self.paths.toolchain_root.join("bin/llvm-strip"),
+            program: self.paths.toolchain_root.join(match self.compiler {
+                NativeCompiler::Llvm => "bin/llvm-strip",
+                NativeCompiler::Gnu => "bin/x86_64-aros-strip",
+            }),
             arguments: vec![
                 OsString::from("--strip-unneeded"),
                 OsString::from("--keep-symbol=__startup_entry"),
@@ -317,6 +352,15 @@ impl NativeBuildRecipe {
                 input.as_os_str().to_os_string(),
             ],
         })
+    }
+
+    fn validate_compiler(&self) -> Result<()> {
+        if self.compiler == NativeCompiler::Gnu && self.abi != ArosAbi::Abi1 {
+            return Err(Refusal::new(
+                "GNU native tools are available only for ABI-v1",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -369,11 +413,12 @@ mod tests {
             let version = manifest["compiler"]["version"].as_str().unwrap();
             let major = version.split('.').next().unwrap();
             assert_eq!(CLANG_RESOURCE_DIR, format!("lib/clang/{major}"));
-        } else {
-            // Waiting, or a GNU release, which this LLVM recipe does not link.
-            assert!(
-                manifest["status"] == "AWAITING_AROS_TOOLCHAINS_RELEASE"
-                    || manifest["compiler"]["family"] == "gnu"
+        }
+        if manifest["compiler"]["family"] == "gnu" {
+            let version = manifest["compiler"]["version"].as_str().unwrap();
+            assert_eq!(
+                GNU_RUNTIME_ARCHIVE,
+                format!("lib/gcc/x86_64-aros/{version}/libgcc.a")
             );
         }
     }
@@ -387,6 +432,7 @@ mod tests {
                 collector: PathBuf::from("/collector tools/bin/collect-aros"),
             },
             abi: ArosAbi::Abi1,
+            compiler: NativeCompiler::Llvm,
             testing,
         }
     }
@@ -561,6 +607,57 @@ mod tests {
                 "/Cargo native output/AMIRUST.stripped",
                 "/Cargo native output/AMIRUST.unstripped",
             ]
+        );
+    }
+
+    #[test]
+    fn gnu_abi1_uses_cross_tools_and_groups_libgcc_with_sdk_libraries() {
+        let objects = Path::new("/objects");
+        let output = Path::new("/output/AMIRUST");
+        let map = Path::new("/output/AMIRUST.map");
+        let mut gnu = recipe(false);
+        gnu.compiler = NativeCompiler::Gnu;
+        let compile = gnu
+            .c_compile_spec_into(CSourceUnit::Entry, objects)
+            .unwrap();
+        assert_eq!(
+            compile.program,
+            Path::new("/target tools/bin/x86_64-aros-gcc")
+        );
+        assert_eq!(compile.arguments[0], OsStr::new("--sysroot=/sdk root"));
+        let startup = gnu.startup_spec_into(objects).unwrap();
+        assert_eq!(
+            startup.program,
+            Path::new("/target tools/bin/x86_64-aros-objcopy")
+        );
+        assert_eq!(
+            startup.arguments[1],
+            OsStr::new("__startup_entry=ami_sdk_startup_entry")
+        );
+        let link = gnu
+            .collector_spec_for_cargo(objects, &[], output, map)
+            .unwrap();
+        assert_eq!(
+            strings(&link.arguments[link.arguments.len() - 3..]),
+            [
+                "-ldebug",
+                "/target tools/lib/gcc/x86_64-aros/16.2.0/libgcc.a",
+                "--end-group"
+            ]
+        );
+        let strip = gnu
+            .strip_spec_for_paths(output, Path::new("/output/AMIRUST.stripped"))
+            .unwrap();
+        assert_eq!(
+            strip.program,
+            Path::new("/target tools/bin/x86_64-aros-strip")
+        );
+
+        gnu.abi = ArosAbi::Abi11;
+        assert!(gnu.c_compile_spec_into(CSourceUnit::Sdk, objects).is_err());
+        assert!(
+            gnu.collector_spec_for_cargo(objects, &[], output, map)
+                .is_err()
         );
     }
 

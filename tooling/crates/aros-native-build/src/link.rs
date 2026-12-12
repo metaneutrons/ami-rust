@@ -82,6 +82,7 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
             collector: toolchain.collector().to_path_buf(),
         },
         abi: objects.abi,
+        compiler: crate::recipe::NativeCompiler::Llvm,
         testing: objects.testing,
     };
 

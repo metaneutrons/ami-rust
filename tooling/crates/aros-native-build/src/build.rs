@@ -246,6 +246,7 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
             collector: tc.collector().to_owned(),
         },
         abi,
+        compiler: crate::recipe::NativeCompiler::Llvm,
         testing: options.testing,
     };
     run_recipe(&recipe.startup_spec_into(&objects)?, tc.source_date_epoch())?;
