@@ -9,7 +9,6 @@ use crate::{
     Refusal, Result,
     build::{load_native_objects, run_collector_recipe, run_recipe, verify_native_objects},
     inputs::Toolchain,
-    recipe::{NativeBuildRecipe, NativeRecipePaths},
 };
 use std::{
     ffi::OsString,
@@ -74,17 +73,11 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
     let map = staging.path.join("linked.map");
     let stripped = staging.path.join("linked.stripped");
 
-    let recipe = NativeBuildRecipe {
-        paths: NativeRecipePaths {
-            source_root: parsed.native_objects.join("source"),
-            toolchain_root: toolchain.toolchain_root().to_path_buf(),
-            sdk_root: toolchain.sdk_root(objects.abi),
-            collector: toolchain.collector().to_path_buf(),
-        },
-        abi: objects.abi,
-        compiler: crate::recipe::NativeCompiler::Llvm,
-        testing: objects.testing,
-    };
+    let recipe = toolchain.recipe(
+        objects.abi,
+        parsed.native_objects.join("source"),
+        objects.testing,
+    );
 
     let collector = recipe.collector_spec_for_cargo(
         &parsed.native_objects,

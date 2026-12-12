@@ -1,7 +1,7 @@
 use crate::{
     Refusal, Result,
     inputs::Toolchain,
-    recipe::{ArosAbi, CSourceUnit, CommandRecipe, NativeBuildRecipe, NativeRecipePaths},
+    recipe::{ArosAbi, CSourceUnit, CommandRecipe},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -238,17 +238,7 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
     prepare_directory(&objects)?;
     let source_root = objects.join("source");
     stage_sources(&source_root)?;
-    let recipe = NativeBuildRecipe {
-        paths: NativeRecipePaths {
-            source_root,
-            toolchain_root: tc.toolchain_root().to_owned(),
-            sdk_root: tc.sdk_root(abi),
-            collector: tc.collector().to_owned(),
-        },
-        abi,
-        compiler: crate::recipe::NativeCompiler::Llvm,
-        testing: options.testing,
-    };
+    let recipe = tc.recipe(abi, source_root, options.testing);
     run_recipe(&recipe.startup_spec_into(&objects)?, tc.source_date_epoch())?;
     let mut units = vec![
         CSourceUnit::Sdk,
