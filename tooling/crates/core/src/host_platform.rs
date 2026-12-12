@@ -32,6 +32,10 @@ pub fn supported_host() -> Result<Host> {
     }
 }
 
+/// macOS product major versions on which the maintainer tooling runs.
+#[cfg(any(target_os = "macos", test))]
+const SUPPORTED_MACOS_MAJORS: [&str; 2] = ["26", "27"];
+
 #[cfg(any(target_os = "macos", test))]
 fn macos_profile(
     kernel_name: &str,
@@ -48,9 +52,10 @@ fn macos_profile(
         ));
     }
     let major = product_version.split('.').next().unwrap_or_default();
-    if major != "26" {
+    // 26 is the GitHub-hosted macos-26 runner, 27 the self-hosted runners.
+    if !SUPPORTED_MACOS_MAJORS.contains(&major) {
         return Err(Refusal::new(
-            "supported macOS host requires product major version 26",
+            "supported macOS host requires product major version 26 or 27",
         ));
     }
     Ok(Host::MacosAarch64)
@@ -306,6 +311,12 @@ mod tests {
             macos_profile("Darwin", "arm64", "aarch64", "26.0.0").unwrap(),
             Host::MacosAarch64
         );
+        assert_eq!(
+            macos_profile("Darwin", "arm64", "aarch64", "27.2.1").unwrap(),
+            Host::MacosAarch64
+        );
+        assert!(macos_profile("Darwin", "arm64", "aarch64", "28.0").is_err());
+        assert!(macos_profile("Darwin", "arm64", "aarch64", "2").is_err());
         assert!(macos_profile("FreeBSD", "arm64", "aarch64", "26.0.0").is_err());
         assert!(macos_profile("Darwin", "x86_64", "aarch64", "26.0.0").is_err());
         assert!(macos_profile("Darwin", "arm64", "x86_64", "26.0.0").is_err());

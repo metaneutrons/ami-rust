@@ -10,7 +10,7 @@ This page is the boundary of what ami-rust 0.2 supports. Anything not listed as 
 | Area | Supported in 0.2 |
 | --- | --- |
 | Target system | PC x86-64 AROS, in two ABI profiles: `x86_64-unknown-aros-abi1` (ABI-v1) and `x86_64-unknown-aros-abi11` (ABI-v11). See [targets and ABIs](/targets-and-abis/). |
-| Development hosts | macOS 26 on Apple Silicon, Ubuntu 24.04 on x86-64, Ubuntu 24.04 on ARM64. |
+| Development hosts | macOS 26 or 27 on Apple Silicon, Ubuntu 24.04 on x86-64, Ubuntu 24.04 on ARM64. |
 | Language surface | `no_std` and `alloc`. Allocation is available through `aros` when `entry!` installs `ExecAllocator`. A toolchain that ships `std` also supports an experimental `std`: files, paths, time, random numbers, the environment and threads, behind `#![feature(restricted_std)]`. See [Rust std](/std/) for the surface, the limits and the known issues. |
 | Toolchain use | Upstream `rustup` and ordinary Cargo. The SDK contains the matching compiler, Cargo, target libraries, a relocatable C SDK and the AROS link tools. |
 | Application APIs | Nine safe crates, `aros`, `aros-mui`, `aros-timer`, `aros-graphics`, `aros-intuition`, `aros-asl`, `aros-locale`, `aros-icon` and `aros-workbench`, with the same items on both ABI profiles. See [choosing and using the crates](/consumer-guide/) and [ABI differences](/reference/abi-differences/). |
