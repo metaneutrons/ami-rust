@@ -42,32 +42,22 @@ selected runtime scope; it is not a claim to review every host-tool dependency.
 
 ## Complete C-SDK prerequisites
 
-The complete C-SDK is a separately provisioned build prerequisite. The immutable
-original archive has SHA-256
-`70cc3e45969c6e1eca7e4c5c2183429b88424f6c22c8ec6bb90e6cc70452ab87`;
-the separately identified portable archive has SHA-256
-`942417c7b82218f5704eba168922fc348dc0ce5c17a236139c3353775209b99b`.
-The APL-covered source for both archives is available under APL 1.1 from
-<https://github.com/metaneutrons/ami-rust>, at the source commit recorded by
-`sdk/contract/sdk.json` after installation (or `contract/sdk.json` inside
-`sdk.tar.xz`). At that exact commit obtain:
+The ABI-v1 C SDK and the LLVM compilers are assets of one
+[aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release,
+built from unmodified upstream AROS at one exact commit;
+`release/aros-toolchains.json` names the release, the commit and every asset
+by size and SHA-256 digest. The APL-covered corresponding source, with the
+original APL, LGPL and vendor notices, is the `sources` asset of that release;
+read `release/SOURCE-AVAILABILITY.md` and `release/APL-1.1.txt`. ami-rust does
+not modify these files.
 
-- `release/csdk-source/csdk-corresponding-source.tar.xz`, SHA-256
-  `7e62e28fb025e31aacdd3b6a6d14cef7d76703eb59dbaca02f2e2b4de68c6914`;
-- its complete `release/csdk-source/manifest.json` inventory;
-- all four patches and `series.json` in `release/patches/portable-csdk/`;
-- `release/portable-csdk/CHANGES.md`, `SOURCE-AVAILABILITY.md` and `APL-1.1.txt`.
-
-The source capsule contains the full pinned AROS and aros-tools regular source
-trees, all 18 original vendor archives, generated inputs and frozen recipes.
-The dated changes identify the AROS Development Team lineage and source/build
-patches for relative header provenance, compiler diagnostic prefix mapping and
-relocatable libaom pkg-config metadata. The complete 2,835-file set is preserved;
-no finished binary or compiler metadata is rewritten to remove paths.
-All original APL, LGPL and vendor terms remain available with their sources.
-The distributor remains responsible for APL section 3.2 source availability;
-repository policy retains source for at least 12 months after the latest
-distribution of each covered version, including if a hosting provider changes.
+Releases up to and including 0.2.0 shipped a C SDK built in this repository.
+Its corresponding source is the `ami-rust-<version>-sources.tar.xz` asset of
+each GitHub release and the repository at the source commit recorded by
+`sdk/contract/sdk.json` after installation. The distributor remains
+responsible for APL section 3.2 source availability; repository policy retains
+source for at least 12 months after the latest distribution of each covered
+version, including if a hosting provider changes.
 
 The FreeType components of the separately provided C-SDK are based in part on
 the work of the FreeType Team. Portions are copyright © 1996–2026 The FreeType

@@ -6,7 +6,6 @@ mod cargo_vendor_overlay;
 mod consumer_observe;
 mod consumer_report;
 mod consumer_runtime;
-mod csdk_producer;
 mod mui_api_model;
 mod mui_safe_codegen;
 mod native_cargo_compare;
@@ -80,7 +79,7 @@ fn run() -> Result<()> {
         Some("native-cargo-qualification") => native_cargo_qualification::run(arguments),
         Some("native-cargo-compare") => native_cargo_compare::run(arguments),
         Some("cargo-repro-producer") => cargo_producer::run(arguments),
-        Some("csdk-producer") => csdk_producer::run(arguments),
+        Some("aros-toolchains-inputs") => run_aros_toolchains_inputs(arguments),
         Some("cargo-vendor-overlay") => cargo_vendor_overlay::run(arguments),
         Some("toolchain-release-inventory") => toolchain_release_inventory::run(arguments),
         Some("toolchain-release-capsules") => toolchain_release_capsules::run(arguments),
@@ -96,7 +95,7 @@ fn run() -> Result<()> {
         Some("qualification-command") => qualification_command::run(arguments),
         Some("native-prepare-interruption") => prepare_sigterm::run(arguments),
         _ => Err(Refusal::new(
-            "usage: ami-rust-xtask {generate mui|check mui|--cargo-plugin|--rc2-git-credential|cargo-storage-probe|cargo-storage-lifecycle-probe|cargo-storage-registry-probe|cargo-storage-nested-probe|cargo-storage-concurrent-gc-probe|cargo-storage-git-helper-probe|native-package-verify|native-consumer-observe|qualification-command|native-prepare-interruption|bare-target-libraries|native-prefix-compose|native-cargo-qualification|native-cargo-compare|cargo-repro-producer|csdk-producer|cargo-vendor-overlay|toolchain-producer|toolchain-release-inventory|toolchain-release-capsules|toolchain-release-cutover|toolchain-capsule-acquire|toolchain-publisher-finalize|toolchain-sign} OPTIONS; composition does not accept a release",
+            "usage: ami-rust-xtask {generate mui|check mui|--cargo-plugin|--rc2-git-credential|cargo-storage-probe|cargo-storage-lifecycle-probe|cargo-storage-registry-probe|cargo-storage-nested-probe|cargo-storage-concurrent-gc-probe|cargo-storage-git-helper-probe|native-package-verify|native-consumer-observe|qualification-command|native-prepare-interruption|bare-target-libraries|native-prefix-compose|native-cargo-qualification|native-cargo-compare|cargo-repro-producer|aros-toolchains-inputs|cargo-vendor-overlay|toolchain-producer|toolchain-release-inventory|toolchain-release-capsules|toolchain-release-cutover|toolchain-capsule-acquire|toolchain-publisher-finalize|toolchain-sign} OPTIONS; composition does not accept a release",
         )),
     }
 }
@@ -219,5 +218,75 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
         .open(path)?;
     file.write_all(bytes)?;
     file.sync_all()?;
+    Ok(())
+}
+
+/// `aros-toolchains-inputs --repository DIR [--require-pinned | --remote-tsv HOST]`
+/// checks `release/aros-toolchains.json` and reports whether it waits for a
+/// release. `--remote-tsv HOST` prints the release assets that HOST acquires,
+/// one `role url bytes sha256` row each, and refuses while the manifest waits.
+fn run_aros_toolchains_inputs(arguments: impl Iterator<Item = OsString>) -> Result<()> {
+    use ami_rust_core::aros_toolchains::{self, HOSTS, Inputs};
+    const USAGE: &str =
+        "usage: aros-toolchains-inputs --repository DIR [--require-pinned | --remote-tsv HOST]";
+    let mut repository = None;
+    let mut require_pinned = false;
+    let mut remote_host = None;
+    let mut arguments = arguments;
+    while let Some(key) = arguments.next() {
+        match key.to_str() {
+            Some("--repository") if repository.is_none() => {
+                repository = Some(PathBuf::from(
+                    arguments.next().ok_or_else(|| Refusal::new(USAGE))?,
+                ));
+            }
+            Some("--require-pinned") if !require_pinned => require_pinned = true,
+            Some("--remote-tsv") if remote_host.is_none() => {
+                let host = arguments.next().ok_or_else(|| Refusal::new(USAGE))?;
+                let host = host
+                    .to_str()
+                    .filter(|host| HOSTS.contains(host))
+                    .ok_or_else(|| Refusal::new("--remote-tsv names an unknown host"))?
+                    .to_owned();
+                remote_host = Some(host);
+            }
+            _ => return Err(Refusal::new(USAGE)),
+        }
+    }
+    if require_pinned && remote_host.is_some() {
+        return Err(Refusal::new(USAGE));
+    }
+    let repository = repository.ok_or_else(|| Refusal::new(USAGE))?;
+    let inputs = aros_toolchains::read(&fs::canonicalize(repository)?)?;
+    if let Some(host) = remote_host {
+        let pinned = inputs.require_pinned()?;
+        let mut out = std::io::stdout().lock();
+        for input in pinned.remote_inputs() {
+            if input.hosts.contains(&host.as_str()) {
+                writeln!(
+                    out,
+                    "{}\t{}\t{}\t{}",
+                    input.role, input.asset.url, input.asset.bytes, input.asset.sha256
+                )?;
+            }
+        }
+        return Ok(());
+    }
+    match inputs {
+        Inputs::Pinned(pinned) => println!(
+            "{}: PINNED aros-toolchains {} from upstream AROS {}",
+            aros_toolchains::MANIFEST_PATH,
+            pinned.release,
+            pinned.upstream_commit
+        ),
+        inputs @ Inputs::Awaiting { .. } if require_pinned => {
+            inputs.require_pinned()?;
+        }
+        Inputs::Awaiting { missing } => println!(
+            "{}: AWAITING_AROS_TOOLCHAINS_RELEASE ({} inputs missing)",
+            aros_toolchains::MANIFEST_PATH,
+            missing.len()
+        ),
+    }
     Ok(())
 }

@@ -256,8 +256,25 @@ fn check(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
     let version = take_string(&mut options, "--version")?;
     let output = fresh_file_path(take_path(&mut options, "--output")?)?;
     let summary = verify_production_contract(&source, &contract)?;
+    // While release/aros-toolchains.json waits for a release, every production
+    // plan must refuse for exactly that reason; once it is pinned, every plan
+    // must be admitted.
+    let awaiting = summary.aros_toolchains != "PINNED";
     for host in HOSTS {
-        let _ = production_plan(&source, &contract, host, &version)?;
+        match production_plan(&source, &contract, host, &version) {
+            Ok(_) if !awaiting => {}
+            Err(error)
+                if awaiting
+                    && error
+                        .to_string()
+                        .contains("waits for an aros-toolchains release") => {}
+            Ok(_) => {
+                return Err(Refusal::new(
+                    "production plan was admitted while aros-toolchains inputs wait",
+                ));
+            }
+            Err(error) => return Err(error),
+        }
     }
     let workflow_root = source.join(".github/workflows");
     for (name, command) in WORKFLOWS {
