@@ -318,6 +318,16 @@ pub fn production_plan(
     // The compilers, the ABI-v1 C SDK and their corresponding source come
     // only from the aros-toolchains release that the manifest pins.
     let aros_toolchains = crate::aros_toolchains::require_pinned(repository_root)?;
+    // The link recipe of aros-native-build drives clang, the LLVM tools and
+    // libclang_rt.builtins. A GNU release is pinned first; its recipe (GCC,
+    // binutils, libgcc) is written against the first GNU pc-x86_64 package.
+    if aros_toolchains.compiler_family != crate::aros_toolchains::CompilerFamily::Llvm {
+        return Err(Refusal::new(format!(
+            "the ABI-v1 link recipe supports the llvm compiler family only; {} is pinned in {}",
+            aros_toolchains.compiler_family.name(),
+            crate::aros_toolchains::MANIFEST_PATH
+        )));
+    }
     let host = contract
         .hosts
         .iter()
@@ -993,7 +1003,7 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "c49f58227090b27c9cedb7d696ba13bde7f72aed97f0011ac752dd51527715b0"
+            "b9e762da97cc2daede922c5dc519e76a721ba7939c68a8684f555178f5f05a4d"
         );
         assert_eq!(summary.inputs, 35);
         assert_eq!(summary.outputs, 19);

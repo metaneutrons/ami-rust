@@ -10,8 +10,8 @@
     "commit": null
   },
   "compiler": {
-    "family": "llvm",
-    "version": "23.1.0",
+    "family": "gnu",
+    "version": "16.2.0",
     "profile": "pc-x86_64",
     "hosts": {
       "linux-aarch64": null,
