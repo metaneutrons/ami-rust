@@ -48,7 +48,8 @@ static const size_t c_timer_layout[]={
 size_t sdk_timer_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_timer_layout)/sizeof(*c_timer_layout);
  if(cap<count || !out)return count;
- for(size_t i=0;i<count;i++)out[i]=c_timer_layout[i];return count;
+ for(size_t i=0;i<count;i++)out[i]=c_timer_layout[i];
+ return count;
 }
 /* The window and event records of the bridge and the tag, IDCMP and message
    code values the Rust window API relies on. */
@@ -65,7 +66,8 @@ static const size_t c_intui_layout[]={
 size_t sdk_intui_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_intui_layout)/sizeof(*c_intui_layout);
  if(cap<count || !out)return count;
- for(size_t i=0;i<count;i++)out[i]=c_intui_layout[i];return count;
+ for(size_t i=0;i<count;i++)out[i]=c_intui_layout[i];
+ return count;
 }
 /* The asl.library file requester: the bridge's view of the FileRequester and
    the tags the Rust requester builder uses. The pinned ABI-v11 C SDK has no
@@ -105,7 +107,8 @@ static const size_t c_asl_layout[]={
 size_t sdk_asl_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_asl_layout)/sizeof(*c_asl_layout);
  if(cap<count || !out)return count;
- for(size_t i=0;i<count;i++)out[i]=c_asl_layout[i];return count;
+ for(size_t i=0;i<count;i++)out[i]=c_asl_layout[i];
+ return count;
 }
 /* locale.library: the catalog tags and string numbers the Rust API uses. The
    pinned ABI-v11 C SDK has no locale header; its values are those of the
@@ -133,7 +136,8 @@ static const size_t c_locale_layout[]={
 size_t sdk_locale_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_locale_layout)/sizeof(*c_locale_layout);
  if(cap<count || !out)return count;
- for(size_t i=0;i<count;i++)out[i]=c_locale_layout[i];return count;
+ for(size_t i=0;i<count;i++)out[i]=c_locale_layout[i];
+ return count;
 }
 /* Disk object types, application message types and the records of the icon
    and Workbench part of the bridge. The pinned ABI-v11 C SDK has no workbench
@@ -163,12 +167,14 @@ static const size_t c_wb_layout[]={
 size_t sdk_wb_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_wb_layout)/sizeof(*c_wb_layout);
  if(cap<count || !out)return count;
- for(size_t i=0;i<count;i++)out[i]=c_wb_layout[i];return count;
+ for(size_t i=0;i<count;i++)out[i]=c_wb_layout[i];
+ return count;
 }
 size_t sdk_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_layout)/sizeof(*c_layout);
  if(cap<count || !out)return count;
- for(size_t i=0;i<count;i++)out[i]=c_layout[i];return count;
+ for(size_t i=0;i<count;i++)out[i]=c_layout[i];
+ return count;
 }
 
 uint64_t sdk_scalar(int32_t s,uint32_t u,uintptr_t p,uint64_t w,size_t n) {
