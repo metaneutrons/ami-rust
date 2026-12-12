@@ -142,7 +142,7 @@ impl NativeBuildRecipe {
         let (compiler, target) = match self.compiler {
             NativeCompiler::Llvm => ("bin/clang", OsString::from("--target=x86_64-unknown-aros")),
             NativeCompiler::Gnu => (
-                "bin/x86_64-aros-gcc",
+                "x86_64-aros-gcc",
                 prefixed_path("--sysroot=", &self.paths.sdk_root, ""),
             ),
         };
@@ -211,7 +211,7 @@ impl NativeBuildRecipe {
         Ok(CommandRecipe {
             program: self.paths.toolchain_root.join(match self.compiler {
                 NativeCompiler::Llvm => "bin/llvm-objcopy",
-                NativeCompiler::Gnu => "bin/x86_64-aros-objcopy",
+                NativeCompiler::Gnu => "x86_64-aros-objcopy",
             }),
             arguments,
         })
@@ -342,7 +342,7 @@ impl NativeBuildRecipe {
         Ok(CommandRecipe {
             program: self.paths.toolchain_root.join(match self.compiler {
                 NativeCompiler::Llvm => "bin/llvm-strip",
-                NativeCompiler::Gnu => "bin/x86_64-aros-strip",
+                NativeCompiler::Gnu => "x86_64-aros-strip",
             }),
             arguments: vec![
                 OsString::from("--strip-unneeded"),
@@ -620,15 +620,12 @@ mod tests {
         let compile = gnu
             .c_compile_spec_into(CSourceUnit::Entry, objects)
             .unwrap();
-        assert_eq!(
-            compile.program,
-            Path::new("/target tools/bin/x86_64-aros-gcc")
-        );
+        assert_eq!(compile.program, Path::new("/target tools/x86_64-aros-gcc"));
         assert_eq!(compile.arguments[0], OsStr::new("--sysroot=/sdk root"));
         let startup = gnu.startup_spec_into(objects).unwrap();
         assert_eq!(
             startup.program,
-            Path::new("/target tools/bin/x86_64-aros-objcopy")
+            Path::new("/target tools/x86_64-aros-objcopy")
         );
         assert_eq!(
             startup.arguments[1],
@@ -648,10 +645,7 @@ mod tests {
         let strip = gnu
             .strip_spec_for_paths(output, Path::new("/output/AMIRUST.stripped"))
             .unwrap();
-        assert_eq!(
-            strip.program,
-            Path::new("/target tools/bin/x86_64-aros-strip")
-        );
+        assert_eq!(strip.program, Path::new("/target tools/x86_64-aros-strip"));
 
         gnu.abi = ArosAbi::Abi11;
         assert!(gnu.c_compile_spec_into(CSourceUnit::Sdk, objects).is_err());
