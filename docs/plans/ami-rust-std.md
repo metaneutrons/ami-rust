@@ -385,3 +385,14 @@ milestone; the three-host matrix runs at STD-M8.
   - **Pins stay per host and per ABI** (six files), and a pin file comes from a build, never from a hand edit. A
     workflow builds the libraries on the three hosts for every change that can alter them, compares them with the
     pins and uploads the file to commit when they differ.
+- 2026-11-10: The maintainer decided at STD-M8, after STD-M5 and STD-M6 had been implemented (STD-M6 merged in #141,
+  STD-M5 in draft #143 with passing checks):
+  - STD-M5 (networking) and STD-M6 (processes) are **part of the first `std` release**. This reverses the deferral of
+    2026-11-02, which was made before either was built. Their limits are documented as `Unsupported` items on the
+    `std` page.
+  - The first `std` release is **version 0.3.0**.
+  - #131 (ABI-v1 memory loss per run), #132 (ABI-v1 page fault after repeated runs of threaded programs) and #140
+    (ABI-v1 `Command::spawn` can report an existing program as not found) are **known issues** of that release, not
+    blockers. The approaches to attribute them are recorded in the issues; nothing is reported upstream before it is
+    reproduced and attributed.
+  - `restricted_std` stays required for the first release. When to drop it is tracked in #144.

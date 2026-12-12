@@ -122,6 +122,7 @@ Not tested, so not promised: volumes other than `RAM:` and the delivery volume, 
 
 - **ABI-v1 loses memory with every run.** Each run of a program that uses the C library's POSIX layer, which every `std` program does, leaves about 168 KB unreleased until the system restarts. ABI-v11 does not. A machine that runs many such programs on ABI-v1 eventually runs out of memory. A thread costs a further 123 bytes on ABI-v1 and about 7 on ABI-v11. See [#131](https://github.com/metaneutrons/ami-rust/issues/131).
 - **ABI-v1 can take a page fault after repeated runs.** After many runs of programs that call the C library from more than one process (a program with threads is one), freeing unused libraries with `Avail FLUSH` took a page fault in about one boot in five in tests. The cause is not known. See [#132](https://github.com/metaneutrons/ami-rust/issues/132).
+- **ABI-v1 can report an existing program as not found.** For about a second after another child process has ended, `Command::spawn` can fail with `ErrorKind::NotFound` for a program that does exist. It was seen in a few runs of every hundred in tests, with the program on the second CD-ROM of the test harness. The cause is not known; a repeat of the call works. See [#140](https://github.com/metaneutrons/ami-rust/issues/140).
 - **Deep recursion in the main task.** The main task runs on the stack of the shell, which is fixed at 128 KiB on ABI-v1. A program that needs more should do its work in a thread, where `thread::Builder::stack_size` sets the stack.
 
 ## Differences from `no_std`
