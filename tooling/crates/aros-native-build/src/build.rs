@@ -629,6 +629,7 @@ fn execute_recipe(recipe: &CommandRecipe, epoch: u64, collector_alias: bool) -> 
         "CPLUS_INCLUDE_PATH",
         "OBJC_INCLUDE_PATH",
         "COMPILER_PATH",
+        "GCC_EXEC_PREFIX",
         "LIBRARY_PATH",
         "CCC_OVERRIDE_OPTIONS",
         "CCC_ADD_ARGS",
