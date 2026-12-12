@@ -365,12 +365,16 @@ mod tests {
     fn clang_resource_dir_follows_the_pinned_compiler() {
         let manifest: serde_json::Value =
             serde_json::from_str(include_str!("../../../../release/aros-toolchains.json")).unwrap();
-        if manifest["status"] == "PINNED" {
+        if manifest["status"] == "PINNED" && manifest["compiler"]["family"] == "llvm" {
             let version = manifest["compiler"]["version"].as_str().unwrap();
             let major = version.split('.').next().unwrap();
             assert_eq!(CLANG_RESOURCE_DIR, format!("lib/clang/{major}"));
         } else {
-            assert_eq!(manifest["status"], "AWAITING_AROS_TOOLCHAINS_RELEASE");
+            // Waiting, or a GNU release, which this LLVM recipe does not link.
+            assert!(
+                manifest["status"] == "AWAITING_AROS_TOOLCHAINS_RELEASE"
+                    || manifest["compiler"]["family"] == "gnu"
+            );
         }
     }
 

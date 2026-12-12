@@ -1,8 +1,12 @@
 //! ABI-v1 compiler and C-SDK inputs from an aros-toolchains release.
 //!
 //! `release/aros-toolchains.json` names the aros-toolchains release whose
-//! LLVM compilers and `pc-x86_64` SDK ami-rust consumes, and the upstream AROS
+//! compilers and `pc-x86_64` SDK ami-rust consumes, and the upstream AROS
 //! commit both were built from. ami-rust builds no AROS SDK of its own.
+//!
+//! The compiler family is GNU (GCC 16.2.0) first, because aros-toolchains
+//! releases GNU compilers from upstream AROS before LLVM. LLVM 23.1.0 follows
+//! as soon as aros-toolchains releases it; the manifest admits both.
 //!
 //! The manifest may wait for a release: every asset is then `null` and every
 //! production entry point refuses through [`require_pinned`]. A pinned
@@ -24,9 +28,33 @@ const AWAITING: &str = "AWAITING_AROS_TOOLCHAINS_RELEASE";
 const PINNED: &str = "PINNED";
 const PRODUCER_REPOSITORY: &str = "metaneutrons/aros-toolchains";
 const UPSTREAM_REPOSITORY: &str = "aros-development-team/AROS";
-const COMPILER_FAMILY: &str = "llvm";
 const PROFILE: &str = "pc-x86_64";
 const SDK_TARGET: &str = "x86_64-unknown-aros-abi1";
+/// Compiler families and the exact version admitted for each.
+const COMPILER_FAMILIES: [(CompilerFamily, &str, &str); 2] = [
+    (CompilerFamily::Gnu, "gnu", "16.2.0"),
+    (CompilerFamily::Llvm, "llvm", "23.1.0"),
+];
+
+/// Compiler family of the pinned aros-toolchains release.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompilerFamily {
+    /// GCC with binutils.
+    Gnu,
+    /// Clang with LLVM tools.
+    Llvm,
+}
+
+impl CompilerFamily {
+    /// The manifest spelling.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Gnu => "gnu",
+            Self::Llvm => "llvm",
+        }
+    }
+}
+
 /// Hosts that need a compiler archive, sorted.
 pub const HOSTS: [&str; 3] = ["linux-aarch64", "linux-x86_64", "macos-aarch64"];
 
@@ -47,6 +75,7 @@ pub struct Asset {
 pub struct PinnedInputs {
     pub release: String,
     pub upstream_commit: String,
+    pub compiler_family: CompilerFamily,
     pub compiler_version: String,
     pub compilers: BTreeMap<String, Asset>,
     pub sdk: Asset,
@@ -177,11 +206,20 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
         &["family", "hosts", "profile", "version"],
         "compiler",
     )?;
-    if text(compiler, "family")? != COMPILER_FAMILY || text(compiler, "profile")? != PROFILE {
-        return Err(refuse("compiler is not the LLVM pc-x86_64 group"));
+    if text(compiler, "profile")? != PROFILE {
+        return Err(refuse("compiler is not a pc-x86_64 group"));
     }
+    let family_name = text(compiler, "family")?;
     let compiler_version = text(compiler, "version")?;
-    check_version(compiler_version)?;
+    let Some((compiler_family, _, _)) = COMPILER_FAMILIES
+        .iter()
+        .find(|(_, name, version)| *name == family_name && *version == compiler_version)
+    else {
+        return Err(refuse(format!(
+            "compiler {family_name} {compiler_version} is not admitted; admitted are gnu 16.2.0 and llvm 23.1.0"
+        )));
+    };
+    let compiler_family = *compiler_family;
     let hosts = object(field(compiler, "hosts")?, "compiler hosts")?;
     keys(hosts, &HOSTS, "compiler hosts")?;
 
@@ -224,6 +262,7 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
         (PINNED, true) => Ok(Inputs::Pinned(Box::new(PinnedInputs {
             release: release.unwrap_or_default().to_owned(),
             upstream_commit: commit.unwrap_or_default().to_owned(),
+            compiler_family,
             compiler_version: compiler_version.to_owned(),
             compilers,
             sdk: sdk_asset.expect("checked above"),
@@ -375,13 +414,13 @@ mod tests {
             "producer": {"repository": PRODUCER_REPOSITORY, "release": "v0.2.0"},
             "upstream": {"repository": UPSTREAM_REPOSITORY, "commit": "4c877d05537cdaa6e67235884427b771916d8756"},
             "compiler": {
-                "family": "llvm",
-                "version": "23.1.0",
+                "family": "gnu",
+                "version": "16.2.0",
                 "profile": "pc-x86_64",
                 "hosts": {
-                    "linux-aarch64": asset_row("llvm-linux-aarch64.tar.xz"),
-                    "linux-x86_64": asset_row("llvm-linux-x86_64.tar.xz"),
-                    "macos-aarch64": asset_row("llvm-macos-aarch64.tar.xz")
+                    "linux-aarch64": asset_row("gnu-linux-aarch64.tar.xz"),
+                    "linux-x86_64": asset_row("gnu-linux-x86_64.tar.xz"),
+                    "macos-aarch64": asset_row("gnu-macos-aarch64.tar.xz")
                 }
             },
             "sdk": {"target": SDK_TARGET, "profile": "pc-x86_64", "archive": asset_row("sdk-pc-x86_64.tar.xz")},
@@ -416,6 +455,7 @@ mod tests {
             panic!("pinned manifest was not admitted");
         };
         assert_eq!(inputs.compilers.len(), 3);
+        assert_eq!(inputs.compiler_family, CompilerFamily::Gnu);
         let roles = inputs
             .remote_inputs()
             .into_iter()
@@ -435,6 +475,29 @@ mod tests {
             inputs.sdk.url,
             "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.2.0/sdk-pc-x86_64.tar.xz"
         );
+    }
+
+    #[test]
+    fn admits_gnu_first_and_llvm_later_only_at_their_versions() {
+        let mut value = pinned();
+        value["compiler"]["family"] = json!("llvm");
+        value["compiler"]["version"] = json!("23.1.0");
+        let Inputs::Pinned(inputs) = check(&value).unwrap() else {
+            panic!("llvm manifest was not admitted");
+        };
+        assert_eq!(inputs.compiler_family, CompilerFamily::Llvm);
+        for (family, version) in [
+            ("gnu", "23.1.0"),
+            ("llvm", "16.2.0"),
+            ("gnu", "16.1.0"),
+            ("llvm", "11.0.0"),
+            ("msvc", "16.2.0"),
+        ] {
+            let mut value = pinned();
+            value["compiler"]["family"] = json!(family);
+            value["compiler"]["version"] = json!(version);
+            assert!(check(&value).is_err(), "{family} {version} was admitted");
+        }
     }
 
     #[test]

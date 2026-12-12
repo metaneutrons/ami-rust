@@ -9,7 +9,7 @@ ami-rust builds for two x86-64 AROS ABI profiles. ABI-v1 is the upstream AROS st
 | --- | --- | --- |
 | Cargo target | `x86_64-unknown-aros-abi1` | `x86_64-unknown-aros-abi11` |
 | AROS it targets | [Upstream AROS](https://github.com/aros-development-team/AROS), the standard | [Deadwood's AROS](https://github.com/deadwood2/AROS) port, code-named ABIv11 |
-| Compilers and C SDK | LLVM compilers and the `pc-x86_64` SDK of one [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release, built from one upstream AROS commit | Selected files of the official SDK of Deadwood tag `ABIv11_2026.09`, commit `fbc242c1046c` |
+| Compilers and C SDK | GNU compilers (GCC 16.2.0), later LLVM 23.1.0, and the `pc-x86_64` SDK of one [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release, built from one upstream AROS commit | Selected files of the official SDK of Deadwood tag `ABIv11_2026.09`, commit `fbc242c1046c` |
 | Where to get a system | Build or obtain an upstream AROS x86-64 image | Deadwood's [ABIv11 downloads](https://axrt.org/downloads-aros-64bit) (`pc-x86_64` and `linux-x86_64`) |
 | Library base passed | As the last ordinary argument | In register `r12` |
 

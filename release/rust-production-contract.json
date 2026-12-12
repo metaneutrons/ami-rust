@@ -312,7 +312,7 @@
       }
     },
     {
-      "bytes": 607,
+      "bytes": 606,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -326,7 +326,7 @@
         "notices"
       ],
       "role": "aros-toolchains-inputs",
-      "sha256": "c1b0fd88626e95051a5c1be52b723e0e36206cbb896c2d243a096f75ef761aff",
+      "sha256": "0aa4246ec3ee2bd9151fcae0b152dbb8e9895ab90a2bde011826b734dde1b243",
       "source": {
         "path": "release/aros-toolchains.json"
       }
@@ -490,7 +490,7 @@
       }
     },
     {
-      "bytes": 12355,
+      "bytes": 12350,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -503,7 +503,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "9156133a31b4b6318e864156cf75537b8971fe121a4e1e615e3fa907799de05d",
+      "sha256": "d3cd7b10b37808c945c2d7255efd48689c172af4293cc3fea719bcdf360eed15",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -528,7 +528,7 @@
       }
     },
     {
-      "bytes": 1463,
+      "bytes": 1462,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -541,7 +541,7 @@
         "notices"
       ],
       "role": "csdk-source-availability",
-      "sha256": "cd00990da61f08f63ad19c67100eccf2f734811baed169cf8aa458814ed79c18",
+      "sha256": "c280b58567f8cd2f373b0a08d2b53199aa7888a4a8987b075fc3a823ba86854d",
       "source": {
         "path": "release/SOURCE-AVAILABILITY.md"
       }
@@ -661,11 +661,11 @@
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {
-      "bytes": 607,
+      "bytes": 606,
       "declaration": "AROS, collector and LLVM licences: the corresponding source of the aros-toolchains release named there",
       "id": "aros-sdk",
       "path": "release/aros-toolchains.json",
-      "sha256": "c1b0fd88626e95051a5c1be52b723e0e36206cbb896c2d243a096f75ef761aff"
+      "sha256": "0aa4246ec3ee2bd9151fcae0b152dbb8e9895ab90a2bde011826b734dde1b243"
     },
     {
       "bytes": 78712,

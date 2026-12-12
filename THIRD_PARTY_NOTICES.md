@@ -42,7 +42,7 @@ selected runtime scope; it is not a claim to review every host-tool dependency.
 
 ## Complete C-SDK prerequisites
 
-The ABI-v1 C SDK and the LLVM compilers are assets of one
+The ABI-v1 C SDK and the compilers are assets of one
 [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release,
 built from unmodified upstream AROS at one exact commit;
 `release/aros-toolchains.json` names the release, the commit and every asset
