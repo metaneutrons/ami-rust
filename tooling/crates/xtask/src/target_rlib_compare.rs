@@ -741,3 +741,21 @@ fn identity_json(identity: &TargetRlib) -> Value {
         "sha256": identity.sha256,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The admission job of the qualification workflow names the number of target
+    /// libraries itself. It runs last, so a stale number costs a whole three-host run.
+    #[test]
+    fn the_admission_job_expects_every_target_library() {
+        let workflow = include_str!("../../../../.github/workflows/toolchain-qualify.yml");
+        let expected = format!(
+            "select($payload.target_libraries.libraries_per_host == {}) |",
+            2 * TARGET_LIBRARY_CRATES.len()
+        );
+        assert_eq!(workflow.matches("libraries_per_host ==").count(), 1);
+        assert!(workflow.contains(&expected), "expected `{expected}`");
+    }
+}

@@ -517,7 +517,7 @@ jobs:
             select($inventory.targets == $targets) |
             select($payload.invariant_file_count > 0) |
             select($payload.target_libraries.targets == $targets) |
-            select($payload.target_libraries.libraries_per_host == 6) |
+            select($payload.target_libraries.libraries_per_host == 28) |
             select($payload.target_libraries.native_object_and_symbol_index_records_equal == true) |
             select($payload.target_libraries.compiler_outputs_mutated == false) |
             select($payload.host_metadata_mutated == false) |
