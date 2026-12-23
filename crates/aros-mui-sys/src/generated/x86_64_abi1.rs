@@ -579,8 +579,23 @@ pub const MUIA_InputMode: u32 = 2151873284;
 /// Raw identifier from `classes/area.h:433`.
 pub const MUIA_LeftEdge: u32 = 2151857862;
 
-/// Raw identifier from `classes/levelmeter.h:16`.
+/// Raw identifier from `classes/levelmeter.h:26`.
+pub const MUIA_Levelmeter_CriticalSegments: u32 = 2420258821;
+
+/// Raw identifier from `classes/levelmeter.h:22`.
+pub const MUIA_Levelmeter_Horiz: u32 = 2420258819;
+
+/// Raw identifier from `classes/levelmeter.h:17`.
 pub const MUIA_Levelmeter_Label: u32 = 2151812565;
+
+/// Raw identifier from `classes/levelmeter.h:20`.
+pub const MUIA_Levelmeter_Segments: u32 = 2420258818;
+
+/// Raw identifier from `classes/levelmeter.h:18`.
+pub const MUIA_Levelmeter_Style: u32 = 2420258817;
+
+/// Raw identifier from `classes/levelmeter.h:24`.
+pub const MUIA_Levelmeter_WarningSegments: u32 = 2420258820;
 
 /// Raw identifier from `classes/list.h:181`.
 pub const MUIA_List_Active: u32 = 2151823644;
@@ -1182,6 +1197,12 @@ pub const MUIA_Text_SetMin: u32 = 2151829008;
 /// Raw identifier from `classes/text.h:31`.
 pub const MUIA_Text_SetVMax: u32 = 2151812491;
 
+/// Raw identifier from `classes/text.h:33`.
+pub const MUIA_Text_Shorten: u32 = 2151844797;
+
+/// Raw identifier from `classes/text.h:35`.
+pub const MUIA_Text_Shortened: u32 = 2151832198;
+
 /// Raw identifier from `classes/area.h:451`.
 pub const MUIA_Timer: u32 = 2151834677;
 
@@ -1439,6 +1460,9 @@ pub const MUIB_Imageadjust: u32 = 2420248832;
 
 /// Raw identifier from `classes/imagedisplay.h:13`.
 pub const MUIB_Imagedisplay: u32 = 2420249088;
+
+/// Raw identifier from `classes/levelmeter.h:14`.
+pub const MUIB_Levelmeter: u32 = 2420258816;
 
 /// Raw identifier from `classes/list.h:14`.
 pub const MUIB_List: u32 = 2420249600;
@@ -1931,6 +1955,9 @@ pub const MUIM_Application_UpdateMenus: u32 = 2420244740;
 
 /// Raw identifier from `classes/area.h:30`.
 pub const MUIM_AskMinMax: u32 = 2151823476;
+
+/// Raw identifier from `mui.h:665`.
+pub const MUIM_BoopsiQuery: u32 = 2151838039;
 
 /// Raw identifier from `classes/notify.h:29`.
 pub const MUIM_CallHook: u32 = 2151856491;
@@ -2472,7 +2499,7 @@ pub const MUIV_Application_Save_ENV: usize = (0i128) as usize;
 /// Raw value from `classes/application.h:345`.
 pub const MUIV_Application_Save_ENVARC: usize = (-1i128) as usize;
 
-/// Raw value from `classes/area.h:639`.
+/// Raw value from `classes/area.h:638`.
 pub const MUIV_CreateBubble_DontHidePointer: i32 = (1i128) as i32;
 
 /// Raw value from `classes/cycle.h:19`.
@@ -2508,22 +2535,22 @@ pub const MUIV_Dirlist_Status_Reading: i32 = (1i128) as i32;
 /// Raw value from `classes/dirlist.h:74`.
 pub const MUIV_Dirlist_Status_Valid: i32 = (2i128) as i32;
 
-/// Raw value from `classes/area.h:625`.
+/// Raw value from `classes/area.h:624`.
 pub const MUIV_DragQuery_Accept: i32 = (1i128) as i32;
 
-/// Raw value from `classes/area.h:625`.
+/// Raw value from `classes/area.h:624`.
 pub const MUIV_DragQuery_Refuse: i32 = (0i128) as i32;
 
-/// Raw value from `classes/area.h:631`.
+/// Raw value from `classes/area.h:630`.
 pub const MUIV_DragReport_Abort: i32 = (0i128) as i32;
 
-/// Raw value from `classes/area.h:631`.
+/// Raw value from `classes/area.h:630`.
 pub const MUIV_DragReport_Continue: i32 = (1i128) as i32;
 
-/// Raw value from `classes/area.h:631`.
+/// Raw value from `classes/area.h:630`.
 pub const MUIV_DragReport_Lock: i32 = (2i128) as i32;
 
-/// Raw value from `classes/area.h:631`.
+/// Raw value from `classes/area.h:630`.
 pub const MUIV_DragReport_Refresh: i32 = (3i128) as i32;
 
 /// Raw value from `classes/notify.h:208`.
@@ -2571,55 +2598,55 @@ pub const MUIV_Font_Tiny: isize = (-3i128) as isize;
 /// Raw value from `mui.h:188`.
 pub const MUIV_Font_Title: isize = (-5i128) as isize;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:594`.
 pub const MUIV_Frame_Button: i32 = (1i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:611`.
 pub const MUIV_Frame_Count: i32 = (24i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:607`.
 pub const MUIV_Frame_Drag: i32 = (14i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:601`.
 pub const MUIV_Frame_Gauge: i32 = (8i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:602`.
 pub const MUIV_Frame_Group: i32 = (9i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:595`.
 pub const MUIV_Frame_ImageButton: i32 = (2i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:599`.
 pub const MUIV_Frame_InputList: i32 = (6i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:606`.
 pub const MUIV_Frame_Knob: i32 = (13i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:593`.
 pub const MUIV_Frame_None: i32 = (0i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:603`.
 pub const MUIV_Frame_PopUp: i32 = (10i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:600`.
 pub const MUIV_Frame_Prop: i32 = (7i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:598`.
 pub const MUIV_Frame_ReadList: i32 = (5i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:609`.
 pub const MUIV_Frame_Register: i32 = (21i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:605`.
 pub const MUIV_Frame_Slider: i32 = (12i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:597`.
 pub const MUIV_Frame_String: i32 = (4i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:596`.
 pub const MUIV_Frame_Text: i32 = (3i128) as i32;
 
-/// Raw value from `classes/area.h:591`.
+/// Raw value from `classes/area.h:604`.
 pub const MUIV_Frame_Virtual: i32 = (11i128) as i32;
 
 /// Raw value from `classes/group.h:109`.
@@ -2649,17 +2676,29 @@ pub const MUIV_Imageadjust_Type_Image: i32 = (1i128) as i32;
 /// Raw value from `classes/imageadjust.h:23`.
 pub const MUIV_Imageadjust_Type_Pen: i32 = (3i128) as i32;
 
-/// Raw value from `classes/area.h:615`.
+/// Raw value from `classes/area.h:614`.
 pub const MUIV_InputMode_Immediate: i32 = (2i128) as i32;
 
-/// Raw value from `classes/area.h:615`.
+/// Raw value from `classes/area.h:614`.
 pub const MUIV_InputMode_None: i32 = (0i128) as i32;
 
-/// Raw value from `classes/area.h:615`.
+/// Raw value from `classes/area.h:614`.
 pub const MUIV_InputMode_RelVerify: i32 = (1i128) as i32;
 
-/// Raw value from `classes/area.h:615`.
+/// Raw value from `classes/area.h:614`.
 pub const MUIV_InputMode_Toggle: i32 = (3i128) as i32;
+
+/// Raw value from `classes/levelmeter.h:32`.
+pub const MUIV_Levelmeter_Segments_Default: i32 = (16i128) as i32;
+
+/// Raw value from `classes/levelmeter.h:33`.
+pub const MUIV_Levelmeter_Segments_Max: i32 = (256i128) as i32;
+
+/// Raw value from `classes/levelmeter.h:29`.
+pub const MUIV_Levelmeter_Style_Needle: i32 = (0i128) as i32;
+
+/// Raw value from `classes/levelmeter.h:30`.
+pub const MUIV_Levelmeter_Style_Segments: i32 = (1i128) as i32;
 
 /// Raw value from `classes/list.h:270`.
 pub const MUIV_List_Active_Bottom: i32 = (-3i128) as i32;
@@ -2960,6 +2999,24 @@ pub const MUIV_String_Insert_EndOfString: u32 = (4294967294i128) as u32;
 
 /// Raw value from `classes/string.h:66`.
 pub const MUIV_String_Insert_StartOfString: i32 = (0i128) as i32;
+
+/// Raw value from `classes/text.h:39`.
+pub const MUIV_Text_Shorten_Cutoff: i32 = (1i128) as i32;
+
+/// Raw value from `classes/text.h:42`.
+pub const MUIV_Text_Shorten_ElideCenter: i32 = (4i128) as i32;
+
+/// Raw value from `classes/text.h:41`.
+pub const MUIV_Text_Shorten_ElideLeft: i32 = (3i128) as i32;
+
+/// Raw value from `classes/text.h:43`.
+pub const MUIV_Text_Shorten_ElideRight: i32 = (5i128) as i32;
+
+/// Raw value from `classes/text.h:40`.
+pub const MUIV_Text_Shorten_Hide: i32 = (2i128) as i32;
+
+/// Raw value from `classes/text.h:38`.
+pub const MUIV_Text_Shorten_Nothing: i32 = (0i128) as i32;
 
 /// Raw value from `classes/notify.h:206`.
 pub const MUIV_TriggerValue: i32 = (1233727793i128) as i32;

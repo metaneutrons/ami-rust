@@ -1,14 +1,14 @@
 {
   "schema": "ami-rust-mui-safe-api-v1",
   "generator": "0.2.0-dev",
-  "model_sha256": "4c1aed0484cdd070a729e1ea2d99677257158cf393eab6d9e0555558fe2614f4",
-  "overrides_sha256": "71c5d61d8570ddce38e05a72492df1c68f629471003609856c95e9a822fb2c3f",
+  "model_sha256": "9a934505671882b02fd8524f6ba49a1d28b552814e6454ca2eef0c97507030eb",
+  "overrides_sha256": "5d3ad640c7c5e76006de4dadcf5d210981cf013c06ac7825172a750e297b6421",
   "statistics": {
-    "attributes": 454,
+    "attributes": 461,
     "classes": 72,
     "methods": 182,
-    "safe_enums": 29,
-    "values": 252
+    "safe_enums": 32,
+    "values": 262
   },
   "classes": [
     {
@@ -2822,6 +2822,30 @@
       "get": "safe"
     },
     {
+      "name": "MUIA_Levelmeter_CriticalSegments",
+      "rust": "LevelmeterCriticalSegments",
+      "class": "MUIC_Levelmeter",
+      "availability": "abi1",
+      "c_type": "ULONG",
+      "access": "isg",
+      "value": "value::Unsigned",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
+      "name": "MUIA_Levelmeter_Horiz",
+      "rust": "LevelmeterHoriz",
+      "class": "MUIC_Levelmeter",
+      "availability": "abi1",
+      "c_type": "BOOL",
+      "access": "isg",
+      "value": "value::Boolean",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
       "name": "MUIA_Levelmeter_Label",
       "rust": "LevelmeterLabel",
       "class": "MUIC_Levelmeter",
@@ -2829,6 +2853,42 @@
       "c_type": "STRPTR",
       "access": "isg",
       "value": "value::String",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
+      "name": "MUIA_Levelmeter_Segments",
+      "rust": "LevelmeterSegments",
+      "class": "MUIC_Levelmeter",
+      "availability": "abi1",
+      "c_type": "ULONG",
+      "access": "isg",
+      "value": "value::Enumeration<crate::values::LevelmeterSegmentsValue>",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
+      "name": "MUIA_Levelmeter_Style",
+      "rust": "LevelmeterStyle",
+      "class": "MUIC_Levelmeter",
+      "availability": "abi1",
+      "c_type": "ULONG",
+      "access": "isg",
+      "value": "value::Enumeration<crate::values::LevelmeterStyleValue>",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
+      "name": "MUIA_Levelmeter_WarningSegments",
+      "rust": "LevelmeterWarningSegments",
+      "class": "MUIC_Levelmeter",
+      "availability": "abi1",
+      "c_type": "ULONG",
+      "access": "isg",
+      "value": "value::Unsigned",
       "init": "safe",
       "set": "safe",
       "get": "safe"
@@ -5232,6 +5292,30 @@
       "init": "safe",
       "set": "unavailable",
       "get": "unavailable"
+    },
+    {
+      "name": "MUIA_Text_Shorten",
+      "rust": "TextShorten",
+      "class": "MUIC_Text",
+      "availability": "abi1",
+      "c_type": "LONG",
+      "access": "isg",
+      "value": "value::Enumeration<crate::values::TextShortenValue>",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
+      "name": "MUIA_Text_Shortened",
+      "rust": "TextShortened",
+      "class": "MUIC_Text",
+      "availability": "abi1",
+      "c_type": "BOOL",
+      "access": "..g",
+      "value": "value::Boolean",
+      "init": "unavailable",
+      "set": "unavailable",
+      "get": "safe"
     },
     {
       "name": "MUIA_Timer",
@@ -8104,6 +8188,30 @@
       "enum_type": "InputModeValue"
     },
     {
+      "name": "MUIV_Levelmeter_Segments_Default",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "LevelmeterSegmentsValue"
+    },
+    {
+      "name": "MUIV_Levelmeter_Segments_Max",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "LevelmeterSegmentsValue"
+    },
+    {
+      "name": "MUIV_Levelmeter_Style_Needle",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "LevelmeterStyleValue"
+    },
+    {
+      "name": "MUIV_Levelmeter_Style_Segments",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "LevelmeterStyleValue"
+    },
+    {
       "name": "MUIV_List_Active_Bottom",
       "availability": "both",
       "classification": "safe_enum",
@@ -8702,6 +8810,42 @@
       "availability": "both",
       "classification": "raw",
       "enum_type": null
+    },
+    {
+      "name": "MUIV_Text_Shorten_Cutoff",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "TextShortenValue"
+    },
+    {
+      "name": "MUIV_Text_Shorten_ElideCenter",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "TextShortenValue"
+    },
+    {
+      "name": "MUIV_Text_Shorten_ElideLeft",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "TextShortenValue"
+    },
+    {
+      "name": "MUIV_Text_Shorten_ElideRight",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "TextShortenValue"
+    },
+    {
+      "name": "MUIV_Text_Shorten_Hide",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "TextShortenValue"
+    },
+    {
+      "name": "MUIV_Text_Shorten_Nothing",
+      "availability": "abi1",
+      "classification": "safe_enum",
+      "enum_type": "TextShortenValue"
     },
     {
       "name": "MUIV_TriggerValue",

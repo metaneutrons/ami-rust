@@ -8,11 +8,11 @@ remain in aros-mui-sys.
 
 ## Inventory
 
-- attributes: 454
+- attributes: 461
 - classes: 72
 - methods: 182
-- safe_enums: 29
-- values: 252
+- safe_enums: 32
+- values: 262
 
 ## Classes
 
@@ -287,7 +287,12 @@ remain in aros-mui-sys.
 | MUIA_InnerTop | InnerTop | MUIC_Area | ABI1 + ABI11 | LONG | i.g | safe | unavailable | safe |
 | MUIA_InputMode | InputMode | MUIC_Area | ABI1 + ABI11 | LONG | i.. | safe | unavailable | unavailable |
 | MUIA_LeftEdge | LeftEdge | MUIC_Area | ABI1 + ABI11 | LONG | ..g | unavailable | unavailable | safe |
+| MUIA_Levelmeter_CriticalSegments | LevelmeterCriticalSegments | MUIC_Levelmeter | ABI1 | ULONG | isg | safe | safe | safe |
+| MUIA_Levelmeter_Horiz | LevelmeterHoriz | MUIC_Levelmeter | ABI1 | BOOL | isg | safe | safe | safe |
 | MUIA_Levelmeter_Label | LevelmeterLabel | MUIC_Levelmeter | ABI1 + ABI11 | STRPTR | isg | safe | safe | safe |
+| MUIA_Levelmeter_Segments | LevelmeterSegments | MUIC_Levelmeter | ABI1 | ULONG | isg | safe | safe | safe |
+| MUIA_Levelmeter_Style | LevelmeterStyle | MUIC_Levelmeter | ABI1 | ULONG | isg | safe | safe | safe |
+| MUIA_Levelmeter_WarningSegments | LevelmeterWarningSegments | MUIC_Levelmeter | ABI1 | ULONG | isg | safe | safe | safe |
 | MUIA_List_Active | ListActive | MUIC_List | ABI1 + ABI11 | LONG | isg | safe | safe | safe |
 | MUIA_List_AdjustHeight | ListAdjustHeight | MUIC_List | ABI1 + ABI11 | BOOL | i.. | safe | unavailable | unavailable |
 | MUIA_List_AdjustWidth | ListAdjustWidth | MUIC_List | ABI1 + ABI11 | BOOL | i.. | safe | unavailable | unavailable |
@@ -488,6 +493,8 @@ remain in aros-mui-sys.
 | MUIA_Text_SetMax | TextSetMax | MUIC_Text | ABI1 + ABI11 | BOOL | i.. | safe | unavailable | unavailable |
 | MUIA_Text_SetMin | TextSetMin | MUIC_Text | ABI1 + ABI11 | BOOL | i.. | safe | unavailable | unavailable |
 | MUIA_Text_SetVMax | TextSetVMax | MUIC_Text | ABI1 + ABI11 | BOOL | i.. | safe | unavailable | unavailable |
+| MUIA_Text_Shorten | TextShorten | MUIC_Text | ABI1 | LONG | isg | safe | safe | safe |
+| MUIA_Text_Shortened | TextShortened | MUIC_Text | ABI1 | BOOL | ..g | unavailable | unavailable | safe |
 | MUIA_Timer | Timer | MUIC_Area | ABI1 + ABI11 | LONG | ..g | unavailable | unavailable | safe |
 | MUIA_TopEdge | TopEdge | MUIC_Area | ABI1 + ABI11 | LONG | ..g | unavailable | unavailable | safe |
 | MUIA_UserData | UserData | MUIC_Notify | ABI1 + ABI11 | ULONG | isg | safe | safe | safe |
@@ -854,6 +861,10 @@ remain in aros-mui-sys.
 | MUIV_InputMode_None | ABI1 + ABI11 | safe_enum | InputModeValue |
 | MUIV_InputMode_RelVerify | ABI1 + ABI11 | safe_enum | InputModeValue |
 | MUIV_InputMode_Toggle | ABI1 + ABI11 | safe_enum | InputModeValue |
+| MUIV_Levelmeter_Segments_Default | ABI1 | safe_enum | LevelmeterSegmentsValue |
+| MUIV_Levelmeter_Segments_Max | ABI1 | safe_enum | LevelmeterSegmentsValue |
+| MUIV_Levelmeter_Style_Needle | ABI1 | safe_enum | LevelmeterStyleValue |
+| MUIV_Levelmeter_Style_Segments | ABI1 | safe_enum | LevelmeterStyleValue |
 | MUIV_List_Active_Bottom | ABI1 + ABI11 | safe_enum | ListActiveValue |
 | MUIV_List_Active_Down | ABI1 + ABI11 | safe_enum | ListActiveValue |
 | MUIV_List_Active_Off | ABI1 + ABI11 | safe_enum | ListActiveValue |
@@ -954,6 +965,12 @@ remain in aros-mui-sys.
 | MUIV_String_Insert_BufferPos | ABI1 + ABI11 | raw | aros_mui::values::raw |
 | MUIV_String_Insert_EndOfString | ABI1 + ABI11 | raw | aros_mui::values::raw |
 | MUIV_String_Insert_StartOfString | ABI1 + ABI11 | raw | aros_mui::values::raw |
+| MUIV_Text_Shorten_Cutoff | ABI1 | safe_enum | TextShortenValue |
+| MUIV_Text_Shorten_ElideCenter | ABI1 | safe_enum | TextShortenValue |
+| MUIV_Text_Shorten_ElideLeft | ABI1 | safe_enum | TextShortenValue |
+| MUIV_Text_Shorten_ElideRight | ABI1 | safe_enum | TextShortenValue |
+| MUIV_Text_Shorten_Hide | ABI1 | safe_enum | TextShortenValue |
+| MUIV_Text_Shorten_Nothing | ABI1 | safe_enum | TextShortenValue |
 | MUIV_TriggerValue | ABI1 + ABI11 | raw | aros_mui::values::raw |
 | MUIV_Window_ActiveObject_Next | ABI1 + ABI11 | safe_enum | WindowActiveObjectValue |
 | MUIV_Window_ActiveObject_None | ABI1 + ABI11 | safe_enum | WindowActiveObjectValue |

@@ -36,5 +36,11 @@
       "class": "MUIC_Area",
       "reason": "The window retains a same-scope Area object as its default keyboard target without transferring ownership."
     }
+  ],
+  "raw_only_methods": [
+    {
+      "method": "MUIM_BoopsiQuery",
+      "reason": "MUI sends this method to an external BOOPSI image that is not a MUI object; an image class implements it and no MUI class receives it."
+    }
   ]
 }

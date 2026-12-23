@@ -1,18 +1,18 @@
 {
   "schema": "ami-rust-mui-provenance-v1",
   "generator": "0.2.0-dev",
-  "sources_sha256": "09b0e2baf902c8d95a43b41369a2aafe5d2c5ce61c9230255c4ec1fdd2961d2c",
+  "sources_sha256": "bc400fea0a781c16b65d0c775970b0696ca32627db3245c4cf6625fdb4fce926",
   "overrides_sha256": "e3f489f4e61f071a6b2d380e62c4a897ad768733611b747e0695112e480882c3",
   "inputs": [
     {
       "abi": "abi1",
-      "repository": "https://github.com/metaneutrons/AROS-NX.git",
-      "commit": "e0d5e367d15cc7da4ebac8f9db17868756c79569",
+      "repository": "https://github.com/aros-development-team/AROS.git",
+      "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
       "files": [
         {
           "path": "workbench/libs/muimaster/classes/aboutmui.c",
           "role": "class_descriptor_source",
-          "sha256": "02678a45ce392e79eb3f670639921960e52dec54b4d8957322408a81e64f0cb3"
+          "sha256": "fff19196ae4d4eae889ebe04281693dee07e3b8c0ff3725b7cf52285239417ff"
         },
         {
           "path": "workbench/libs/muimaster/classes/aboutmui.h",
@@ -22,7 +22,7 @@
         {
           "path": "workbench/libs/muimaster/classes/application.c",
           "role": "class_descriptor_source",
-          "sha256": "9496a791964e0974abc8bcce4966b332f1095c4934fe320983827c0955497ccc"
+          "sha256": "1fd20b7329ba5de9564e381ccb7bb81fdeb9ff7248f6a1719ae777b38daadea5"
         },
         {
           "path": "workbench/libs/muimaster/classes/application.h",
@@ -32,17 +32,17 @@
         {
           "path": "workbench/libs/muimaster/classes/area.c",
           "role": "class_descriptor_source",
-          "sha256": "2e9fb94ad48d26319a10f62cbc07bc430953b2bacda63170e11bcc942c701cda"
+          "sha256": "14910e3d58e88d99a06a78e73e19fa59a1659fd4d79ba8d634faae5e78570f17"
         },
         {
           "path": "workbench/libs/muimaster/classes/area.h",
           "role": "public_header",
-          "sha256": "708731041a0a14353dcd6c56e6b24bfcf881de4767f9caa30a03ee946d982eb8"
+          "sha256": "5c01ae39fcbaf0880b2e3ae2c0a5c3d266761cfcc3057bfd4fc4b939eeb80348"
         },
         {
           "path": "workbench/libs/muimaster/classes/balance.c",
           "role": "class_descriptor_source",
-          "sha256": "5747f704a71396b8fbb472eafa05f65642f2ceef7946d3f68462eaa21fd2e28a"
+          "sha256": "dbe255efd6bd4e5e63348029e5b5275708141486380426559203ecc730487cf6"
         },
         {
           "path": "workbench/libs/muimaster/classes/balance.h",
@@ -52,7 +52,7 @@
         {
           "path": "workbench/libs/muimaster/classes/bitmap.c",
           "role": "class_descriptor_source",
-          "sha256": "f77039cef80ecdcca864345d31b418cf9a71acc132e012516d55113ab76cf93f"
+          "sha256": "d2cee40fe4ee9ed4f584331f859e0d39a7389453dbeef32754fd597aae8be62e"
         },
         {
           "path": "workbench/libs/muimaster/classes/bitmap.h",
@@ -62,7 +62,7 @@
         {
           "path": "workbench/libs/muimaster/classes/bodychunk.c",
           "role": "class_descriptor_source",
-          "sha256": "8f30a170eccf78918cd607adcad6f097568dc71de82f02e9f22ed99b0c4dbe5f"
+          "sha256": "82d8936035247cd91cd808984172b3487f07bf4f938cb3d95bfcf9dca629bc34"
         },
         {
           "path": "workbench/libs/muimaster/classes/bodychunk.h",
@@ -72,7 +72,7 @@
         {
           "path": "workbench/libs/muimaster/classes/boopsi.c",
           "role": "class_descriptor_source",
-          "sha256": "5bd5fd20eb13536a0e7066b6103d664f87402af9af439b2cb8eb516773d98c74"
+          "sha256": "e028943bc4b3f1c3e6f742cbaac5493052874680f0e45fb3910acdf1ce55e2f9"
         },
         {
           "path": "workbench/libs/muimaster/classes/boopsi.h",
@@ -82,7 +82,7 @@
         {
           "path": "workbench/libs/muimaster/classes/chunkyimage.c",
           "role": "class_descriptor_source",
-          "sha256": "f404a60a6b3e39b969b4d303e3ed335eef8a2e3f1518403945e02a7b47e3e972"
+          "sha256": "93a6df6fa2571446685aaaa402834563dfe72a65db7c7dd07dfc33c9ed01f29e"
         },
         {
           "path": "workbench/libs/muimaster/classes/chunkyimage.h",
@@ -92,7 +92,7 @@
         {
           "path": "workbench/libs/muimaster/classes/coloradjust.c",
           "role": "class_descriptor_source",
-          "sha256": "7e28333981f877d76028a68e0f5403cf088e4333950346486eaee127be0d7f76"
+          "sha256": "9c22db47c3fa5ab086c7d99e1aec1ec9ff6a058294e8bc4dd0f2f52d076f4a3e"
         },
         {
           "path": "workbench/libs/muimaster/classes/coloradjust.h",
@@ -102,7 +102,7 @@
         {
           "path": "workbench/libs/muimaster/classes/colorfield.c",
           "role": "class_descriptor_source",
-          "sha256": "dcf71af731b64584fa953fa768361ab48a5d5ef6e6204a5aa1c91ed7dd351c63"
+          "sha256": "277a31a59b1458c70d18462e384a15acdcc7d64eb3b4a87db7910981caf7b333"
         },
         {
           "path": "workbench/libs/muimaster/classes/colorfield.h",
@@ -112,7 +112,7 @@
         {
           "path": "workbench/libs/muimaster/classes/configdata.c",
           "role": "class_descriptor_source",
-          "sha256": "4461326e560d7949d32b98d35f00158dac62dadac2537b10593f1494f7b224a5"
+          "sha256": "16075a04279956b6f1144ff9e5ae3d4d9e8cc15ab5f1081b3600c7ee40ee3b62"
         },
         {
           "path": "workbench/libs/muimaster/classes/configdata.h",
@@ -122,7 +122,7 @@
         {
           "path": "workbench/libs/muimaster/classes/crawling.c",
           "role": "class_descriptor_source",
-          "sha256": "521a9936bb331b17228e156fd196de81ce9d8fc1686c34f0e38b9f760eaaba53"
+          "sha256": "29160cd70df3ce648e4b351451cc798714da8236708eda55ebda925b3d1835ac"
         },
         {
           "path": "workbench/libs/muimaster/classes/crawling.h",
@@ -132,7 +132,7 @@
         {
           "path": "workbench/libs/muimaster/classes/cycle.c",
           "role": "class_descriptor_source",
-          "sha256": "ba0b020b8f8090f3698643b71eb2d62d524051a1e686f27c7e2ecb92fc815d5c"
+          "sha256": "63b05eb3c2f2d5699dda35fddcb9202c9d94c9259ec311dc60cf264b6c38e0bf"
         },
         {
           "path": "workbench/libs/muimaster/classes/cycle.h",
@@ -142,7 +142,7 @@
         {
           "path": "workbench/libs/muimaster/classes/dataspace.c",
           "role": "class_descriptor_source",
-          "sha256": "3ad71f3f43eb4c4ab7add072a2040c25b16a4dcde59d1b74bd9b34ddb5affd91"
+          "sha256": "f196e37a986d07f23f4161129e87ff17d8358ddcdb0cb70d77ce924edd929796"
         },
         {
           "path": "workbench/libs/muimaster/classes/dataspace.h",
@@ -152,7 +152,7 @@
         {
           "path": "workbench/libs/muimaster/classes/dirlist.c",
           "role": "class_descriptor_source",
-          "sha256": "2c3c4154f8fac036f9bafc6062e17be2755f16a1f072889f8c663ff1086d5e35"
+          "sha256": "223900e29ee2a2baa6acf36d5836045555f84b09bbfb99e19470aba20b3e8462"
         },
         {
           "path": "workbench/libs/muimaster/classes/dirlist.h",
@@ -162,7 +162,7 @@
         {
           "path": "workbench/libs/muimaster/classes/dtpic.c",
           "role": "class_descriptor_source",
-          "sha256": "480053943c40e86a10d03d99b08f2376afec6eb25bd6a00749dcd878e2b0bffa"
+          "sha256": "4f67807a635b549719a82041def14f8dfa1576cff6bf13ab5388dcd9459446bc"
         },
         {
           "path": "workbench/libs/muimaster/classes/dtpic.h",
@@ -172,7 +172,7 @@
         {
           "path": "workbench/libs/muimaster/classes/family.c",
           "role": "class_descriptor_source",
-          "sha256": "2b24d0e1dc99292cb50f7248c795de214e886bfc4f11b3c9f129056a3114a454"
+          "sha256": "039f7b42288b675a8e08bcc127ca221fce8a5c10c405421e1b40d3025c560cd2"
         },
         {
           "path": "workbench/libs/muimaster/classes/family.h",
@@ -182,7 +182,7 @@
         {
           "path": "workbench/libs/muimaster/classes/floattext.c",
           "role": "class_descriptor_source",
-          "sha256": "fb73cdb8845fa0899b2b565866e5c9d88b8dc7dd067594b1416789f696169597"
+          "sha256": "429f57c0d9a90b45813ab2dff49a148bea491d912f3a1f50945eb50e5e782426"
         },
         {
           "path": "workbench/libs/muimaster/classes/floattext.h",
@@ -192,7 +192,7 @@
         {
           "path": "workbench/libs/muimaster/classes/frameadjust.c",
           "role": "class_descriptor_source",
-          "sha256": "8b3455d595a5bc0abaaaa577c9665ecdf31ffa96c54035f74461ddb2fbea78ff"
+          "sha256": "45a238b6a7794d5f65664d2bf8386b5dfe21c1771f5a9ee96699e67a425a6af6"
         },
         {
           "path": "workbench/libs/muimaster/classes/frameadjust.h",
@@ -202,7 +202,7 @@
         {
           "path": "workbench/libs/muimaster/classes/framedisplay.c",
           "role": "class_descriptor_source",
-          "sha256": "936456784df5c3232ca480acb05f33bf7d059b45027f67507146635709f4563d"
+          "sha256": "345e3f05f76ad23ead1bbad06e6c9fec047cd09ac92cdf66cc48c861e14b0ea8"
         },
         {
           "path": "workbench/libs/muimaster/classes/framedisplay.h",
@@ -212,7 +212,7 @@
         {
           "path": "workbench/libs/muimaster/classes/gauge.c",
           "role": "class_descriptor_source",
-          "sha256": "5eb93067fdbf8e73bc172640fe2683aaf2f4f0420db88a30941697cd5c3a74e3"
+          "sha256": "d77a03ebb8feb039e2b599ea4a7634051d0bc588696bc86a7675b3a442cf0829"
         },
         {
           "path": "workbench/libs/muimaster/classes/gauge.h",
@@ -222,7 +222,7 @@
         {
           "path": "workbench/libs/muimaster/classes/group.c",
           "role": "class_descriptor_source",
-          "sha256": "1e05ab1ef3ab131f184448dc795d9678ecfd14d50cf4ec870a29ed5b5320c673"
+          "sha256": "e8e970ef3dad522375c5ad31b291acf2c621f26c7ca65d876b9fe9df54222879"
         },
         {
           "path": "workbench/libs/muimaster/classes/group.h",
@@ -232,7 +232,7 @@
         {
           "path": "workbench/libs/muimaster/classes/image.c",
           "role": "class_descriptor_source",
-          "sha256": "d21f88f9d49bcd4c472753a4f1116a616c2dbb06413948ccf167b225352cebde"
+          "sha256": "f01bd1f8156f6d951bbf90bc7d49f6253965983118e7b0f8edeff4564dc8f3bc"
         },
         {
           "path": "workbench/libs/muimaster/classes/image.h",
@@ -242,7 +242,7 @@
         {
           "path": "workbench/libs/muimaster/classes/imageadjust.c",
           "role": "class_descriptor_source",
-          "sha256": "a318421b1f8b390143d6e78e8773ec4879527b3dd8912a677652cc1ac4a7bc53"
+          "sha256": "52017f94c21a3bd198e0df02484ebf811f207b536cbfcd0001413960bec56552"
         },
         {
           "path": "workbench/libs/muimaster/classes/imageadjust.h",
@@ -252,7 +252,7 @@
         {
           "path": "workbench/libs/muimaster/classes/imagedisplay.c",
           "role": "class_descriptor_source",
-          "sha256": "15a0ec2ae3800a8247dfd9f34b8a98d6bfcf4b012abdd63765405b2442dd9151"
+          "sha256": "b57a4a74db0aef3937bf1b3c25bd336638986fde2adfcbe5a22610a40dafe6b2"
         },
         {
           "path": "workbench/libs/muimaster/classes/imagedisplay.h",
@@ -262,7 +262,7 @@
         {
           "path": "workbench/libs/muimaster/classes/knob.c",
           "role": "class_descriptor_source",
-          "sha256": "4db7aa1cffac698c099c858b997597b5ba08fcd842e96597abc8061f70ed479d"
+          "sha256": "c6bb69a4a67e7958547be9c1799c0e35d69f2910ac31848f4fc67e9f3f9ff802"
         },
         {
           "path": "workbench/libs/muimaster/classes/knob.h",
@@ -272,17 +272,17 @@
         {
           "path": "workbench/libs/muimaster/classes/levelmeter.c",
           "role": "class_descriptor_source",
-          "sha256": "1cd870d55c445591772c3677ce66a13171932c64583a7434b48b92dad152d9b9"
+          "sha256": "9d6e9380c5cc59d6b89de3f98eb107795e2a64c6391b6186de77ae5c208d5c40"
         },
         {
           "path": "workbench/libs/muimaster/classes/levelmeter.h",
           "role": "public_header",
-          "sha256": "7586685f16c66af163fe23b028eb6d3040b2574b53fb51d4a8aa4912c3b826fd"
+          "sha256": "fa8e6c9ce4cb213d75701eade2d722b124b8eecfaeef8502f5227fa298b8903b"
         },
         {
           "path": "workbench/libs/muimaster/classes/list.c",
           "role": "class_descriptor_source",
-          "sha256": "4bfa26f6ea831acee9cce9932a02ad830f2f76018b0891c4f5d469d0de28ffb9"
+          "sha256": "f11c4bc8bce13d46fb7a4c8965628d3fb430376b0e8a887052159b4c4a390342"
         },
         {
           "path": "workbench/libs/muimaster/classes/list.h",
@@ -292,7 +292,7 @@
         {
           "path": "workbench/libs/muimaster/classes/listview.c",
           "role": "class_descriptor_source",
-          "sha256": "6a6797e1fd1797b84f974d3760bbeb6253ef13fad3be42b644d7b074298e00a8"
+          "sha256": "16765b1baac53603ecf5360ad82656d69226445a5d639117e67a59e58be11d71"
         },
         {
           "path": "workbench/libs/muimaster/classes/listview.h",
@@ -302,7 +302,7 @@
         {
           "path": "workbench/libs/muimaster/classes/mccprefs.c",
           "role": "class_descriptor_source",
-          "sha256": "502dbed48f8e4d607426fac54524726548140afe0e9b6a08c431e91c8f7e13f3"
+          "sha256": "5a1d0594f2b7c35e8010eebf897fdef11a0b22c6ea7d6f17b89118582c7150e4"
         },
         {
           "path": "workbench/libs/muimaster/classes/mccprefs.h",
@@ -312,7 +312,7 @@
         {
           "path": "workbench/libs/muimaster/classes/menuitem.c",
           "role": "class_descriptor_source",
-          "sha256": "c3f1390c4e936fc8474fc74fbb8a5394921957ed37f00da56aaa8872884d1fd2"
+          "sha256": "8c210fe595db23d93b06779c10ea2fcaefeadcf03c9af040361bd72f6ddc7d8b"
         },
         {
           "path": "workbench/libs/muimaster/classes/menuitem.h",
@@ -322,7 +322,7 @@
         {
           "path": "workbench/libs/muimaster/classes/notify.c",
           "role": "class_descriptor_source",
-          "sha256": "38fd667f1698a6e8b2fcd385863ecc9cd8702196b6075dd87aba193bf66c4d4f"
+          "sha256": "595ec355f5a3b5a10c615177054a56585e67a1f826fe50617e98f945179001de"
         },
         {
           "path": "workbench/libs/muimaster/classes/notify.h",
@@ -332,7 +332,7 @@
         {
           "path": "workbench/libs/muimaster/classes/numeric.c",
           "role": "class_descriptor_source",
-          "sha256": "b3caed9f1c3b4180f7d4a4587a2d105efdcf96af5bb2e86b35faf9f3f11cffd1"
+          "sha256": "0987b7959e550a4f664ceb33230200635b67245c1b7990a03a97f3000b617583"
         },
         {
           "path": "workbench/libs/muimaster/classes/numeric.h",
@@ -342,7 +342,7 @@
         {
           "path": "workbench/libs/muimaster/classes/numericbutton.c",
           "role": "class_descriptor_source",
-          "sha256": "7091a9152fc24b6c24673a6e8848f30fa5cc8e732277fe1301d1c5aab5ddec43"
+          "sha256": "6ca3cf848b0f4b8187a864ae76bef42ff5745053a1b377711020cb81d420836e"
         },
         {
           "path": "workbench/libs/muimaster/classes/numericbutton.h",
@@ -352,7 +352,7 @@
         {
           "path": "workbench/libs/muimaster/classes/palette.c",
           "role": "class_descriptor_source",
-          "sha256": "aa82a3f9e5931d3e474d7002608d474b1c397b95444bb5f4f0e9a3748b05b979"
+          "sha256": "006a4de729b876e9228d5d2884f9caa2b0c7a714d5107b14787e6f02a8fabebb"
         },
         {
           "path": "workbench/libs/muimaster/classes/palette.h",
@@ -362,7 +362,7 @@
         {
           "path": "workbench/libs/muimaster/classes/panel.c",
           "role": "class_descriptor_source",
-          "sha256": "f2ad627e1f626626808579577da50b0de8e9a509aa98467d598a557f1dee899b"
+          "sha256": "2bb8954791966b04a822dac1321b8ec4f6103d3fcf926216f897d8441288bf67"
         },
         {
           "path": "workbench/libs/muimaster/classes/panel.h",
@@ -372,7 +372,7 @@
         {
           "path": "workbench/libs/muimaster/classes/panelgroup.c",
           "role": "class_descriptor_source",
-          "sha256": "621c67cb841f1a8bdc930e76c785cfaec85f3fa5aa53b4d44713b6c539d3a9e7"
+          "sha256": "054daddf4d3e81cc83ec8e837bf87f545ca2658b64a1385fcaac355c1cd2928f"
         },
         {
           "path": "workbench/libs/muimaster/classes/panelgroup.h",
@@ -382,7 +382,7 @@
         {
           "path": "workbench/libs/muimaster/classes/penadjust.c",
           "role": "class_descriptor_source",
-          "sha256": "5ea1ae40fecef0878d45f659ea660fbc420d296ed912be4307d7cd5da3a42d10"
+          "sha256": "79eb9d2fc6b035fa49fc0224f395118cbd24a8310af5fac3516e59ed93406359"
         },
         {
           "path": "workbench/libs/muimaster/classes/penadjust.h",
@@ -392,7 +392,7 @@
         {
           "path": "workbench/libs/muimaster/classes/pendisplay.c",
           "role": "class_descriptor_source",
-          "sha256": "80beaafc935de489dc31ee1b8c682d6147b402f3926ca3a9a667dfca459685af"
+          "sha256": "e0935e34ccd08c26d3c458f4b0e2c0ffa90ea5d50ebb4a7ecf9a7778fc1428ea"
         },
         {
           "path": "workbench/libs/muimaster/classes/pendisplay.h",
@@ -402,7 +402,7 @@
         {
           "path": "workbench/libs/muimaster/classes/pixmap.c",
           "role": "class_descriptor_source",
-          "sha256": "576480a7fd70b79465c77b245963838f22883d1ef7b9f860c8d8ea7a492d7c15"
+          "sha256": "662106e6cd6e4664ec8a1db486e965f0606a6d68b43bd58a35060f3f49737188"
         },
         {
           "path": "workbench/libs/muimaster/classes/pixmap.h",
@@ -412,7 +412,7 @@
         {
           "path": "workbench/libs/muimaster/classes/popasl.c",
           "role": "class_descriptor_source",
-          "sha256": "a78fb500c3ad194ea56ff28faa31a5dae9647888ad3e38dad1d60dae701356bf"
+          "sha256": "9227eb4958997d4bb37ce58927a19f39257030aa88c0203025bbf4950c9de921"
         },
         {
           "path": "workbench/libs/muimaster/classes/popasl.h",
@@ -422,7 +422,7 @@
         {
           "path": "workbench/libs/muimaster/classes/popframe.c",
           "role": "class_descriptor_source",
-          "sha256": "f219e0e2440d72584538b24c81ce9589e18e08d6f4690f02bc44ac4b03ee540d"
+          "sha256": "7548621d51e0de0e937dbe38b0fc53f652fd0491cd399493b90ffec7a0b006b3"
         },
         {
           "path": "workbench/libs/muimaster/classes/popframe.h",
@@ -432,7 +432,7 @@
         {
           "path": "workbench/libs/muimaster/classes/popimage.c",
           "role": "class_descriptor_source",
-          "sha256": "5eec4cf9227eee8b70748e376b5584bbf8a79c80c0e2cdd559344d077b4aeea6"
+          "sha256": "224ede9caea2cd6c9f6d55edb1d049b282bf2a9cc095d61305e6c5a9e9d2579f"
         },
         {
           "path": "workbench/libs/muimaster/classes/popimage.h",
@@ -442,7 +442,7 @@
         {
           "path": "workbench/libs/muimaster/classes/poplist.c",
           "role": "class_descriptor_source",
-          "sha256": "6d0f49c97b5274edf0944707fd1d9c3c90cad27332781ab18a050b1389d8cb69"
+          "sha256": "855ce60b7f6465cd1509408fc45ed4305b7f22055fb921a3a7d4a3163de4c33e"
         },
         {
           "path": "workbench/libs/muimaster/classes/poplist.h",
@@ -452,7 +452,7 @@
         {
           "path": "workbench/libs/muimaster/classes/popobject.c",
           "role": "class_descriptor_source",
-          "sha256": "461fdf88774869ce016497c5f09032117c3e081d440ad4c9aabfc89f30fb7ca0"
+          "sha256": "b7a9f9c36b234c49b252231f6345dad2308b346f364cc2144a410535e82e68c9"
         },
         {
           "path": "workbench/libs/muimaster/classes/popobject.h",
@@ -462,7 +462,7 @@
         {
           "path": "workbench/libs/muimaster/classes/poppen.c",
           "role": "class_descriptor_source",
-          "sha256": "ad845ec4642aa2b61b6c3007160ca1df152418c8fd51943722696467ab843f1e"
+          "sha256": "097b78a36f8db8cd3042aabbd4e1060b9008550806afbba9ded751ecf2c8bb49"
         },
         {
           "path": "workbench/libs/muimaster/classes/poppen.h",
@@ -472,7 +472,7 @@
         {
           "path": "workbench/libs/muimaster/classes/popscreen.c",
           "role": "class_descriptor_source",
-          "sha256": "48db751536d3df157eaab56559d54e3c57c753c2d77e0119d5dbd4b524b2a604"
+          "sha256": "c512f835203a21bbcc54bec481bbc9bb937d05ba86f30a1804b3b8a243aa0788"
         },
         {
           "path": "workbench/libs/muimaster/classes/popscreen.h",
@@ -482,7 +482,7 @@
         {
           "path": "workbench/libs/muimaster/classes/popstring.c",
           "role": "class_descriptor_source",
-          "sha256": "2123fc0e6541e514aa3f3d685306c166fde1713ab126589d7d6c6ac8228cd80b"
+          "sha256": "18ba089364a681a76a052b9422e2f4937a32a0b1e0f6ac9cbf04c9e54ee45c8a"
         },
         {
           "path": "workbench/libs/muimaster/classes/popstring.h",
@@ -492,7 +492,7 @@
         {
           "path": "workbench/libs/muimaster/classes/process.c",
           "role": "class_descriptor_source",
-          "sha256": "134ffd8d0d301b9bd5bab730a05e3afc249850e878bd8bfd4b7e10f1cd0f36b7"
+          "sha256": "094f1f6d8025e3aed3dd1d5adc558d50621f07144d2752eae2baa4d25cfce001"
         },
         {
           "path": "workbench/libs/muimaster/classes/process.h",
@@ -502,7 +502,7 @@
         {
           "path": "workbench/libs/muimaster/classes/prop.c",
           "role": "class_descriptor_source",
-          "sha256": "f1039a27876ba0b3cfc4d8396bf358cc6fa9eb5558f4f388b5b8197b5c3bf5f8"
+          "sha256": "59136f6fcca0a3b5e014a9727da6befd359c0ea23d0a8326b4742d381e450afc"
         },
         {
           "path": "workbench/libs/muimaster/classes/prop.h",
@@ -512,7 +512,7 @@
         {
           "path": "workbench/libs/muimaster/classes/radio.c",
           "role": "class_descriptor_source",
-          "sha256": "a35a7c46f2816736d3bf85a1c06b877299496cb040bd2b5272c730c5849000d4"
+          "sha256": "b5c4ffdc0bd84f0d0190d43b6223e504fc3c5e4a2412e90345b2d41ed60f89a0"
         },
         {
           "path": "workbench/libs/muimaster/classes/radio.h",
@@ -522,7 +522,7 @@
         {
           "path": "workbench/libs/muimaster/classes/rectangle.c",
           "role": "class_descriptor_source",
-          "sha256": "71286a508e38d608beed5bae2705011132c3376600019d66ebcb407c6a8cf973"
+          "sha256": "7622f01ec7a9362639a3840d74897ea0c43872ca4548bef5066ea47f460b85e2"
         },
         {
           "path": "workbench/libs/muimaster/classes/rectangle.h",
@@ -532,7 +532,7 @@
         {
           "path": "workbench/libs/muimaster/classes/register.c",
           "role": "class_descriptor_source",
-          "sha256": "1a26fd268edef560d53ac5d58eeda04aa1561375ad28e17d5579689fccf6f71b"
+          "sha256": "9167c6579dc1beb795652821252b23e3771b7ac8adefe955cd05f8150e4c72e1"
         },
         {
           "path": "workbench/libs/muimaster/classes/register.h",
@@ -542,7 +542,7 @@
         {
           "path": "workbench/libs/muimaster/classes/scale.c",
           "role": "class_descriptor_source",
-          "sha256": "9ed5798e7ea27dd7974a12e7ea9bb3bc6cf9845c1ae3250b18967fd0c95cab69"
+          "sha256": "73eae281d0b910b6b1dcf2fea973af0040fd90db6c14a3fdaca3b112b91157db"
         },
         {
           "path": "workbench/libs/muimaster/classes/scale.h",
@@ -552,7 +552,7 @@
         {
           "path": "workbench/libs/muimaster/classes/scrollbar.c",
           "role": "class_descriptor_source",
-          "sha256": "44cd9e705740cf76afa279b4df09f8d048c459e59f9f5acbf53755e236fa5cc5"
+          "sha256": "541f0c945e0ce4400e546f16b12a8391c4856301ea57be310b5671ebf7a44d0f"
         },
         {
           "path": "workbench/libs/muimaster/classes/scrollbar.h",
@@ -562,7 +562,7 @@
         {
           "path": "workbench/libs/muimaster/classes/scrollbutton.c",
           "role": "class_descriptor_source",
-          "sha256": "e446a3cb2e283e075ee5d2ecf7d7cfb55838990b94c109a142655aa11e25bd12"
+          "sha256": "37e90d2063572ae7a928ee2c188e0bd230d4b2967326a24f958b4226179704a2"
         },
         {
           "path": "workbench/libs/muimaster/classes/scrollbutton.h",
@@ -572,7 +572,7 @@
         {
           "path": "workbench/libs/muimaster/classes/scrollgroup.c",
           "role": "class_descriptor_source",
-          "sha256": "2185bb387604d3536bd201a9af4bc42e79a2faca46dde0ee0f8e38df74b51762"
+          "sha256": "05f2fc4918c81dc5ce99a8fc4652efa3cc41c642b9e9886316344b58d6aff07a"
         },
         {
           "path": "workbench/libs/muimaster/classes/scrollgroup.h",
@@ -582,7 +582,7 @@
         {
           "path": "workbench/libs/muimaster/classes/semaphore.c",
           "role": "class_descriptor_source",
-          "sha256": "6c631591d498590839e39f11a39f51817602201e700e610653d8bfd2cd423bab"
+          "sha256": "a631c26ac551bef208ece7aa213e6b1e1f7403f54e966ecf86f25e985afa59c7"
         },
         {
           "path": "workbench/libs/muimaster/classes/semaphore.h",
@@ -592,7 +592,7 @@
         {
           "path": "workbench/libs/muimaster/classes/settings.c",
           "role": "class_descriptor_source",
-          "sha256": "671b76c3e1081069ca4313f67a5cc1198d0c0c753ec179c03c25599d1f2d992b"
+          "sha256": "b464501c7ac0de67c0d64c93fef83951ef37da4c257e00a6f75e94c339bffb78"
         },
         {
           "path": "workbench/libs/muimaster/classes/settings.h",
@@ -602,7 +602,7 @@
         {
           "path": "workbench/libs/muimaster/classes/settingsgroup.c",
           "role": "class_descriptor_source",
-          "sha256": "4c1ef9f3162550f214fdba8ec03eeb263caaef0a411efd33439718a1904d3743"
+          "sha256": "9791b0dd784565cf9dd0be82fd5855e419ebf79d47053aa8901602699476c2ad"
         },
         {
           "path": "workbench/libs/muimaster/classes/settingsgroup.h",
@@ -612,7 +612,7 @@
         {
           "path": "workbench/libs/muimaster/classes/slider.c",
           "role": "class_descriptor_source",
-          "sha256": "16604eabfa7bcf9330819616ebfa8c4496f0664ab75b1e0e177d9ebb44a19222"
+          "sha256": "ede968042ee070c6dc571e63670127ac2d72936434f31f0fa75ccfb0926630bf"
         },
         {
           "path": "workbench/libs/muimaster/classes/slider.h",
@@ -622,7 +622,7 @@
         {
           "path": "workbench/libs/muimaster/classes/string.c",
           "role": "class_descriptor_source",
-          "sha256": "289245d7091b6bd3cdacde9d81f4ca3a24d34e05b96b240275346b99374aac72"
+          "sha256": "35e50c8153288f0aee9ab47518d16c30865c2f8332d65d86bb0aff981c97d24e"
         },
         {
           "path": "workbench/libs/muimaster/classes/string.h",
@@ -632,17 +632,17 @@
         {
           "path": "workbench/libs/muimaster/classes/text.c",
           "role": "class_descriptor_source",
-          "sha256": "e111663398512db195a1cfc2c8431707b72fbe26d09b56912e1c670a3486da6b"
+          "sha256": "d97256d595fc901298951af942a5b71e27e04e37affc3108deb32bf5a328d447"
         },
         {
           "path": "workbench/libs/muimaster/classes/text.h",
           "role": "public_header",
-          "sha256": "de730d06506474b48f389fda4ce3da0521e6177cbf54f8123635146991556c70"
+          "sha256": "1aa03226270a7ccbd82da2e31f338db2d9ebcd46d2dec4bdd799b61718125a82"
         },
         {
           "path": "workbench/libs/muimaster/classes/title.c",
           "role": "class_descriptor_source",
-          "sha256": "8a60e38b5566349678af99b33f709b86839b5a05ba08588f0bfb4a2f86506e1f"
+          "sha256": "fae442e23a369c4b25aaa07e07e320a56521c9bd997d4a0d6210fc5f85adbd8f"
         },
         {
           "path": "workbench/libs/muimaster/classes/title.h",
@@ -652,7 +652,7 @@
         {
           "path": "workbench/libs/muimaster/classes/virtgroup.c",
           "role": "class_descriptor_source",
-          "sha256": "7392258e9e98c58090b8a47113833fb190f8f7476d8e327373eefbb6b8e0c663"
+          "sha256": "8ab40bcbe6019c666aa19ad327796d20f102be051a18e94dfeed1f4b109d789c"
         },
         {
           "path": "workbench/libs/muimaster/classes/virtgroup.h",
@@ -662,7 +662,7 @@
         {
           "path": "workbench/libs/muimaster/classes/volumelist.c",
           "role": "class_descriptor_source",
-          "sha256": "9b66f1c22c30361e2fcb4ef08e6d6d55881a904f86785a59b2d89d597bbb6039"
+          "sha256": "0e754c132d3c8dd9c11f3365b4f48b80cd6058e47b0eb708d53e12299d08e793"
         },
         {
           "path": "workbench/libs/muimaster/classes/volumelist.h",
@@ -672,12 +672,12 @@
         {
           "path": "workbench/libs/muimaster/classes/window.c",
           "role": "class_descriptor_source",
-          "sha256": "bf545868fc4cfe36fb095c98421a82273b68b318887a8442fd361b3b3f78cad7"
+          "sha256": "f1eb9b817c9d37b5b414a68c9acea6a0fdd2c96f3417efbe2a94fa9ec878fe18"
         },
         {
           "path": "workbench/libs/muimaster/classes/window.h",
           "role": "public_header",
-          "sha256": "2cc9b70a81762d7abdf568fda8fef0917e831533217cdff01285f6eb06556f2c"
+          "sha256": "7dc9b11f162fbb851f4401cd1520ce419902a57b59666556962b993e90e3e89e"
         },
         {
           "path": "workbench/libs/muimaster/macros.h",
@@ -687,7 +687,7 @@
         {
           "path": "workbench/libs/muimaster/mui.h",
           "role": "public_header",
-          "sha256": "e77e37d8b75815df3bc72d165eeb664a38971238831d106b962a459da38aba2c"
+          "sha256": "d3cd192b2f4bfd31c2b87fd7780f42df4b5a3f9c419461e9351dbecb649556cb"
         },
         {
           "path": "workbench/libs/muimaster/mui_identifiers.h",
