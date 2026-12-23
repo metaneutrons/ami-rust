@@ -594,7 +594,7 @@
       }
     },
     {
-      "bytes": 1239,
+      "bytes": 1236,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -607,7 +607,7 @@
         "notices"
       ],
       "role": "abi11-csdk-notes",
-      "sha256": "bbb799e23364348ead6ab206af99024f217d5a229abcb5165efb3257679a91b5",
+      "sha256": "4322443c9ae57c7c602f1a63819a4a3e5686b697f9511c989b9b9d202a075fe6",
       "source": {
         "path": "release/abi11-csdk/README.md"
       }

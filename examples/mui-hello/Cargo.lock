@@ -4,14 +4,14 @@ version = 4
 
 [[package]]
 name = "aros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aros-sys",
 ]
 
 [[package]]
 name = "aros-elf"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "aros-mui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aros",
  "aros-mui-sys",
@@ -29,14 +29,14 @@ dependencies = [
 
 [[package]]
 name = "aros-mui-sys"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aros-sys",
 ]
 
 [[package]]
 name = "aros-native-build"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aros-elf",
  "libc",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "aros-sys"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "block-buffer"

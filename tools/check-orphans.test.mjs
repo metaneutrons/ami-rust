@@ -60,6 +60,7 @@ beforeEach(() => {
   repository = mkdtempSync(path.join(tmpdir(), 'orphans-'));
   roots.push(repository);
   put('version.txt', '1.2.3\n');
+  put('Cargo.toml', '[workspace]\nmembers = []\n\n[workspace.package]\nedition = "2024"\nversion = "1.2.3"\n');
   put('tests/programs.json', JSON.stringify(manifest()));
   for (const directory of ['tests/fixture', 'examples/app', 'examples/window', 'tests/refused']) program(directory);
   put('tests/fixture/src/main.rs', 'fn main() { let _ = ("alloc", "big"); }\n');
@@ -134,6 +135,27 @@ describe('the version', () => {
     const list = problems({ evidence: true, version: '1.2.4' }).join('\n');
     assert.match(list, /there is no native evidence for 1\.2\.4/);
     assert.match(list, /pins aros to =1\.2\.3, but the version is 1\.2\.4/);
+    assert.match(list, /the workspace crates have version 1\.2\.3, but the version is 1\.2\.4/);
+  });
+
+  const crates = (version) => put('Cargo.toml', `[workspace.package]\nversion = "${version}"\n`);
+
+  it('the crates may be ahead of version.txt while a release is prepared, together with every pin', () => {
+    crates('1.10.0');
+    for (const directory of ['tests/fixture', 'examples/app', 'examples/window', 'tests/refused']) program(directory, { pin: '1.10.0' });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('counter-probe: a pin that stays behind the crates is refused', () => {
+    crates('1.3.0');
+    assert.match(problems().join('\n'), /examples\/app\/Cargo\.toml pins aros to =1\.2\.3, but the version is 1\.3\.0/);
+  });
+
+  it('counter-probe: crates older than version.txt, or without a version, are refused', () => {
+    crates('1.2.2');
+    assert.match(problems().join('\n'), /the workspace crates have version 1\.2\.2, older than version\.txt \(1\.2\.3\)/);
+    put('Cargo.toml', '[workspace]\n\n[profile.release]\nversion = "1.2.3"\n');
+    assert.match(problems().join('\n'), /Cargo\.toml names no version/);
   });
 });
 

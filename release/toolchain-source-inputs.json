@@ -20,19 +20,19 @@
       "role": "native-vendor-manifest",
       "path": "release/native-cargo-vendor-inputs.json",
       "bytes": 14950,
-      "sha256": "ca4c6e3df209091127382ec142808e4677bcddcf15e6f15bc73458cc64beeb93"
+      "sha256": "62931766ec91fb74b38fa858185694748c434e5a95b098b1988792a9ec4a1110"
     },
     {
       "role": "root-Cargo-lock",
       "path": "Cargo.lock",
       "bytes": 11815,
-      "sha256": "bf640933a916b2dacb1f6ff26866bede4655c8f0927dda007468164d881fe9f9"
+      "sha256": "ad5c4946126950e9feb2a88209913823b31a90bdedd863d4d231cd867c5dd9e8"
     },
     {
       "role": "tooling-Cargo-lock",
       "path": "tooling/Cargo.lock",
       "bytes": 7241,
-      "sha256": "d129ef969b4a8b926e9c7e8403472dfa56337da2ff841b7098b2f47793c79efe"
+      "sha256": "394ff86df26df51543456528542e1d73e9f488adada9618b5da51dc1185b5d95"
     },
     {
       "role": "native-tooling-manifest",
@@ -47,7 +47,7 @@
       "sha256": "84fb6e3e1710f13e85450cce1db541c3967520f996a3f17efbd5a7a8345b1c7e"
     }
   ],
-  "source_scope": "Repository Git blobs include the collector and Cargo MPL source capsules and maintained patches. Additional inputs preserve Rust library sources; the aros-toolchains sources asset named in release/aros-toolchains.json is appended as the corresponding source of the LLVM compilers and the ABI-v1 C SDK. Not full upstream Rust compiler or full Cargo/vendor source.",
+  "source_scope": "Repository Git blobs include the collector and Cargo MPL source capsules and maintained patches. Additional inputs preserve Rust library sources; the aros-toolchains sources asset named in release/aros-toolchains.json is appended as the corresponding source of the compilers and the ABI-v1 C SDK. Not full upstream Rust compiler or full Cargo/vendor source.",
   "distributed_rust_source_commit": "330d317121e16b5db8e5adc63595910528ff2ee7",
   "cargo_source_commit": "3efb1f477e99b42974b982d939fd100303cdf7db"
 }
