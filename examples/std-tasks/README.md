@@ -26,22 +26,23 @@ prints one `RESULT` line.
 
 ## Results
 
-Observed on the pinned ABI-v1 and ABI-v11 images, identical on both:
+Observed on an image built from upstream AROS (ABI-v1) and on the ABI-v11 image. The two
+differ in `errno`:
 
 | Mode | Result |
 | --- | --- |
 | `cross` | `ok`: memory allocated by one task is freed by another without error |
 | `stress` | `ok`: no null return and no corrupted block in 180,000 allocations |
 | `errno1` | `ok`: `errno` survives `malloc` and `free` |
-| `errno` | **fails**: between 72,000 and 85,000 of 90,000 reads (it varies from run to run) see another task's value |
-| `errnoaddr` | all three tasks get the same address: `errno` is one variable, not one per task |
+| `errno` | ABI-v1: `ok`. ABI-v11: **fails**, between 72,000 and 85,000 of 90,000 reads (it varies from run to run) see another task's value |
+| `errnoaddr` | ABI-v1: each task has its own address. ABI-v11: all three get the same address, so `errno` is one variable, not one per task |
 | `stdio` | `ok`: all 450 lines arrive whole and in order within each task, and the output of the tasks interleaves (448 switches), so the writes did overlap |
 
 ## What this does and does not show
 
 - The C library allocator is usable from several tasks. In `cross` and `stress` no block
   was corrupted, and a block freed by another task is accepted.
-- `errno` is shared by all tasks. A `std` thread implementation cannot rely on
+- On ABI-v11 `errno` is shared by all tasks. A `std` thread implementation cannot rely on
   `io::Error::last_os_error()` to return the error of the call that it just made unless it
   protects the call and the read of `errno` together, or avoids `errno` where DOS gives the
   error code directly.
