@@ -1,76 +1,40 @@
 {
-  "schema": "ami-rust-public-sdk-exclusion-policy-v1",
-  "version": 1,
+  "schema": "ami-rust-public-sdk-exclusion-policy-v2",
+  "version": 2,
   "components": [
-    "llvm",
+    "gnu",
     "rust"
   ],
   "exclusions": [
     {
-      "component": "llvm",
-      "path": "bin/git-clang-format",
-      "bytes": 21426,
-      "sha256": "9739e2bbf8695af69020835bb70b676f3398012cdb16cc73da1cf91a522f4bc2"
+      "component": "gnu",
+      "path": "lib/gcc/x86_64-aros/16.2.0/libstdc++.a-gdb.py",
+      "bytes": 2967,
+      "sha256": "1cba37a52028d883898aadb2e62a6d2a9b718ef6536211d5769423633d642b27"
     },
     {
-      "component": "llvm",
-      "path": "bin/hmaptool",
-      "bytes": 9974,
-      "sha256": "b65f78686ee849cefd72d0b62f59423085da66db747b2c34a9c70ee041f33c5f"
+      "component": "gnu",
+      "path": "share/gcc-16.2.0/python/libstdcxx/__init__.py",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
     },
     {
-      "component": "llvm",
-      "path": "share/clang/clang-format-diff.py",
-      "bytes": 4878,
-      "sha256": "dd4301de43de2a63ba390475afc3ac52a19b5d67d8d6c9407d261f844dd54c82"
+      "component": "gnu",
+      "path": "share/gcc-16.2.0/python/libstdcxx/v6/__init__.py",
+      "bytes": 1149,
+      "sha256": "b431bb0caac43dc1e20bf29c21026539dbfd40dd22f85539d59327d9d172cee5"
     },
     {
-      "component": "llvm",
-      "path": "share/clang/clang-format-sublime.py",
-      "bytes": 2502,
-      "sha256": "f78b159b5b01b4a6cd168d98e2a315d84234a34d6e73ae14e64eb92f7df6635b"
+      "component": "gnu",
+      "path": "share/gcc-16.2.0/python/libstdcxx/v6/printers.py",
+      "bytes": 115330,
+      "sha256": "72bb3b2fcfef5ef438fba84376e93d5aff85fcde4aaf45d38db0790c99b3011c"
     },
     {
-      "component": "llvm",
-      "path": "share/clang/clang-format.py",
-      "bytes": 5982,
-      "sha256": "36ba7aa047f8a8ac8fdc278aaa733de801cc84dea60a4210973fd3e4f0d2a330"
-    },
-    {
-      "component": "llvm",
-      "path": "share/clang/clang-rename.py",
-      "bytes": 2050,
-      "sha256": "9bd04c5159dce657ae36cd489634bf133cdd5766fa474bd74d58e641587a64df"
-    },
-    {
-      "component": "llvm",
-      "path": "share/opt-viewer/opt-diff.py",
-      "bytes": 2570,
-      "sha256": "ea78f43cf73e983a4af495f6b06aba8e89d7c7c3142c3235cfacb3e295735697"
-    },
-    {
-      "component": "llvm",
-      "path": "share/opt-viewer/opt-stats.py",
-      "bytes": 2529,
-      "sha256": "fafc5ad75e9e57695d698cc401e29abfd5b298147a3527c8cf21dde0fb6d0478"
-    },
-    {
-      "component": "llvm",
-      "path": "share/opt-viewer/opt-viewer.py",
-      "bytes": 12986,
-      "sha256": "f6d8147b716fb043c8250886a5071eabbcc86db1be5c9ce6b944525f068627d1"
-    },
-    {
-      "component": "llvm",
-      "path": "share/opt-viewer/optpmap.py",
-      "bytes": 1743,
-      "sha256": "6e59db13286ffb2d30c3042892be58dc02cf8c3c5df4d472ea29b31a62efbbf8"
-    },
-    {
-      "component": "llvm",
-      "path": "share/opt-viewer/optrecord.py",
-      "bytes": 10277,
-      "sha256": "aedb98a30c3073714cee32c3bf982d0d776d203ce77b9c407912c9e262b7c2b7"
+      "component": "gnu",
+      "path": "share/gcc-16.2.0/python/libstdcxx/v6/xmethods.py",
+      "bytes": 28845,
+      "sha256": "2d4ce7ea282617969f435ff59a14430f77907720ba28171808f7b9809df77993"
     },
     {
       "component": "rust",

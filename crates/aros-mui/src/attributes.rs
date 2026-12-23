@@ -3022,7 +3022,89 @@ impl<C> Attribute<C> for LeftEdge where C: Class + IsA<crate::classes::Area> { t
 impl<C> attribute::sealed::Get<C> for LeftEdge where C: Class + IsA<crate::classes::Area> {}
 impl<C> GetAttribute<C> for LeftEdge where C: Class + IsA<crate::classes::Area> {}
 
-/// MUIA_Levelmeter_Label (STRPTR; isg) from classes/levelmeter.h:16.
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Levelmeter_CriticalSegments (ULONG; isg) from classes/levelmeter.h:26.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct LevelmeterCriticalSegments;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> { const ID: u32 = aros_mui_sys::MUIA_Levelmeter_CriticalSegments; const C_TYPE: &'static str = "ULONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> { type Value = value::Unsigned; const ID: u32 = aros_mui_sys::MUIA_Levelmeter_CriticalSegments; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for LevelmeterCriticalSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Levelmeter_Horiz (BOOL; isg) from classes/levelmeter.h:22.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct LevelmeterHoriz;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> { const ID: u32 = aros_mui_sys::MUIA_Levelmeter_Horiz; const C_TYPE: &'static str = "BOOL"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> { type Value = value::Boolean; const ID: u32 = aros_mui_sys::MUIA_Levelmeter_Horiz; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for LevelmeterHoriz where C: Class + IsA<crate::classes::Levelmeter> {}
+
+/// MUIA_Levelmeter_Label (STRPTR; isg) from classes/levelmeter.h:17.
 #[derive(Clone, Copy, Debug)]
 pub struct LevelmeterLabel;
 
@@ -3043,6 +3125,129 @@ impl<C> attribute::sealed::Set<C> for LevelmeterLabel where C: Class + IsA<crate
 impl<C> SetAttribute<C> for LevelmeterLabel where C: Class + IsA<crate::classes::Levelmeter> {}
 impl<C> attribute::sealed::Get<C> for LevelmeterLabel where C: Class + IsA<crate::classes::Levelmeter> {}
 impl<C> GetAttribute<C> for LevelmeterLabel where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Levelmeter_Segments (ULONG; isg) from classes/levelmeter.h:20.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct LevelmeterSegments;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> { const ID: u32 = aros_mui_sys::MUIA_Levelmeter_Segments; const C_TYPE: &'static str = "ULONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> { type Value = value::Enumeration<crate::values::LevelmeterSegmentsValue>; const ID: u32 = aros_mui_sys::MUIA_Levelmeter_Segments; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for LevelmeterSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Levelmeter_Style (ULONG; isg) from classes/levelmeter.h:18.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct LevelmeterStyle;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> { const ID: u32 = aros_mui_sys::MUIA_Levelmeter_Style; const C_TYPE: &'static str = "ULONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> { type Value = value::Enumeration<crate::values::LevelmeterStyleValue>; const ID: u32 = aros_mui_sys::MUIA_Levelmeter_Style; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for LevelmeterStyle where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Levelmeter_WarningSegments (ULONG; isg) from classes/levelmeter.h:24.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct LevelmeterWarningSegments;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> { const ID: u32 = aros_mui_sys::MUIA_Levelmeter_WarningSegments; const C_TYPE: &'static str = "ULONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> { type Value = value::Unsigned; const ID: u32 = aros_mui_sys::MUIA_Levelmeter_WarningSegments; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for LevelmeterWarningSegments where C: Class + IsA<crate::classes::Levelmeter> {}
 
 /// MUIA_List_Active (LONG; isg) from classes/list.h:181.
 #[derive(Clone, Copy, Debug)]
@@ -6254,6 +6459,72 @@ impl<C> attribute::sealed::Attribute<C> for TextSetVMax where C: Class + IsA<cra
 impl<C> Attribute<C> for TextSetVMax where C: Class + IsA<crate::classes::Text> { type Value = value::Boolean; const ID: u32 = aros_mui_sys::MUIA_Text_SetVMax; }
 impl<C> attribute::sealed::Build<C> for TextSetVMax where C: Class + IsA<crate::classes::Text> {}
 impl<C> BuildAttribute<C> for TextSetVMax where C: Class + IsA<crate::classes::Text> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Text_Shorten (LONG; isg) from classes/text.h:33.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct TextShorten;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> { const ID: u32 = aros_mui_sys::MUIA_Text_Shorten; const C_TYPE: &'static str = "LONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> { type Value = value::Enumeration<crate::values::TextShortenValue>; const ID: u32 = aros_mui_sys::MUIA_Text_Shorten; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for TextShorten where C: Class + IsA<crate::classes::Text> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_Text_Shortened (BOOL; ..g) from classes/text.h:35.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct TextShortened;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for TextShortened where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for TextShortened where C: Class + IsA<crate::classes::Text> { const ID: u32 = aros_mui_sys::MUIA_Text_Shortened; const C_TYPE: &'static str = "BOOL"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for TextShortened where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for TextShortened where C: Class + IsA<crate::classes::Text> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for TextShortened where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for TextShortened where C: Class + IsA<crate::classes::Text> { type Value = value::Boolean; const ID: u32 = aros_mui_sys::MUIA_Text_Shortened; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for TextShortened where C: Class + IsA<crate::classes::Text> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for TextShortened where C: Class + IsA<crate::classes::Text> {}
 
 /// MUIA_Timer (LONG; ..g) from classes/area.h:451.
 #[derive(Clone, Copy, Debug)]

@@ -8,7 +8,7 @@
 // MUI_CUSTOM_CLASS_LAYOUT_VALUES, MUI_LAYOUT_VALUES and MUI_CONSTANT_VALUES.
 // `cargo xtask generate mui` writes a C file per ABI, bindings/mui/layout-<abi>.c,
 // that computes the same values with `sizeof`, `_Alignof` and `offsetof` from the
-// pinned MUI headers. This script compiles that file with the Clang of an
+// pinned MUI headers. This script compiles that file with the GCC of an
 // installed ami-rust toolchain, compiles the Rust values into an object with the
 // toolchain's rustc, reads both arrays out of the two objects and compares them.
 // Nothing runs on AROS, and no boot is needed.
@@ -115,14 +115,14 @@ pub static ami_rust_check_window_class: [u8; WINDOW.len()] = window_class();
 
 export const checkAbi = ({ abi, repository, work, toolchain, mui, sdk }) => {
   const sysroot = run('rustup', ['run', toolchain, 'rustc', '--print', 'sysroot']).trim();
-  const clang = path.join(sysroot, 'libexec/aros/llvm/bin/clang');
+  const compiler = path.join(sysroot, 'libexec/aros/gnu/x86_64-aros-gcc');
   const directory = path.join(work, abi);
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(path.join(directory, 'shim/src'), { recursive: true });
 
   const oracleObject = path.join(directory, 'oracle.o');
-  run(clang, [
-    '--target=x86_64-unknown-aros', '-std=c11', '-Wall', '-Wextra', '-Werror', '-ffreestanding',
+  run(compiler, [
+    '-std=c11', '-Wall', '-Wextra', '-Werror', '-ffreestanding',
     `-I${mui}`, `-I${path.join(sdk, 'aros/stdc')}`, `-I${sdk}`,
     '-c', path.join(repository, `bindings/mui/layout-${abi}.c`), '-o', oracleObject,
   ]);

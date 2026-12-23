@@ -36,19 +36,18 @@ matches the selected compiler and target specification; the alias alone is
 insufficient. The pinned matching libraries and selected ABI baseline remain
 unchanged.
 
-The public component view excludes debugger, editor and LLVM convenience files
-that are not required for the supported Cargo application path. The versioned
-`pins/public-view-v1.json` selects each file by component, path, byte length and
+The public component view excludes the Python helpers of GCC and Rust, which the
+supported Cargo application path does not need. The versioned
+`pins/public-view-v2.json` selects each file by component, path, byte length and
 SHA-256. The crate derives its expected tree from the original pins, includes
 the policy bytes in the input identity and rejects reintroduced paths.
 
 The shared portable-view policy derives regular copies and rustup-compatible
 permissions from the verified original inventories. Its source/output modes,
 resolved link targets and omitted installer rows are recorded separately;
-compiler and archive contents are unchanged. The five root LLVM convenience
-aliases are unavailable in this view: all LLVM tools remain in their complete
-`libexec/aros/llvm/bin` location so loader-relative library discovery remains
-correct. The Cargo recipe uses that location directly. All supported hosts and
+compiler and archive contents are unchanged. GCC and binutils stay together at
+`libexec/aros/gnu`, because GCC finds its own programs relative to its driver.
+The Cargo recipe uses that location directly. All supported hosts and
 rustup must qualify the same resulting SDK before release.
 
 `BuildOptions::testing` enables the retained qualification-only C hooks. It is
@@ -68,12 +67,7 @@ size and SHA-256; linking rechecks that identity. Publisher authentication of
 that newly produced tool remains a distribution qualification requirement. A
 self-reported local hash alone does not authenticate its origin.
 
-The portable SDK places its pinned collector at
-`libexec/aros/llvm/bin/collect-aros-sdk`, next to its fixed LLVM sibling tools.
-Cargo selects this path; the historical root `bin/collect-aros` is refused.
-Portable policy v2 and consumer identity v4 record this placement without
-changing original component bytes or the LLVM component's legacy aliases.
-
-The relocated SDK collector is invoked with `argv[0] = "collect-aros"` to retain
-the pinned executable's alias mode and LLVM sibling discovery. Its bytes remain
-unchanged; other command invocations keep their ordinary argument handling.
+The collector is the `x86_64-aros-collect-aros` of the same compiler component,
+next to the linker and the binutils that it calls. Cargo selects this path; the
+historical root `bin/collect-aros` is refused. Portable policy v3 and input
+identity v5 record this layout without changing original component bytes.

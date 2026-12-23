@@ -27,13 +27,11 @@ const ABI11_TARGET: &str = "x86_64-unknown-aros-abi11";
 const RUST_CARGO_PATH: &str = "bin/cargo";
 const SOURCE_LINKER_PATH: &str = "bin/aros-link";
 const SOURCE_LINKER_LIMIT: u64 = 128 * 1024 * 1024;
-const LLVM_ROOT: &str = "libexec/aros/llvm";
+const COMPILER_ROOT: &str = "libexec/aros/gnu";
 const CSDK_ROOT: &str = "lib/aros/c-sdk";
 const ABI11_CSDK_ROOT: &str = "lib/aros/c-sdk-abi11";
-const ROOT_LLVM_ALIASES: [&str; 5] = ["llvm-objdump", "llvm-nm", "llvm-ar", "llvm-strip", "ld.lld"];
 const COMPOSED_CARGO_PATH: &str = "bin/cargo";
-const COLLECTOR_INVENTORY_PATH: &str = "bin/aros-collect";
-const COMPOSED_COLLECTOR_PATH: &str = crate::portable_view::COLLECTOR_DESTINATION_PATH;
+const COLLECTOR_NAME: &str = "x86_64-aros-collect-aros";
 const LEGACY_TARGET_ALIAS_PATH: &str = "lib/rustlib/x86_64-aros/target.json";
 const ABI1_TARGET_SPEC_PATH: &str =
     "lib/rustlib/x86_64-unknown-aros-abi1/x86_64-unknown-aros-abi1.json";
@@ -80,8 +78,8 @@ impl Toolchain {
         Ok(Self {
             rustc: root.join("bin/rustc"),
             cargo: root.join(COMPOSED_CARGO_PATH),
-            toolchain_root: root.join("libexec/aros/llvm"),
-            collector: root.join(COMPOSED_COLLECTOR_PATH),
+            toolchain_root: root.join(COMPILER_ROOT),
+            collector: root.join(COMPILER_ROOT).join(COLLECTOR_NAME),
             linker_identity,
             root,
             host,
@@ -164,7 +162,7 @@ impl Toolchain {
         &self.cargo
     }
 
-    /// Return the exact LLVM component root.
+    /// Return the exact C compiler component root.
     pub fn toolchain_root(&self) -> &Path {
         &self.toolchain_root
     }
@@ -197,7 +195,7 @@ impl Toolchain {
                 collector: self.collector.clone(),
             },
             abi,
-            compiler: NativeCompiler::Llvm,
+            compiler: NativeCompiler::Gnu,
             testing,
         }
     }
@@ -280,8 +278,7 @@ struct TargetLibrariesPin {
 struct EmbeddedPins {
     rust: &'static str,
     cargo: &'static str,
-    collector: &'static str,
-    llvm: &'static str,
+    compiler: &'static str,
     csdk: &'static str,
     abi11_csdk: &'static str,
     abi1_target: &'static str,
@@ -299,8 +296,7 @@ struct TargetInputs {
 struct Pins {
     rust: Inventory,
     cargo: Inventory,
-    collector: Inventory,
-    llvm: Inventory,
+    compiler: Inventory,
     csdk: Inventory,
     abi11_csdk: Inventory,
     targets: [TargetInputs; 2],
@@ -319,10 +315,9 @@ impl Pins {
             &public_view,
         )?;
         let cargo = parse_inventory("Cargo", embedded.cargo)?;
-        let collector = parse_inventory("collector", embedded.collector)?;
-        let llvm = public_inventory(
-            parse_inventory("LLVM toolchain", embedded.llvm)?,
-            "llvm",
+        let compiler = public_inventory(
+            parse_inventory("C compiler", embedded.compiler)?,
+            "gnu",
             &public_view,
         )?;
         let csdk = parse_inventory("C SDK", embedded.csdk)?;
@@ -347,8 +342,7 @@ impl Pins {
         Ok(Self {
             rust,
             cargo,
-            collector,
-            llvm,
+            compiler,
             csdk,
             abi11_csdk,
             targets: [abi1, abi11],
@@ -401,8 +395,7 @@ fn embedded_pins_for_host(host: &str) -> Result<EmbeddedPins> {
         "macos-aarch64" => Ok(EmbeddedPins {
             rust: include_str!("../pins/macos-aarch64/rust-runtime-v2.json"),
             cargo: include_str!("../pins/macos-aarch64/cargo.json"),
-            collector: include_str!("../pins/macos-aarch64/collector.json"),
-            llvm: include_str!("../pins/macos-aarch64/toolchain.json"),
+            compiler: include_str!("../pins/macos-aarch64/toolchain.json"),
             csdk: include_str!("../pins/macos-aarch64/csdk.json"),
             abi11_csdk: include_str!("../data/abi11-csdk-profile.json"),
             abi1_target: include_str!("../pins/x86_64-unknown-aros-abi1.json"),
@@ -415,8 +408,7 @@ fn embedded_pins_for_host(host: &str) -> Result<EmbeddedPins> {
         "linux-x86_64" => Ok(EmbeddedPins {
             rust: include_str!("../pins/linux-x86_64/rust.json"),
             cargo: include_str!("../pins/linux-x86_64/cargo.json"),
-            collector: include_str!("../pins/linux-x86_64/collector.json"),
-            llvm: include_str!("../pins/linux-x86_64/toolchain.json"),
+            compiler: include_str!("../pins/linux-x86_64/toolchain.json"),
             csdk: include_str!("../pins/linux-x86_64/csdk.json"),
             abi11_csdk: include_str!("../data/abi11-csdk-profile.json"),
             abi1_target: include_str!("../pins/x86_64-unknown-aros-abi1.json"),
@@ -431,8 +423,7 @@ fn embedded_pins_for_host(host: &str) -> Result<EmbeddedPins> {
         "linux-aarch64" => Ok(EmbeddedPins {
             rust: include_str!("../pins/linux-aarch64/rust.json"),
             cargo: include_str!("../pins/linux-aarch64/cargo.json"),
-            collector: include_str!("../pins/linux-aarch64/collector.json"),
-            llvm: include_str!("../pins/linux-aarch64/toolchain.json"),
+            compiler: include_str!("../pins/linux-aarch64/toolchain.json"),
             csdk: include_str!("../pins/linux-aarch64/csdk.json"),
             abi11_csdk: include_str!("../data/abi11-csdk-profile.json"),
             abi1_target: include_str!("../pins/x86_64-unknown-aros-abi1.json"),
@@ -497,8 +488,7 @@ fn input_identity_with_views(
     let inputs = [
         ("rust", pins.rust),
         ("cargo", pins.cargo),
-        ("collector", pins.collector),
-        ("llvm", pins.llvm),
+        ("gnu", pins.compiler),
         ("csdk", pins.csdk),
         ("abi11-csdk", pins.abi11_csdk),
         ("abi1-target", pins.abi1_target),
@@ -509,7 +499,7 @@ fn input_identity_with_views(
         ("portable-view", portable_view),
     ];
     let mut digest = Sha256::new();
-    digest.update(b"aros-native-build-input-identity-v4\0");
+    digest.update(b"aros-native-build-input-identity-v5\0");
     for (label, bytes) in inputs {
         digest.update((label.len() as u64).to_be_bytes());
         digest.update(label.as_bytes());
@@ -529,15 +519,10 @@ fn verify_prefix(
     expected_linker: Option<&PortableFile>,
 ) -> Result<PortableFile> {
     ensure_real_directory(root, "native toolchain root")?;
-    refuse_reintroduced_public_helper(root, crate::portable_view::COLLECTOR_SOURCE_PATH)?;
-
-    for (relative, _) in crate::portable_view::OMITTED_ROOT_TOOL_ALIASES {
-        refuse_reintroduced_public_helper(root, relative)?;
-    }
     for excluded in pins.public_view.exclusions() {
         let path = match excluded.component.as_str() {
             "rust" => excluded.path.clone(),
-            "llvm" => format!("{LLVM_ROOT}/{}", excluded.path),
+            "gnu" => format!("{COMPILER_ROOT}/{}", excluded.path),
             _ => return Err(Refusal::new("unsupported public-view component")),
         };
         refuse_reintroduced_public_helper(root, &path)?;
@@ -552,7 +537,7 @@ fn verify_prefix(
 
     let portable = compose_portable_inventory(pins, &linker_identity)?;
     const EXACT_TREES: [(&str, &str); 5] = [
-        (LLVM_ROOT, "LLVM toolchain"),
+        (COMPILER_ROOT, "C compiler"),
         (CSDK_ROOT, "ABI1 C SDK"),
         (ABI11_CSDK_ROOT, "ABI11 C SDK"),
         (ABI1_TARGET_LIBRARY_ROOT, "ABI1 target libraries"),
@@ -584,8 +569,8 @@ fn compose_portable_inventory(
     expected_entries(&pins.rust, "Rust sysroot")?;
     unique_file_pin(&pins.rust, RUST_CARGO_PATH, "Rust sysroot")?;
     expected_entries(&pins.cargo, "Cargo")?;
-    expected_entries(&pins.collector, "collector")?;
-    expected_entries(&pins.llvm, "LLVM toolchain")?;
+    expected_entries(&pins.compiler, "C compiler")?;
+    unique_file_pin(&pins.compiler, COLLECTOR_NAME, "C compiler")?;
     expected_entries(&pins.csdk, "ABI1 C SDK")?;
     expected_entries(&pins.abi11_csdk, "ABI11 C SDK")?;
     for target in &pins.targets {
@@ -615,14 +600,8 @@ fn compose_portable_inventory(
     let cargo = unique_file_pin(&pins.cargo, COMPOSED_CARGO_PATH, "Cargo")?;
     files.push(portable_file(cargo, COMPOSED_CARGO_PATH.to_owned()));
 
-    let collector = unique_file_pin(&pins.collector, COLLECTOR_INVENTORY_PATH, "collector")?;
-    files.push(portable_file(
-        collector,
-        crate::portable_view::COLLECTOR_SOURCE_PATH.to_owned(),
-    ));
-
-    append_files(&mut files, &pins.llvm.files, LLVM_ROOT);
-    append_links(&mut links, &pins.llvm.symlinks, LLVM_ROOT);
+    append_files(&mut files, &pins.compiler.files, COMPILER_ROOT);
+    append_links(&mut links, &pins.compiler.symlinks, COMPILER_ROOT);
     append_files(&mut files, &pins.csdk.files, CSDK_ROOT);
     append_links(&mut links, &pins.csdk.symlinks, CSDK_ROOT);
     append_files(&mut files, &pins.abi11_csdk.files, ABI11_CSDK_ROOT);
@@ -648,12 +627,6 @@ fn compose_portable_inventory(
         },
     ]);
     files.push(linker_identity.clone());
-    for name in ROOT_LLVM_ALIASES {
-        links.push(PortableLink {
-            path: format!("bin/{name}"),
-            target: format!("../{LLVM_ROOT}/bin/{name}"),
-        });
-    }
 
     derive_portable_inventory(&files, &links)
 }
@@ -1614,18 +1587,13 @@ mod tests {
                 arm.cargo,
             ),
             (
-                "collector",
-                "52ea287e4fdf80eaa58a6d459828f1cb0d778b7201affe0dfde65f5ffec29e55",
-                arm.collector,
-            ),
-            (
-                "LLVM/C SDK toolchain",
-                "be3dc1a696882367f4ff39ad393bf3ae66d6ee25fd73f8042eccfcb738defd68",
-                arm.llvm,
+                "C compiler",
+                "0e3d08ddc25fd8d8723f9038d326d463f170aaeb9c213219969f79ea8e2fed58",
+                arm.compiler,
             ),
             (
                 "C SDK",
-                "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
+                "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
                 arm.csdk,
             ),
             (
@@ -1657,10 +1625,10 @@ mod tests {
             pins.cargo.files[0].sha256,
             "44a4f14309e8d807e9e514f2c3b95be5ec0717887b5e6edadf112b8f7235c371"
         );
-        assert_eq!(pins.collector.files.len(), 10);
-        assert_eq!(pins.llvm.files.len(), 2743);
-        assert_eq!(pins.llvm.symlinks.len(), 134);
-        assert_eq!(pins.csdk.files.len(), 2835);
+        assert_eq!(pins.compiler.files.len(), 1185);
+        assert_eq!(pins.compiler.symlinks.len(), 0);
+        assert_eq!(pins.csdk.files.len(), 2273);
+        assert_eq!(pins.csdk.symlinks.len(), 1);
         assert!(pins.identity.starts_with(
             "linux-aarch64:x86_64-unknown-aros-abi1+x86_64-unknown-aros-abi11:sha256:"
         ));
@@ -1688,9 +1656,8 @@ mod tests {
                 [
                     "02eecb396c56bd134cb4dc732d30898b03ab9a84ad1143f5d09c0a6b25fc466e",
                     "7430a2e83d3f10b71beb899bed2d0f0013cc7b078e9831866660e00ac10ffc2c",
-                    "34e7e069a72ac84d980f15c797b4250f324eee19088f55d135c9e4eafa0d88de",
-                    "28237af9576e852451fcdf0470a904edb34a70232feb41d0c56be246313baadf",
-                    "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
+                    "6180712f3fcb35e65d0d11a419a6e3ffb3e94d77d334e6d41ba4c8cdd4216542",
+                    "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
                 ],
             ),
             (
@@ -1698,16 +1665,14 @@ mod tests {
                 [
                     "7a88373f28d19d6d61494587240681999adfb2bec964b4c3d74fae9718f097e8",
                     "14a92260987110a97c6e8413e4af2520d23186ea7d116736f399d624496195b6",
-                    "0e97967a63d6ec868edcf26e2b2c08a9c36a292416aa0f7ae016564369551caa",
-                    "a68f0d3d6b6d9e9678dca0af25b083d6b00f67fd4f806adcb6a2e16af1a19a6d",
-                    "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
+                    "173148f33cdb3bd586799901b2ae94e1a448573e8069e60935bf42b7fa952a91",
+                    "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
                 ],
             ),
         ];
         for (host, hashes) in existing_hosts {
             let pins = embedded_pins_for_host(host).unwrap();
-            let actual =
-                [pins.rust, pins.cargo, pins.collector, pins.llvm, pins.csdk].map(digest_text);
+            let actual = [pins.rust, pins.cargo, pins.compiler, pins.csdk].map(digest_text);
             assert_eq!(actual, hashes, "existing {host} pins changed");
             Pins::for_host(host).unwrap();
         }
@@ -1731,19 +1696,12 @@ mod tests {
             identity,
             "cargo missing from identity"
         );
-        let mut collector = pins;
-        collector.collector = changed_text(pins.collector);
+        let mut compiler = pins;
+        compiler.compiler = changed_text(pins.compiler);
         assert_ne!(
-            input_identity("linux-aarch64", &collector),
+            input_identity("linux-aarch64", &compiler),
             identity,
-            "collector missing from identity"
-        );
-        let mut llvm = pins;
-        llvm.llvm = changed_text(pins.llvm);
-        assert_ne!(
-            input_identity("linux-aarch64", &llvm),
-            identity,
-            "llvm missing from identity"
+            "C compiler missing from identity"
         );
         let mut csdk = pins;
         csdk.csdk = changed_text(pins.csdk);
@@ -1783,10 +1741,12 @@ mod tests {
         let policy = super::PublicViewPolicy::embedded().unwrap();
         for host in ["macos-aarch64", "linux-x86_64", "linux-aarch64"] {
             let embedded = embedded_pins_for_host(host).unwrap();
-            for (component, raw) in [("rust", embedded.rust), ("llvm", embedded.llvm)] {
+            for (component, raw, excluded) in
+                [("rust", embedded.rust, 11), ("gnu", embedded.compiler, 5)]
+            {
                 let parent: Inventory = super::parse_inventory(component, raw).unwrap();
                 let derived = super::public_inventory(parent.clone(), component, &policy).unwrap();
-                assert_eq!(parent.files.len() - derived.files.len(), 11);
+                assert_eq!(parent.files.len() - derived.files.len(), excluded);
                 assert_eq!(parent.symlinks.len(), derived.symlinks.len());
                 for row in &derived.files {
                     let original = parent
@@ -1998,7 +1958,7 @@ mod tests {
         for host in hosts {
             let pins = Pins::for_host(host).unwrap();
             let portable = super::compose_portable_inventory(&pins, &linker_identity).unwrap();
-            assert!(portable.files.len() > 9_000, "{host}");
+            assert!(portable.files.len() > 7_000, "{host}");
             for path in [
                 super::ABI1_TARGET_ALIAS_PATH,
                 super::ABI11_TARGET_ALIAS_PATH,
@@ -2085,21 +2045,16 @@ mod tests {
                 .unwrap();
             assert!(super::same_file_identity(root_linker, alias), "{host}");
 
-            assert_eq!(portable.omitted_generated_aliases.len(), 5, "{host}");
-            for name in super::ROOT_LLVM_ALIASES {
+            for path in [
+                "libexec/aros/gnu/x86_64-aros-gcc",
+                "libexec/aros/gnu/x86_64-aros-collect-aros",
+                "libexec/aros/gnu/aros-collector-tools.json",
+                "libexec/aros/gnu/lib/gcc/x86_64-aros/16.2.0/libgcc.a",
+                "lib/aros/c-sdk/lib/startup.o",
+            ] {
                 assert!(
-                    !portable
-                        .files
-                        .iter()
-                        .any(|file| file.path == format!("bin/{name}")),
-                    "{host}: root alias must be omitted"
-                );
-                assert!(
-                    portable
-                        .files
-                        .iter()
-                        .any(|file| file.path == format!("libexec/aros/llvm/bin/{name}")),
-                    "{host}: canonical tool is required"
+                    portable.files.iter().any(|file| file.path == path),
+                    "{host}: {path}"
                 );
             }
             assert!(
@@ -2138,8 +2093,6 @@ mod tests {
                 },
             }],
             omitted_files: Vec::new(),
-            omitted_generated_aliases: Vec::new(),
-            relocated_files: Vec::new(),
         };
 
         assert!(super::verify_materialized_link_modes(&root, &inventory).is_err());
@@ -2196,8 +2149,8 @@ mod tests {
             root: root.clone(),
             rustc: root.join("bin/rustc"),
             cargo: root.join("bin/cargo"),
-            toolchain_root: root.join("libexec/aros/llvm"),
-            collector: root.join(super::COMPOSED_COLLECTOR_PATH),
+            toolchain_root: root.join(super::COMPILER_ROOT),
+            collector: root.join(super::COMPILER_ROOT).join(super::COLLECTOR_NAME),
             linker_identity,
             host: "linux-x86_64",
             source_date_epoch: 0,

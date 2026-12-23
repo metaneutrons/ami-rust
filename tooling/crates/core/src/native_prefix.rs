@@ -15,7 +15,7 @@ use crate::{
         FileIdentity, InventoryLimits, LinkIdentity, Measurement, verify_complete_directory_checked,
     },
     ownership::{entry_exists_at, require_disjoint},
-    portable_view::{self, PortableFile, PortableLink, RelocatedFile, ResolvedLink},
+    portable_view::{self, PortableFile, PortableLink, ResolvedLink},
     public_view::PublicViewPolicy,
 };
 use sha2::{Digest, Sha256};
@@ -35,8 +35,6 @@ use std::{
 const RUST_CARGO_ROW: &str = "bin/cargo";
 const CARGO_PATH: &str = "bin/cargo";
 const AMI_RUST_NOTICE_PREFIX: &str = "share/doc/ami-rust/";
-const COLLECTOR_SOURCE_PATH: &str = "bin/aros-collect";
-const COLLECTOR_DESTINATION_PATH: &str = "bin/collect-aros";
 const SOURCE_TARGET_ALIAS_PATH: &str = "lib/rustlib/x86_64-aros/target.json";
 const SOURCE_TARGET_ALIAS: &str = "x86_64-aros.json";
 #[cfg(test)]
@@ -48,9 +46,17 @@ const RUST_HOST_LINKER_ALIAS_SUFFIX: &str = "/bin/aros-link";
 const RUST_HOST_LINKER_ALIAS_TARGET: &str = "../../../../bin/aros-link";
 const RUST_HOST_LLVM_RUNTIME_ALIAS_SUFFIX: &str = "/lib/libLLVM.dylib";
 const RUST_HOST_LLVM_RUNTIME_ALIAS_TARGET: &str = "../../../libLLVM.dylib";
-const LLVM_PREFIX: &str = "libexec/aros/llvm";
+const COMPILER_PREFIX: &str = "libexec/aros/gnu";
 const CSDK_PREFIX: &str = "lib/aros/c-sdk";
-const LLVM_ROOT_TOOLS: [&str; 5] = ["llvm-objdump", "llvm-nm", "llvm-ar", "llvm-strip", "ld.lld"];
+/// The programs that the native recipe, the compiler driver and the collector start.
+const COMPILER_TOOLS: [&str; 6] = [
+    "x86_64-aros-gcc",
+    "x86_64-aros/bin/as",
+    "x86_64-aros-ld",
+    "x86_64-aros-objcopy",
+    "x86_64-aros-strip",
+    "x86_64-aros-collect-aros",
+];
 const COPY_BUFFER_BYTES: usize = 64 * 1024;
 
 /// Caller-authenticated rows for one already-present component root.
@@ -98,10 +104,9 @@ pub struct NativePrefixSpec<'a> {
     pub rust_host_triple: &'a str,
     pub rust: NativePrefixProfile<'a>,
     pub cargo: NativePrefixProfile<'a>,
-    pub llvm: NativePrefixProfile<'a>,
+    pub compiler: NativePrefixProfile<'a>,
     pub csdk: NativePrefixProfile<'a>,
     pub additional_csdks: Vec<NativePrefixDestinationProfile<'a>>,
-    pub collector: NativePrefixProfile<'a>,
     pub targets: Vec<NativePrefixTarget<'a>>,
     pub aros_link: NativePrefixFile<'a>,
     pub limits: ComponentInstallLimits,
@@ -117,9 +122,6 @@ pub struct NativePrefixReceipt {
     /// Cargo-profile files outside the selected `bin/cargo` mapping.
     /// Callers retain these rows for provenance and notice handling.
     pub unmapped_cargo_rows: Vec<FileIdentity>,
-    /// Collector-profile files outside the selected `bin/aros-collect` mapping.
-    /// Callers retain these rows for provenance and notice handling.
-    pub unmapped_collector_rows: Vec<FileIdentity>,
     pub replaced_official_cargo: FileIdentity,
     /// Present only for the explicitly selected public component view.
     pub public_view_policy_sha256: Option<String>,
@@ -129,10 +131,6 @@ pub struct NativePrefixReceipt {
     pub portable_view_policy_sha256: Option<String>,
     /// Original link text and the canonical regular file copied to that path.
     pub materialized_links: Vec<ResolvedLink>,
-    /// Generated root LLVM aliases omitted to preserve canonical runtime lookup.
-    pub omitted_generated_aliases: Vec<ResolvedLink>,
-    /// Exact original collector identity and its loader-correct destination.
-    pub relocated_files: Vec<RelocatedFile>,
     /// Exact original rows excluded for rustup-owned installer bookkeeping.
     pub omitted_installer_files: Vec<FileIdentity>,
     /// Observed source/output permissions for every changed output file.
@@ -177,7 +175,7 @@ struct SourceRoot {
 
 struct OpenInputs {
     roots: Vec<Directory>,
-    profiles: [SourceRoot; 5],
+    profiles: [SourceRoot; 4],
     targets: Vec<(SourceRoot, SourceRoot)>,
     additional_csdks: Vec<SourceRoot>,
     aros_link: SourceRoot,
@@ -206,14 +204,11 @@ struct PrefixPlan {
     directories: BTreeSet<String>,
     tree_entries: usize,
     unmapped_cargo_rows: Vec<FileIdentity>,
-    unmapped_collector_rows: Vec<FileIdentity>,
     replaced_official_cargo: FileIdentity,
     excluded_public_files: Vec<FileIdentity>,
     portable_permissions: bool,
     portable_source_links: Vec<MappedLink>,
     materialized_links: Vec<ResolvedLink>,
-    omitted_generated_aliases: Vec<ResolvedLink>,
-    relocated_files: Vec<RelocatedFile>,
     omitted_installer_files: Vec<FileIdentity>,
 }
 
@@ -339,9 +334,8 @@ fn assemble_prefix_view_inner(
     for source in [
         spec.rust.root,
         spec.cargo.root,
-        spec.llvm.root,
+        spec.compiler.root,
         spec.csdk.root,
-        spec.collector.root,
         spec.aros_link.root,
     ]
     .into_iter()
@@ -402,7 +396,6 @@ fn assemble_prefix_view_inner(
     let BuiltStage {
         measurement,
         permission_changes,
-        relocated_files,
     } = match built {
         Ok(result) => result,
         Err(reason) => {
@@ -464,7 +457,6 @@ fn assemble_prefix_view_inner(
         files: plan.output_files,
         symlinks: plan.output_symlinks,
         unmapped_cargo_rows: plan.unmapped_cargo_rows,
-        unmapped_collector_rows: plan.unmapped_collector_rows,
         replaced_official_cargo: plan.replaced_official_cargo,
         public_view_policy_sha256: public_view
             .as_ref()
@@ -473,8 +465,6 @@ fn assemble_prefix_view_inner(
         portable_view_policy_sha256: portable
             .then(|| crate::digest::sha256_bytes(portable_view::PORTABLE_VIEW_JSON.as_bytes())),
         materialized_links: plan.materialized_links,
-        omitted_generated_aliases: plan.omitted_generated_aliases,
-        relocated_files,
         omitted_installer_files: plan.omitted_installer_files,
         permission_changes,
         measurement,
@@ -555,9 +545,8 @@ fn open_inputs(spec: &NativePrefixSpec<'_>) -> Result<OpenInputs> {
     let paths = [
         spec.rust.root,
         spec.cargo.root,
-        spec.llvm.root,
+        spec.compiler.root,
         spec.csdk.root,
-        spec.collector.root,
         spec.aros_link.root,
     ]
     .into_iter()
@@ -581,13 +570,13 @@ fn open_inputs(spec: &NativePrefixSpec<'_>) -> Result<OpenInputs> {
     }
     let targets = (0..spec.targets.len())
         .map(|index| {
-            let root = 6 + index * 2;
+            let root = 5 + index * 2;
             (SourceRoot { root }, SourceRoot { root: root + 1 })
         })
         .collect();
     let additional_csdks = (0..spec.additional_csdks.len())
         .map(|index| SourceRoot {
-            root: 6 + spec.targets.len() * 2 + index,
+            root: 5 + spec.targets.len() * 2 + index,
         })
         .collect();
     Ok(OpenInputs {
@@ -597,11 +586,10 @@ fn open_inputs(spec: &NativePrefixSpec<'_>) -> Result<OpenInputs> {
             SourceRoot { root: 1 },
             SourceRoot { root: 2 },
             SourceRoot { root: 3 },
-            SourceRoot { root: 4 },
         ],
         targets,
         additional_csdks,
-        aros_link: SourceRoot { root: 5 },
+        aros_link: SourceRoot { root: 4 },
     })
 }
 
@@ -634,12 +622,6 @@ fn derive_portable_plan(plan: &mut PrefixPlan, limits: ComponentInstallLimits) -
         .materialized_links
         .iter()
         .map(|row| (row.original.path.as_str(), row.resolved_file.path.as_str()))
-        .chain(
-            derived
-                .relocated_files
-                .iter()
-                .map(|row| (row.destination.as_str(), row.original.path.as_str())),
-        )
         .collect::<BTreeMap<_, _>>();
     let mut mapped = Vec::with_capacity(derived.files.len());
     let mut output_files = Vec::with_capacity(derived.files.len());
@@ -679,8 +661,6 @@ fn derive_portable_plan(plan: &mut PrefixPlan, limits: ComponentInstallLimits) -
     plan.directories = directories;
     plan.tree_entries = tree_entries;
     plan.materialized_links = derived.materialized_links;
-    plan.omitted_generated_aliases = derived.omitted_generated_aliases;
-    plan.relocated_files = derived.relocated_files;
     plan.omitted_installer_files = derived
         .omitted_files
         .into_iter()
@@ -700,7 +680,7 @@ fn preflight(
     cancellation_check: &mut impl FnMut() -> Result<()>,
     public_view: Option<&PublicViewPolicy>,
 ) -> Result<PrefixPlan> {
-    let profiles = [spec.rust, spec.cargo, spec.llvm, spec.csdk, spec.collector];
+    let profiles = [spec.rust, spec.cargo, spec.compiler, spec.csdk];
     for profile in &profiles {
         cancellation_check()?;
         validate_profile_rows(*profile, spec.limits)?;
@@ -810,44 +790,14 @@ fn preflight(
         .filter(|row| row.path != CARGO_PATH && !row.path.starts_with(AMI_RUST_NOTICE_PREFIX))
         .cloned()
         .collect::<Vec<_>>();
-    let unmapped_collector_rows = spec
-        .collector
-        .files
-        .iter()
-        .filter(|row| row.path != COLLECTOR_SOURCE_PATH)
-        .cloned()
-        .collect::<Vec<_>>();
 
-    for tool in LLVM_ROOT_TOOLS {
-        let path = format!("bin/{tool}");
-        let file_count = spec
-            .llvm
-            .files
-            .iter()
-            .filter(|row| row.path == path)
-            .count();
-        let link_count = spec
-            .llvm
-            .symlinks
-            .iter()
-            .filter(|row| row.path == path)
-            .count();
-        if file_count + link_count != 1 {
-            return Err(Refusal::new(format!(
-                "LLVM profile must contain exactly one {path} entry"
-            )));
-        }
+    for tool in COMPILER_TOOLS {
+        require_profile_file(spec.compiler, tool)?;
     }
     require_profile_file(spec.cargo, CARGO_PATH)?;
     if !spec.cargo.symlinks.is_empty() {
         return Err(Refusal::new(
             "paired Cargo profile must contain regular-file rows only",
-        ));
-    }
-    require_profile_file(spec.collector, COLLECTOR_SOURCE_PATH)?;
-    if !spec.collector.symlinks.is_empty() {
-        return Err(Refusal::new(
-            "collector profile must contain regular-file rows only",
         ));
     }
     if spec.aros_link.identity.bytes == 0 {
@@ -860,7 +810,7 @@ fn preflight(
             cancellation_check()?;
             let (profile, prefix) = match exclusion.component.as_str() {
                 "rust" => (spec.rust, ""),
-                "llvm" => (spec.llvm, LLVM_PREFIX),
+                "gnu" => (spec.compiler, COMPILER_PREFIX),
                 _ => return Err(Refusal::new("unsupported public-view component")),
             };
             let row = profile
@@ -884,9 +834,8 @@ fn preflight(
                 .len()
                 .checked_add(
                     spec.cargo.files.len()
-                        + spec.llvm.files.len()
+                        + spec.compiler.files.len()
                         + spec.csdk.files.len()
-                        + spec.collector.files.len()
                         + spec
                             .targets
                             .iter()
@@ -906,9 +855,9 @@ fn preflight(
         .try_reserve_exact(
             rust.symlinks
                 .len()
-                .checked_add(spec.llvm.symlinks.len())
+                .checked_add(spec.compiler.symlinks.len())
                 .and_then(|count| count.checked_add(spec.csdk.symlinks.len()))
-                .and_then(|count| count.checked_add(LLVM_ROOT_TOOLS.len()))
+                .and_then(|count| count.checked_add(spec.targets.len()))
                 .ok_or_else(|| Refusal::new("native prefix symlink row count overflow"))?,
         )
         .map_err(|_| Refusal::new("could not allocate native prefix symlink plan"))?;
@@ -929,7 +878,7 @@ fn preflight(
                 if let Some(policy) = public_view {
                     let component = match slot {
                         0 => Some("rust"),
-                        2 => Some("llvm"),
+                        2 => Some("gnu"),
                         _ => None,
                     };
                     if let Some(component) = component
@@ -955,7 +904,7 @@ fn preflight(
         };
         add_profile_files(0, spec.rust, "", &[RUST_CARGO_ROW], None)?;
         add_profile_files(1, spec.cargo, "", &[], Some(CARGO_PATH))?;
-        add_profile_files(2, spec.llvm, LLVM_PREFIX, &[], None)?;
+        add_profile_files(2, spec.compiler, COMPILER_PREFIX, &[], None)?;
         add_profile_files(3, spec.csdk, CSDK_PREFIX, &[], None)?;
     }
     for row in spec
@@ -986,24 +935,6 @@ fn preflight(
                 },
             });
         }
-    }
-    for row in spec
-        .collector
-        .files
-        .iter()
-        .filter(|row| row.path == COLLECTOR_SOURCE_PATH)
-    {
-        files.push(MappedFile {
-            source_root: 4,
-            source_path: row.path.clone(),
-            source_mode: row.mode,
-            output: FileIdentity {
-                path: COLLECTOR_DESTINATION_PATH.to_owned(),
-                bytes: row.bytes,
-                sha256: row.sha256.clone(),
-                mode: row.mode,
-            },
-        });
     }
     for (index, target) in spec.targets.iter().enumerate() {
         let (libraries_root, specification_root) = &inputs.targets[index];
@@ -1056,7 +987,7 @@ fn preflight(
 
     for (slot, profile, prefix) in [
         (0, spec.rust, ""),
-        (2, spec.llvm, LLVM_PREFIX),
+        (2, spec.compiler, COMPILER_PREFIX),
         (3, spec.csdk, CSDK_PREFIX),
     ] {
         for row in profile.symlinks {
@@ -1078,16 +1009,6 @@ fn preflight(
                 },
             });
         }
-    }
-    for tool in LLVM_ROOT_TOOLS {
-        symlinks.push(MappedLink {
-            source_root: None,
-            source_path: String::new(),
-            output: LinkIdentity {
-                path: format!("bin/{tool}"),
-                target: format!("../{LLVM_PREFIX}/bin/{tool}"),
-            },
-        });
     }
 
     let mut output_files = files
@@ -1118,14 +1039,11 @@ fn preflight(
         directories,
         tree_entries,
         unmapped_cargo_rows,
-        unmapped_collector_rows,
         replaced_official_cargo,
         excluded_public_files,
         portable_permissions: false,
         portable_source_links: Vec::new(),
         materialized_links: Vec::new(),
-        omitted_generated_aliases: Vec::new(),
-        relocated_files: Vec::new(),
         omitted_installer_files: Vec::new(),
     })
 }
@@ -1507,7 +1425,6 @@ fn recheck_portable_source_links(
 struct BuiltStage {
     measurement: Measurement,
     permission_changes: Vec<PortablePermissionChange>,
-    relocated_files: Vec<RelocatedFile>,
 }
 
 fn build_stage(
@@ -1520,7 +1437,6 @@ fn build_stage(
     let directories = create_output_directories(stage, &plan.directories, cancellation_check)?;
     recheck_portable_source_links(inputs, plan, limits, cancellation_check)?;
     let mut permission_changes = Vec::new();
-    let mut relocated_files = plan.relocated_files.clone();
     for file in &plan.files {
         cancellation_check()?;
         let (parent_path, _) = split_inventory_path(&file.output.path)?;
@@ -1539,11 +1455,6 @@ fn build_stage(
             plan.portable_permissions,
             cancellation_check,
         )?;
-        for relocated in &mut relocated_files {
-            if relocated.destination == file.output.path {
-                relocated.original.mode = Some(source_mode);
-            }
-        }
         if source_mode != output_mode {
             permission_changes.push(PortablePermissionChange {
                 path: file.output.path.clone(),
@@ -1592,7 +1503,6 @@ fn build_stage(
     Ok(BuiltStage {
         measurement,
         permission_changes,
-        relocated_files,
     })
 }
 
@@ -1765,9 +1675,8 @@ mod tests {
         root: PathBuf,
         rust: OwnedProfile,
         cargo: OwnedProfile,
-        llvm: OwnedProfile,
+        compiler: OwnedProfile,
         csdk: OwnedProfile,
-        collector: OwnedProfile,
         target_libraries: OwnedProfile,
         target_spec_root: PathBuf,
         target_spec: FileIdentity,
@@ -1825,37 +1734,22 @@ mod tests {
                 ],
                 &[],
             );
-            let llvm = profile(
-                &root.join("llvm-source"),
+            let compiler = profile(
+                &root.join("compiler-source"),
                 &[
-                    ("bin/clang", b"clang"),
-                    ("bin/llvm-objdump", b"objdump"),
-                    ("bin/llvm-nm", b"nm"),
-                    ("bin/llvm-ar", b"ar"),
-                    ("bin/llvm-strip", b"strip"),
-                    ("bin/ld.lld", b"lld"),
+                    ("x86_64-aros-gcc", b"driver"),
+                    ("x86_64-aros/bin/as", b"assembler"),
+                    ("x86_64-aros-ld", b"linker"),
+                    ("x86_64-aros-objcopy", b"objcopy"),
+                    ("x86_64-aros-strip", b"strip"),
+                    ("x86_64-aros-collect-aros", b"collector"),
+                    ("toolchain-tools.json", b"tools"),
                 ],
                 &[],
             );
             let csdk = profile(
                 &root.join("csdk-source"),
                 &[("include/stdio.h", b"header")],
-                &[],
-            );
-            let collector = profile(
-                &root.join("collector-source"),
-                &[
-                    ("LICENSE", b"collector license"),
-                    ("README.md", b"collector readme"),
-                    ("bin/aros", b"aros"),
-                    ("bin/aros-ahi-runner", b"ahi runner"),
-                    ("bin/aros-collect", b"collector"),
-                    ("bin/aros-fetch", b"fetch"),
-                    ("bin/aros-genmodule", b"genmodule"),
-                    ("bin/aros-romtool", b"romtool"),
-                    ("bin/aros-transpiler", b"transpiler"),
-                    ("bin/aros-verify", b"verify"),
-                ],
                 &[],
             );
             let target_libraries = profile(
@@ -1932,9 +1826,8 @@ mod tests {
                 root,
                 rust,
                 cargo,
-                llvm,
+                compiler,
                 csdk,
-                collector,
                 target_libraries,
                 target_spec_root,
                 target_spec,
@@ -1950,10 +1843,9 @@ mod tests {
                 rust_host_triple: "x86_64-unknown-linux-gnu",
                 rust: self.rust.borrowed(),
                 cargo: self.cargo.borrowed(),
-                llvm: self.llvm.borrowed(),
+                compiler: self.compiler.borrowed(),
                 csdk: self.csdk.borrowed(),
                 additional_csdks: Vec::new(),
-                collector: self.collector.borrowed(),
                 targets: vec![NativePrefixTarget {
                     name: "x86_64-unknown-aros-abi1",
                     libraries: self.target_libraries.borrowed(),
@@ -2083,7 +1975,7 @@ mod tests {
             let path = row["path"].as_str().unwrap();
             let profile = match row["component"].as_str().unwrap() {
                 "rust" => &mut fixture.rust,
-                "llvm" => &mut fixture.llvm,
+                "gnu" => &mut fixture.compiler,
                 _ => unreachable!(),
             };
             profile
@@ -2111,7 +2003,7 @@ mod tests {
             receipt.public_view_policy_sha256.as_deref(),
             Some(policy_sha.as_str())
         );
-        assert_eq!(receipt.excluded_public_files.len(), 22);
+        assert_eq!(receipt.excluded_public_files.len(), 16);
         for omitted in &receipt.excluded_public_files {
             assert!(!destination.join(&omitted.path).exists());
             assert!(!receipt.files.iter().any(|file| file.path == omitted.path));
@@ -2120,7 +2012,7 @@ mod tests {
             fs::read(destination.join("lib/rustlib/src/rust/source.rs")).unwrap(),
             b"inert upstream source"
         );
-        for profile in [&fixture.rust, &fixture.llvm] {
+        for profile in [&fixture.rust, &fixture.compiler] {
             for row in &profile.files {
                 assert_eq!(
                     sha256_bytes(&fs::read(profile.root.join(&row.path)).unwrap()),
@@ -2288,7 +2180,6 @@ mod tests {
             fs::read(destination.join("share/doc/ami-rust/LICENSE.md")).unwrap(),
             b"project licence summary"
         );
-        assert_eq!(receipt.unmapped_collector_rows.len(), 9);
         for path in [
             "lib/rustlib/components",
             "lib/rustlib/rust-installer-version",
@@ -2298,15 +2189,13 @@ mod tests {
             assert!(destination.join(path).is_file());
         }
         assert!(!destination.join("producer.json").exists());
-        assert!(!destination.join("bin/aros").exists());
-        assert!(!destination.join("LICENSE").exists());
         assert_eq!(
             fs::read_link(destination.join(ABI1_TARGET_ALIAS_PATH)).unwrap(),
             Path::new(ABI1_TARGET_ALIAS)
         );
         assert_eq!(
-            fs::read_link(destination.join("bin/llvm-ar")).unwrap(),
-            Path::new("../libexec/aros/llvm/bin/llvm-ar")
+            fs::read(destination.join("libexec/aros/gnu/x86_64-aros-collect-aros")).unwrap(),
+            b"collector"
         );
         verify_complete(
             &destination,
@@ -2557,8 +2446,8 @@ mod tests {
     }
 
     #[test]
-    fn refuses_corrupt_unmapped_cargo_or_collector_rows_without_publishing() {
-        for cargo_row in [true, false] {
+    fn refuses_corrupt_unmapped_cargo_or_compiler_rows_without_publishing() {
+        for (cargo_row, selected) in [(true, "producer.json"), (false, "toolchain-tools.json")] {
             let mut fixture = Fixture::new();
             let parent = fixture.root.join("output");
             fs::create_dir(&parent).unwrap();
@@ -2566,22 +2455,31 @@ mod tests {
             let profile = if cargo_row {
                 &mut fixture.cargo
             } else {
-                &mut fixture.collector
-            };
-            let selected = if cargo_row {
-                CARGO_PATH
-            } else {
-                COLLECTOR_SOURCE_PATH
+                &mut fixture.compiler
             };
             let row = profile
                 .files
                 .iter_mut()
-                .find(|row| row.path != selected)
+                .find(|row| row.path == selected)
                 .unwrap();
-            row.sha256 = sha256_bytes(b"altered unselected inventory row");
+            row.sha256 = sha256_bytes(b"altered inventory row");
             assert!(assemble_native_prefix(fixture.spec(&destination), || Ok(())).is_err());
             assert!(!destination.exists());
             assert_no_stage(&parent);
+        }
+    }
+
+    #[test]
+    fn refuses_a_compiler_component_without_one_of_its_tools() {
+        for tool in COMPILER_TOOLS {
+            let mut fixture = Fixture::new();
+            let destination = fixture.root.join("prefix");
+            fixture.compiler.files.retain(|row| row.path != tool);
+            assert!(
+                assemble_native_prefix(fixture.spec(&destination), || Ok(())).is_err(),
+                "{tool}"
+            );
+            assert!(!destination.exists());
         }
     }
 
@@ -2607,7 +2505,11 @@ mod tests {
         let parent = fixture.root.join("output");
         fs::create_dir(&parent).unwrap();
         let destination = parent.join("prefix");
-        let collision = write_identity(&fixture.rust.root, "bin/collect-aros", b"collision");
+        let collision = write_identity(
+            &fixture.rust.root,
+            "libexec/aros/gnu/x86_64-aros-collect-aros",
+            b"collision",
+        );
         fixture.rust.files.push(collision);
         assert!(assemble_native_prefix(fixture.spec(&destination), || Ok(())).is_err());
         assert!(!destination.exists());
@@ -2692,26 +2594,6 @@ mod tests {
         assert_eq!(receipt.measurement.symlinks, 0);
         assert_eq!(receipt.omitted_installer_files.len(), 2);
         assert_eq!(receipt.materialized_links.len(), 2);
-        assert_eq!(receipt.omitted_generated_aliases.len(), 5);
-        assert_eq!(receipt.relocated_files.len(), 1);
-        let collector = &receipt.relocated_files[0];
-        assert_eq!(
-            collector.original.path,
-            portable_view::COLLECTOR_SOURCE_PATH
-        );
-        assert_eq!(
-            collector.destination,
-            crate::portable_view::COLLECTOR_DESTINATION_PATH
-        );
-        assert!(!destination.join(&collector.original.path).exists());
-        assert_eq!(
-            fs::read(destination.join(&collector.destination)).unwrap(),
-            fs::read(fixture.collector.root.join("bin/aros-collect")).unwrap()
-        );
-        for alias in &receipt.omitted_generated_aliases {
-            assert!(!destination.join(&alias.original.path).exists());
-            assert!(destination.join(&alias.resolved_file.path).is_file());
-        }
         assert!(receipt.portable_view_policy_sha256.is_some());
         for row in &receipt.files {
             let metadata = fs::symlink_metadata(destination.join(&row.path)).unwrap();
@@ -2742,11 +2624,11 @@ mod tests {
     #[test]
     fn portable_view_rechecks_original_link_text_and_cleans_partial_stage() {
         let (mut fixture, policy) = public_fixture();
-        let original = fixture.llvm.root.join("bin/alias");
-        symlink("clang", &original).unwrap();
-        fixture.llvm.symlinks.push(LinkIdentity {
-            path: "bin/alias".into(),
-            target: "clang".into(),
+        let original = fixture.compiler.root.join("alias");
+        symlink("x86_64-aros-gcc", &original).unwrap();
+        fixture.compiler.symlinks.push(LinkIdentity {
+            path: "alias".into(),
+            target: "x86_64-aros-gcc".into(),
         });
         let destination = fixture.root.join("portable-prefix");
         let mut changed = false;
@@ -2763,7 +2645,7 @@ mod tests {
                     })
                 {
                     fs::remove_file(&original).unwrap();
-                    symlink("llvm-nm", &original).unwrap();
+                    symlink("x86_64-aros-ld", &original).unwrap();
                     changed = true;
                 }
                 Ok(())
@@ -2780,13 +2662,13 @@ mod tests {
     #[test]
     fn portable_view_recomputes_expanded_byte_budget_before_creating_stage() {
         let (mut fixture, policy) = public_fixture();
-        fixture.llvm.files.push(write_identity(
-            &fixture.llvm.root,
+        fixture.compiler.files.push(write_identity(
+            &fixture.compiler.root,
             "lib/runtime",
             &[42; 1024],
         ));
-        symlink("runtime", fixture.llvm.root.join("lib/copy")).unwrap();
-        fixture.llvm.symlinks.push(LinkIdentity {
+        symlink("runtime", fixture.compiler.root.join("lib/copy")).unwrap();
+        fixture.compiler.symlinks.push(LinkIdentity {
             path: "lib/copy".into(),
             target: "runtime".into(),
         });
@@ -2806,7 +2688,7 @@ mod tests {
         let (mut fixture, policy) = public_fixture();
         for (profile, path, mode) in [
             (&mut fixture.csdk, "include/stdio.h", 0o664),
-            (&mut fixture.llvm, "bin/clang", 0o751),
+            (&mut fixture.compiler, "x86_64-aros-gcc", 0o751),
         ] {
             fs::set_permissions(profile.root.join(path), Permissions::from_mode(mode)).unwrap();
             profile
@@ -2833,9 +2715,9 @@ mod tests {
                     .join(change.path.strip_prefix("lib/aros/c-sdk/").unwrap())
             } else {
                 fixture
-                    .llvm
+                    .compiler
                     .root
-                    .join(change.path.strip_prefix("libexec/aros/llvm/").unwrap())
+                    .join(change.path.strip_prefix("libexec/aros/gnu/").unwrap())
             };
             assert_eq!(
                 fs::metadata(source).unwrap().mode() & 0o7777,

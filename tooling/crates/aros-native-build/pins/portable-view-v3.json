@@ -1,0 +1,10 @@
+{
+  "schema": "ami-rust-portable-view-v3",
+  "parent_view": "ami-rust-public-sdk-exclusion-policy-v2",
+  "links": "copy-resolved-regular-file",
+  "permissions": "owner-derived-rustup-permissions-v1",
+  "omitted_installer_files": [
+    "lib/rustlib/components",
+    "lib/rustlib/rust-installer-version"
+  ]
+}

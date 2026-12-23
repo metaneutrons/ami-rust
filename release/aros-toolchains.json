@@ -1,28 +1,53 @@
 {
   "schema": "ami-rust-aros-toolchains-inputs-v1",
-  "status": "AWAITING_AROS_TOOLCHAINS_RELEASE",
+  "status": "PINNED",
   "producer": {
     "repository": "metaneutrons/aros-toolchains",
-    "release": null
+    "release": "v0.2.0"
   },
   "upstream": {
     "repository": "aros-development-team/AROS",
-    "commit": null
+    "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea"
   },
   "compiler": {
     "family": "gnu",
     "version": "16.2.0",
     "profile": "pc-x86_64",
     "hosts": {
-      "linux-aarch64": null,
-      "linux-x86_64": null,
-      "macos-aarch64": null
+      "linux-aarch64": {
+        "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-aarch64-pc-x86_64.tar.xz",
+        "bytes": 39981776,
+        "sha256": "1fca100c4c387b12ebd54901bd5875dc5129dd622c7992d6ac66f815081b68fb",
+        "archive_root": "toolchain"
+      },
+      "linux-x86_64": {
+        "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-x86_64-pc-x86_64.tar.xz",
+        "bytes": 43731268,
+        "sha256": "672906d5bfed72bfdea354407dbe000961bd3f7459fa1b25070129adeab6ce28",
+        "archive_root": "toolchain"
+      },
+      "macos-aarch64": {
+        "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-macos-aarch64-pc-x86_64.tar.xz",
+        "bytes": 36724960,
+        "sha256": "497bd79ad2294fa7b4f357d2fb7f09eedf595ef1006b3d7ae04183c09aa2d363",
+        "archive_root": "toolchain"
+      }
     }
   },
   "sdk": {
     "target": "x86_64-unknown-aros-abi1",
     "profile": "pc-x86_64",
-    "archive": null
+    "archive": {
+      "name": "aros-sdk-gcc16.2.0-pc-x86_64.tar.xz",
+      "bytes": 14420244,
+      "sha256": "f7f40490be72f49a0303b5da2e220b3ddc9b1cdb97fa23a20b8ec877591c58c7",
+      "archive_root": "sdk"
+    }
   },
-  "sources": null
+  "sources": {
+    "name": "aros-toolchains-v0.2.0-sources.tar.xz",
+    "bytes": 936048040,
+    "sha256": "3c57050fab98f16b255de4040d3f74265f2dd5382bcd1f4728089dce55a19f04",
+    "archive_root": "aros-toolchains-v0.2.0-sources"
+  }
 }

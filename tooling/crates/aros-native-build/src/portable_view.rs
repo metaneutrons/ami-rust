@@ -8,24 +8,11 @@ use crate::{Refusal, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub const PORTABLE_VIEW_JSON: &str = include_str!("../pins/portable-view-v2.json");
-
-pub const COLLECTOR_SOURCE_PATH: &str = "bin/collect-aros";
-pub const COLLECTOR_DESTINATION_PATH: &str = "libexec/aros/llvm/bin/collect-aros-sdk";
+pub const PORTABLE_VIEW_JSON: &str = include_str!("../pins/portable-view-v3.json");
 
 const ADMINISTRATIVE_FILES: [&str; 2] = [
     "lib/rustlib/components",
     "lib/rustlib/rust-installer-version",
-];
-/// Historical convenience aliases are not compiler inputs. Copying their
-/// executable bytes to the root would change LLVM's loader-relative library
-/// lookup. Retain the complete tools at the canonical LLVM component location.
-pub const OMITTED_ROOT_TOOL_ALIASES: [(&str, &str); 5] = [
-    ("bin/llvm-objdump", "../libexec/aros/llvm/bin/llvm-objdump"),
-    ("bin/llvm-nm", "../libexec/aros/llvm/bin/llvm-nm"),
-    ("bin/llvm-ar", "../libexec/aros/llvm/bin/llvm-ar"),
-    ("bin/llvm-strip", "../libexec/aros/llvm/bin/llvm-strip"),
-    ("bin/ld.lld", "../libexec/aros/llvm/bin/ld.lld"),
 ];
 const MAX_LINK_SEGMENTS: usize = 4096;
 
@@ -55,14 +42,6 @@ pub struct ResolvedLink {
     pub resolved_file: PortableFile,
 }
 
-/// A content-preserving placement change required by executable-relative lookup.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct RelocatedFile {
-    pub original: PortableFile,
-    pub destination: String,
-}
-
 /// A regular-file-only view plus link provenance and the two omitted rows.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -70,8 +49,6 @@ pub struct PortableInventory {
     pub files: Vec<PortableFile>,
     pub materialized_links: Vec<ResolvedLink>,
     pub omitted_files: Vec<PortableFile>,
-    pub omitted_generated_aliases: Vec<ResolvedLink>,
-    pub relocated_files: Vec<RelocatedFile>,
 }
 
 /// Derive a portable regular-file view from an authenticated composed inventory.
@@ -87,15 +64,6 @@ pub fn derive_portable_inventory(
 ) -> Result<PortableInventory> {
     validate_embedded_policy()?;
     let resolver = Resolver::new(files, links)?;
-    if matches!(
-        resolver.entries.get(COLLECTOR_SOURCE_PATH),
-        Some(Entry::Link(_))
-    ) {
-        return Err(Refusal::new(
-            "collector relocation source must be a regular file",
-        ));
-    }
-
     let mut omitted_files = Vec::with_capacity(ADMINISTRATIVE_FILES.len());
     for path in ADMINISTRATIVE_FILES {
         match resolver.entries.get(path) {
@@ -109,26 +77,9 @@ pub fn derive_portable_inventory(
     }
 
     let mut output_files = Vec::with_capacity(files.len() + links.len());
-    let mut omitted_generated_aliases = Vec::new();
-    let mut relocated_files = Vec::new();
     for file in files {
-        if OMITTED_ROOT_TOOL_ALIASES
-            .iter()
-            .any(|(path, _)| *path == file.path)
-        {
-            return Err(Refusal::new(
-                "omitted root LLVM alias is a regular input file",
-            ));
-        }
         if !ADMINISTRATIVE_FILES.contains(&file.path.as_str()) {
             let mut output = file.clone();
-            if file.path == COLLECTOR_SOURCE_PATH {
-                output.path = COLLECTOR_DESTINATION_PATH.to_owned();
-                relocated_files.push(RelocatedFile {
-                    original: file.clone(),
-                    destination: output.path.clone(),
-                });
-            }
             output.mode = output.mode.map(normalize_portable_mode);
             output_files.push(output);
         }
@@ -151,22 +102,6 @@ pub fn derive_portable_inventory(
         }
 
         let resolved_file = (*file).clone();
-        if let Some((_, expected_target)) = OMITTED_ROOT_TOOL_ALIASES
-            .iter()
-            .find(|(path, _)| *path == link.path)
-        {
-            if link.target != *expected_target {
-                return Err(Refusal::new(
-                    "omitted root LLVM alias has unexpected original target text",
-                ));
-            }
-            omitted_generated_aliases.push(ResolvedLink {
-                original: link.clone(),
-                resolved_file,
-            });
-            continue;
-        }
-
         output_files.push(PortableFile {
             path: link.path.clone(),
             bytes: resolved_file.bytes,
@@ -181,16 +116,11 @@ pub fn derive_portable_inventory(
 
     output_files.sort_by(|left, right| left.path.cmp(&right.path));
     omitted_files.sort_by(|left, right| left.path.cmp(&right.path));
-    // A relocation can introduce a new collision even when the original
-    // authenticated namespace was valid. Validate the complete derived tree.
-    Resolver::new(&output_files, &[])?;
 
     Ok(PortableInventory {
         files: output_files,
         materialized_links,
         omitted_files,
-        omitted_generated_aliases,
-        relocated_files,
     })
 }
 
@@ -212,38 +142,16 @@ struct Policy {
     links: String,
     permissions: String,
     omitted_installer_files: Vec<String>,
-    omitted_root_tool_aliases: Vec<PortableLink>,
-    relocated_files: Vec<PolicyRelocation>,
-}
-
-#[derive(Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-struct PolicyRelocation {
-    path: String,
-    destination: String,
 }
 
 fn validate_embedded_policy() -> Result<()> {
     let policy: Policy = serde_json::from_str(PORTABLE_VIEW_JSON)
         .map_err(|error| Refusal::new(format!("invalid embedded portable-view policy: {error}")))?;
-    if policy.schema != "ami-rust-portable-view-v2"
-        || policy.parent_view != "ami-rust-public-sdk-exclusion-policy-v1"
+    if policy.schema != "ami-rust-portable-view-v3"
+        || policy.parent_view != "ami-rust-public-sdk-exclusion-policy-v2"
         || policy.links != "copy-resolved-regular-file"
         || policy.permissions != "owner-derived-rustup-permissions-v1"
         || policy.omitted_installer_files != ADMINISTRATIVE_FILES
-        || policy.omitted_root_tool_aliases
-            != OMITTED_ROOT_TOOL_ALIASES
-                .iter()
-                .map(|(path, target)| PortableLink {
-                    path: (*path).into(),
-                    target: (*target).into(),
-                })
-                .collect::<Vec<_>>()
-        || policy.relocated_files
-            != vec![PolicyRelocation {
-                path: COLLECTOR_SOURCE_PATH.to_owned(),
-                destination: COLLECTOR_DESTINATION_PATH.to_owned(),
-            }]
     {
         return Err(Refusal::new("unsupported embedded portable-view policy"));
     }
@@ -559,67 +467,6 @@ mod tests {
     }
 
     #[test]
-    fn relocates_collector_bytes_next_to_its_fixed_llvm_siblings() {
-        let mut files = administrative_files();
-        let collector = file(super::COLLECTOR_SOURCE_PATH, 17, 42, Some(0o775));
-        files.push(collector.clone());
-        files.push(file("libexec/aros/llvm/bin/ld.lld", 19, 43, Some(0o755)));
-        let view = derive_portable_inventory(&files, &[]).unwrap();
-        assert_eq!(view.relocated_files.len(), 1);
-        assert_eq!(view.relocated_files[0].original, collector);
-        assert_eq!(
-            view.relocated_files[0].destination,
-            super::COLLECTOR_DESTINATION_PATH
-        );
-        assert!(
-            !view
-                .files
-                .iter()
-                .any(|row| row.path == super::COLLECTOR_SOURCE_PATH)
-        );
-        let output = view
-            .files
-            .iter()
-            .find(|row| row.path == super::COLLECTOR_DESTINATION_PATH)
-            .unwrap();
-        assert_eq!(output.bytes, collector.bytes);
-        assert_eq!(output.sha256, collector.sha256);
-        assert_eq!(output.mode, Some(0o755));
-    }
-
-    #[test]
-    fn refuses_collector_relocation_collisions_and_symlink_sources() {
-        let descendant = format!("{}/child", super::COLLECTOR_DESTINATION_PATH);
-        for collision in [
-            super::COLLECTOR_DESTINATION_PATH,
-            descendant.as_str(),
-            "libexec/aros/llvm",
-        ] {
-            let mut files = administrative_files();
-            files.push(file(super::COLLECTOR_SOURCE_PATH, 17, 42, Some(0o755)));
-            files.push(file(collision, 1, 1, None));
-            assert!(derive_portable_inventory(&files, &[]).is_err());
-        }
-        let mut files = administrative_files();
-        files.push(file("bin/elsewhere", 17, 42, Some(0o755)));
-        assert!(
-            derive_portable_inventory(&files, &[link(super::COLLECTOR_SOURCE_PATH, "elsewhere")])
-                .is_err()
-        );
-        files.push(file(super::COLLECTOR_SOURCE_PATH, 17, 42, Some(0o755)));
-        assert!(
-            derive_portable_inventory(
-                &files,
-                &[link(
-                    super::COLLECTOR_DESTINATION_PATH,
-                    "../../../../bin/elsewhere"
-                )]
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
     fn resolves_link_chain_and_dotdot_preserving_bytes_and_declaring_output_modes() {
         let source = file("libexec/rust/bin/rustc", 4096, 123, Some(0o751));
         let mut files = administrative_files();
@@ -838,23 +685,5 @@ mod tests {
         assert_eq!(super::normalize_portable_mode(0o775), 0o755);
         assert_eq!(super::normalize_portable_mode(0o600), 0o644);
         assert_eq!(super::normalize_portable_mode(0o751), 0o755);
-    }
-    #[test]
-    fn omits_only_exact_generated_root_aliases_and_retains_canonical_tools() {
-        let mut files = administrative_files();
-        files.push(file("libexec/aros/llvm/bin/llvm-ar", 1024, 88, Some(0o755)));
-        let original = link("bin/llvm-ar", "../libexec/aros/llvm/bin/llvm-ar");
-        let view = derive_portable_inventory(&files, std::slice::from_ref(&original)).unwrap();
-        assert_eq!(view.omitted_generated_aliases.len(), 1);
-        assert_eq!(view.omitted_generated_aliases[0].original, original);
-        assert!(
-            view.files
-                .iter()
-                .any(|row| row.path == "libexec/aros/llvm/bin/llvm-ar")
-        );
-        assert!(!view.files.iter().any(|row| row.path == "bin/llvm-ar"));
-        assert!(derive_portable_inventory(&files, &[link("bin/llvm-ar", "other")]).is_err());
-        files.push(file("bin/llvm-ar", 1024, 88, Some(0o755)));
-        assert!(derive_portable_inventory(&files, &[]).is_err());
     }
 }

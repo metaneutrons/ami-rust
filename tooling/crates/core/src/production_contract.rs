@@ -318,15 +318,7 @@ pub fn production_plan(
     // The compilers, the ABI-v1 C SDK and their corresponding source come
     // only from the aros-toolchains release that the manifest pins.
     let aros_toolchains = crate::aros_toolchains::require_pinned(repository_root)?;
-    // The composed-prefix verifier still embeds LLVM-only compiler inventory.
-    // The GNU recipe requires a verified GNU inventory and collector for ABI-v1.
-    if aros_toolchains.compiler_family != crate::aros_toolchains::CompilerFamily::Llvm {
-        return Err(Refusal::new(format!(
-            "the ABI-v1 composed prefix has no verified {} compiler inventory and collector; see {}",
-            aros_toolchains.compiler_family.name(),
-            crate::aros_toolchains::MANIFEST_PATH
-        )));
-    }
+    require_verified_compiler(aros_toolchains.compiler_family)?;
     let host = contract
         .hosts
         .iter()
@@ -696,7 +688,7 @@ fn verify_inputs(
         }
     }
     for host in known_hosts {
-        for prefix in ["rustc", "host-rust-std", "upstream-cargo", "collector"] {
+        for prefix in ["rustc", "host-rust-std", "upstream-cargo"] {
             let role = format!("{prefix}-{host}");
             if !roles.contains(&role) {
                 return Err(Refusal::new(format!(
@@ -706,6 +698,19 @@ fn verify_inputs(
         }
     }
     Ok(local_paths)
+}
+
+/// The composed prefix embeds an inventory of the GNU toolchain only. A release
+/// built with another compiler family needs its own inventory first.
+fn require_verified_compiler(family: crate::aros_toolchains::CompilerFamily) -> Result<()> {
+    if family != crate::aros_toolchains::CompilerFamily::Gnu {
+        return Err(Refusal::new(format!(
+            "the composed prefix has no verified {} compiler inventory; see {}",
+            family.name(),
+            crate::aros_toolchains::MANIFEST_PATH
+        )));
+    }
+    Ok(())
 }
 
 fn verify_outputs(outputs: &[Output], known_hosts: &BTreeSet<String>) -> Result<()> {
@@ -1002,30 +1007,49 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "b9e762da97cc2daede922c5dc519e76a721ba7939c68a8684f555178f5f05a4d"
+            "b7282b09616194de6c820cf0c46b282285f6ebfcfacd807ffffc96def62ea500"
         );
-        assert_eq!(summary.inputs, 35);
+        assert_eq!(summary.inputs, 37);
         assert_eq!(summary.outputs, 19);
         assert_eq!(summary.portable_csdk_members, 214);
-        assert_eq!(summary.aros_toolchains, "AWAITING_AROS_TOOLCHAINS_RELEASE");
+        assert_eq!(summary.aros_toolchains, "PINNED");
         assert_eq!(summary.hosts.len(), 3);
     }
 
     #[test]
     #[ignore = "requires the complete M7 repository input closure"]
-    fn production_waits_for_the_aros_toolchains_release() {
-        let error = production_plan(
-            &repository_root(),
-            Path::new("release/rust-production-contract.json"),
-            "linux-x86_64",
-            "0.3.0",
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(
-            error.contains("waits for an aros-toolchains release"),
-            "{error}"
-        );
+    fn production_selects_the_pinned_aros_toolchains_release() {
+        for host in ["macos-aarch64", "linux-x86_64", "linux-aarch64"] {
+            let plan = production_plan(
+                &repository_root(),
+                Path::new("release/rust-production-contract.json"),
+                host,
+                "0.3.0",
+            )
+            .unwrap();
+            let compiler = plan
+                .inputs
+                .iter()
+                .find(|input| input.role == format!("native-link-tools-{host}"))
+                .expect("the plan contains the compiler of its host");
+            assert!(
+                compiler
+                    .url
+                    .as_deref()
+                    .is_some_and(|url| url.contains("/aros-toolchains/releases/download/v0.2.0/")),
+                "{host}"
+            );
+        }
+    }
+
+    #[test]
+    fn production_refuses_a_compiler_without_a_verified_inventory() {
+        use crate::aros_toolchains::CompilerFamily;
+        require_verified_compiler(CompilerFamily::Gnu).unwrap();
+        let error = require_verified_compiler(CompilerFamily::Llvm)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no verified llvm compiler"), "{error}");
     }
 
     #[test]
@@ -1041,7 +1065,7 @@ mod tests {
         let mut compiler = contract
             .inputs
             .iter()
-            .find(|input| input.role == "collector-linux-x86_64")
+            .find(|input| input.role == "upstream-cargo-linux-x86_64")
             .unwrap()
             .clone();
         compiler.role = "native-link-tools-linux-x86_64".to_owned();

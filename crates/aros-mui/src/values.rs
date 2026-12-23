@@ -391,6 +391,84 @@ impl MuiEnum for InputModeValue {
     }
 }
 
+/// Typed values of the `MUIA_Levelmeter_Segments` attribute.
+///
+/// Each variant stands for one native `MUIV_Levelmeter_Segments_*` constant. Use it with the
+/// `LevelmeterSegments` attribute.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LevelmeterSegmentsValue {
+    /// Native `MUIV_Levelmeter_Segments_Default`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Default,
+    /// Native `MUIV_Levelmeter_Segments_Max`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Max,
+}
+
+impl MuiEnum for LevelmeterSegmentsValue {
+    fn into_raw(self) -> isize {
+        match self {
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Default => aros_mui_sys::MUIV_Levelmeter_Segments_Default as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Max => aros_mui_sys::MUIV_Levelmeter_Segments_Max as isize,
+        }
+    }
+
+    fn from_raw(raw: isize) -> Option<Self> {
+        match raw {
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Levelmeter_Segments_Default as isize => Some(Self::Default),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Levelmeter_Segments_Max as isize => Some(Self::Max),
+            _ => None,
+        }
+    }
+}
+
+/// Typed values of the `MUIA_Levelmeter_Style` attribute.
+///
+/// Each variant stands for one native `MUIV_Levelmeter_Style_*` constant. Use it with the
+/// `LevelmeterStyle` attribute.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LevelmeterStyleValue {
+    /// Native `MUIV_Levelmeter_Style_Needle`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Needle,
+    /// Native `MUIV_Levelmeter_Style_Segments`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Segments,
+}
+
+impl MuiEnum for LevelmeterStyleValue {
+    fn into_raw(self) -> isize {
+        match self {
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Needle => aros_mui_sys::MUIV_Levelmeter_Style_Needle as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Segments => aros_mui_sys::MUIV_Levelmeter_Style_Segments as isize,
+        }
+    }
+
+    fn from_raw(raw: isize) -> Option<Self> {
+        match raw {
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Levelmeter_Style_Needle as isize => Some(Self::Needle),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Levelmeter_Style_Segments as isize => Some(Self::Segments),
+            _ => None,
+        }
+    }
+}
+
 /// Typed values of the `MUIA_List_Active` attribute.
 ///
 /// Each variant stands for one native `MUIV_List_Active_*` constant. Use it with the
@@ -851,6 +929,81 @@ impl MuiEnum for StringFormatValue {
     }
 }
 
+/// Typed values of the `MUIA_Text_Shorten` attribute.
+///
+/// Each variant stands for one native `MUIV_Text_Shorten_*` constant. Use it with the
+/// `TextShorten` attribute.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TextShortenValue {
+    /// Native `MUIV_Text_Shorten_Cutoff`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Cutoff,
+    /// Native `MUIV_Text_Shorten_ElideCenter`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    ElideCenter,
+    /// Native `MUIV_Text_Shorten_ElideLeft`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    ElideLeft,
+    /// Native `MUIV_Text_Shorten_ElideRight`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    ElideRight,
+    /// Native `MUIV_Text_Shorten_Hide`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Hide,
+    /// Native `MUIV_Text_Shorten_Nothing`.
+    ///
+    /// Available on ABI-v1 targets only.
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    Nothing,
+}
+
+impl MuiEnum for TextShortenValue {
+    fn into_raw(self) -> isize {
+        match self {
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Cutoff => aros_mui_sys::MUIV_Text_Shorten_Cutoff as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::ElideCenter => aros_mui_sys::MUIV_Text_Shorten_ElideCenter as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::ElideLeft => aros_mui_sys::MUIV_Text_Shorten_ElideLeft as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::ElideRight => aros_mui_sys::MUIV_Text_Shorten_ElideRight as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Hide => aros_mui_sys::MUIV_Text_Shorten_Hide as isize,
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            Self::Nothing => aros_mui_sys::MUIV_Text_Shorten_Nothing as isize,
+        }
+    }
+
+    fn from_raw(raw: isize) -> Option<Self> {
+        match raw {
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Text_Shorten_Cutoff as isize => Some(Self::Cutoff),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Text_Shorten_ElideCenter as isize => Some(Self::ElideCenter),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Text_Shorten_ElideLeft as isize => Some(Self::ElideLeft),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Text_Shorten_ElideRight as isize => Some(Self::ElideRight),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Text_Shorten_Hide as isize => Some(Self::Hide),
+            #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+            value if value == aros_mui_sys::MUIV_Text_Shorten_Nothing as isize => Some(Self::Nothing),
+            _ => None,
+        }
+    }
+}
+
 /// Typed values of the `MUIA_Window` attribute.
 ///
 /// Each variant stands for one native `MUIV_Window_*` constant. Use it with the
@@ -1238,6 +1391,14 @@ pub mod raw {
     pub use aros_mui_sys::MUIV_InputMode_None;
     pub use aros_mui_sys::MUIV_InputMode_RelVerify;
     pub use aros_mui_sys::MUIV_InputMode_Toggle;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Levelmeter_Segments_Default;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Levelmeter_Segments_Max;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Levelmeter_Style_Needle;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Levelmeter_Style_Segments;
     pub use aros_mui_sys::MUIV_List_Active_Bottom;
     pub use aros_mui_sys::MUIV_List_Active_Down;
     pub use aros_mui_sys::MUIV_List_Active_Off;
@@ -1351,6 +1512,18 @@ pub mod raw {
     pub use aros_mui_sys::MUIV_String_Insert_BufferPos;
     pub use aros_mui_sys::MUIV_String_Insert_EndOfString;
     pub use aros_mui_sys::MUIV_String_Insert_StartOfString;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Text_Shorten_Cutoff;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Text_Shorten_ElideCenter;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Text_Shorten_ElideLeft;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Text_Shorten_ElideRight;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Text_Shorten_Hide;
+    #[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+    pub use aros_mui_sys::MUIV_Text_Shorten_Nothing;
     pub use aros_mui_sys::MUIV_TriggerValue;
     pub use aros_mui_sys::MUIV_Window_ActiveObject_Next;
     pub use aros_mui_sys::MUIV_Window_ActiveObject_None;

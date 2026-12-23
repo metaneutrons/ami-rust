@@ -6,112 +6,112 @@
     {
       "abi": "abi1",
       "path": "clib/asl_protos.h",
-      "sha256": "54f90b488c1c69337ede45f03922e6c9e6beb83fe76ab80e4a6fbc5374fa9eee"
+      "sha256": "36356bd470884068934a835741e8c9639c97e84994400993b19b08b85fec3dbc"
     },
     {
       "abi": "abi1",
       "path": "defines/asl.h",
-      "sha256": "009c0eab995ba308c32b0d14c2cbb6c253b78920bbdbf233131d38e1213993e7"
+      "sha256": "cc7ecece14fe0ebbce97856ea75e80270f6041f71a35786756f2108c0f55359b"
     },
     {
       "abi": "abi1",
       "path": "clib/dos_protos.h",
-      "sha256": "8cf47bbac7b0fd5a0eb9e0630e56706fae99f88e882994f11fee0061c813e571"
+      "sha256": "58377477faff452e5ed295eadf36185b6f917212eef9a060a6e5477f6979297e"
     },
     {
       "abi": "abi1",
       "path": "defines/dos.h",
-      "sha256": "e4b95ecaa4ff6f0450a7296cd97ce1f4dc78037af9ec05006e3c4ac22325348e"
+      "sha256": "09a9bccfb3b9d6fd2f6562ce27e8a9a1a7d8ec451f138e45fba5824a4f5cff5e"
     },
     {
       "abi": "abi1",
       "path": "clib/exec_protos.h",
-      "sha256": "a7fad4716ef615921557d557664ae54e527eca3b0578896391607963ea8c9e41"
+      "sha256": "f2671feea65253ad9d84ab901a3d322a52a839ca680982f49f62ed578961147a"
     },
     {
       "abi": "abi1",
       "path": "defines/exec.h",
-      "sha256": "a358ab8677dcfefb6325790b0e91ab52e8a9f3ac692508c518f97718dcd1c8ab"
+      "sha256": "301f74fa0226a794463f14d585beacfce0128613b7bc76cd5bc42609cc37c07f"
     },
     {
       "abi": "abi1",
       "path": "clib/graphics_protos.h",
-      "sha256": "d6cf761236d26200f2fc9004813d418ffbecd47e59d4dd50ee81f7155d2596c7"
+      "sha256": "df880e408f53bf2b3adafd4a89f2e1d6ab54ea9fb6fe6f4c18b9b7f31c8b9cad"
     },
     {
       "abi": "abi1",
       "path": "defines/graphics.h",
-      "sha256": "24ebb7989c43acaa6f0a58dbcda846344dbaf2ad4dfae5c07d776bfa41c95f67"
+      "sha256": "e58f6d665aa064168b21275ea80af9b277c3f3b70496fc1fc42d910532f03c25"
     },
     {
       "abi": "abi1",
       "path": "clib/icon_protos.h",
-      "sha256": "6a4faf0ab027a2ebe8f6882d01695aad0c4d84e084c8bb69f7af018109ac0caa"
+      "sha256": "bdb2298643b3a81eb761e71eb4e2015be50707c679abbd7cce41ca6f49869722"
     },
     {
       "abi": "abi1",
       "path": "defines/icon.h",
-      "sha256": "563f6958aa01e4e3624ce850a2a4d9aeaa303828d67a5197f18f7f509b555225"
+      "sha256": "278aaa375fc6191389ce61d24c68d40a7a9d6520518b22a72738f68f91db370c"
     },
     {
       "abi": "abi1",
       "path": "clib/intuition_protos.h",
-      "sha256": "6c0d00908b77ad07348f17326c5a1e72a13889f87b8c14e27b54bb98e4e6cb15"
+      "sha256": "453a15ec2a1b4443b7177a23c8898a58898ec48fa6184b57012d72fee7ce1013"
     },
     {
       "abi": "abi1",
       "path": "defines/intuition.h",
-      "sha256": "37c713a7751ca84b1f7a709d4be236e3dfcc89993285e3f2f7136e9aad9dc364"
+      "sha256": "87e83cabf66162d8352582b7ae6998bf5a76fa15cbd9f6ceed35c41536943c97"
     },
     {
       "abi": "abi1",
       "path": "clib/locale_protos.h",
-      "sha256": "de4b446df52f0fb42dcc09106b385d1e2c4f2dedc1d9cf676b3b1f79af259f53"
+      "sha256": "45af72bdeda5efa8cd0c1c65c6ea48727d2672c3ae0e8b85be749ab97d4f890f"
     },
     {
       "abi": "abi1",
       "path": "defines/locale.h",
-      "sha256": "8bac2a13bc2e74e9f82005d2ba546b051903048b94958b9b85961c0b8620ad94"
+      "sha256": "373da0daea7a4123c1fab08b84381906213be5a713a06491037c9e2ad5ea84eb"
     },
     {
       "abi": "abi1",
       "path": "clib/muimaster_protos.h",
-      "sha256": "07489366b7b2a6b42f56f6cbb2ff78345dcd7dff9d09037ddf0b4330419f856a"
+      "sha256": "dd2db83a09deeab13922d1035236d7d3354ac02b6d2939ff6f1c61f89c51e55c"
     },
     {
       "abi": "abi1",
       "path": "defines/muimaster.h",
-      "sha256": "267e58ee9e8e431895a93026408dac988d3be3262cdac3e25a3fa29fba17cda5"
+      "sha256": "f1eb4796fa8868ec5cf3674a570f494afd040a5451604d0564908cc48e59e359"
     },
     {
       "abi": "abi1",
       "path": "clib/timer_protos.h",
-      "sha256": "ac42eb70304ea1e346a713f5841d0cee6de0018d79cc521ffbb385650356c24a"
+      "sha256": "3df28d8b00544d92ccdb0b42bc821503da07e814a22b86fb8ab2f2b52b55ed1a"
     },
     {
       "abi": "abi1",
       "path": "defines/timer.h",
-      "sha256": "1ea4e3c6a6266dced868ac376abaced23b339f4f85d58fa6d7c060541f1a332e"
+      "sha256": "1909579aa6966bc2de68b0e13046ee8af9a1846ee5fb0c8a42db2916dab6bd53"
     },
     {
       "abi": "abi1",
       "path": "clib/utility_protos.h",
-      "sha256": "606be3b1d19916980ee10fc60bee8281799c2c09a869f0b03ea2309e6e57782f"
+      "sha256": "f8cdaf321bb66a31f9c43fc76bd4b200cdf80c988a3d181ff66e905aea164d5a"
     },
     {
       "abi": "abi1",
       "path": "defines/utility.h",
-      "sha256": "bab081e9fa30e55254d719cdc812ed00e0575778bc3feadaf76714416bcecab4"
+      "sha256": "003b65e7461ef949cfa234ca4ee9e1d76b386c0b71e9e53f7050f024ab59d311"
     },
     {
       "abi": "abi1",
       "path": "clib/workbench_protos.h",
-      "sha256": "0e0d26fc95a00e97881405a72dc67cd868acd24d7c84f35f7b3725006cdb2c38"
+      "sha256": "981f214e88df7813cf4389d5a70c27aba03f3f636c1af9e551669050f6a74cdd"
     },
     {
       "abi": "abi1",
       "path": "defines/workbench.h",
-      "sha256": "5cf88b13140fb87e58832ee2ae69ad52d3d15fb556fbccf51120f927452f0f2c"
+      "sha256": "eb4ede209c27c90b12d2410d2e91e5f17625de8309eb284ad8843d8367f47095"
     },
     {
       "abi": "abi11",

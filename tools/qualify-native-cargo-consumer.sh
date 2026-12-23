@@ -191,7 +191,7 @@ stage() {
     [[ -f "$managed/components/rust/$rel" && ! -L "$managed/components/rust/$rel" ]] || fail 'expected installer state is missing'
     command rm -f -- "$managed/components/rust/$rel"
   done < <(jq -er --arg host "$host" '.hosts[$host].rust.remove_installer_administrative_files[]' "$inputs")
-  for component in llvm collector; do
+  for component in toolchain; do
     row=$(jq -ce --arg host "$host" --arg component "$component" '.hosts[$host][$component]' "$inputs")
     root=$(jq -er '.archive_root' <<<"$row"); archive="$managed/downloads/$component.archive"
     download "$row" "$archive"; safe_tar "$archive" "$root" "$managed/unpacked/$component"
@@ -252,7 +252,7 @@ prove() {
     '{schema:"ami-rust-rustup-probe-copy-v1",source:$source,sha256:$sha256,claim:"Identical private selector copy; no global rustup modification."}' > "$managed/auth/rustup-copy.json"
   rustup_binary="$managed/selector/rustup"
   jq -n --arg host "$host" --arg triple "$triple" --arg source "$source_root" --arg managed "$managed" --arg rustup "$rustup_binary" \
-    '{schema:"ami-rust-native-cargo-qualification-request-v1",host_key:$host,rust_host_triple:$triple,source_root:$source,managed_root:$managed,work_root:($managed+"/work"),output_root:($managed+"/proof"),component_roots:{rust:($managed+"/components/rust"),cargo:($managed+"/components/cargo"),llvm:($managed+"/components/llvm"),csdk:($managed+"/components/csdk"),collector:($managed+"/components/collector"),target_libraries:($managed+"/components/target_libraries")},bootstrap:{cargo:($managed+"/bootstrap/toolchain/bin/cargo"),rustc:($managed+"/bootstrap/toolchain/bin/rustc"),rustup:$rustup}}' > "$request"
+    '{schema:"ami-rust-native-cargo-qualification-request-v1",host_key:$host,rust_host_triple:$triple,source_root:$source,managed_root:$managed,work_root:($managed+"/work"),output_root:($managed+"/proof"),component_roots:{rust:($managed+"/components/rust"),cargo:($managed+"/components/cargo"),toolchain:($managed+"/components/toolchain"),csdk:($managed+"/components/csdk"),target_libraries:($managed+"/components/target_libraries")},bootstrap:{cargo:($managed+"/bootstrap/toolchain/bin/cargo"),rustc:($managed+"/bootstrap/toolchain/bin/rustc"),rustup:$rustup}}' > "$request"
   request_and_run consumer "$managed/tooling-target/release/ami-rust-xtask" "$(jq -nc --arg request "$request" '["native-cargo-qualification","--request",$request]')"
   jq -e --arg host "$host" '.schema == "ami-rust-native-cargo-qualification-result-v1" and .status == "PASS_LOCAL_NATIVE_CARGO_QUALIFICATION" and .host_key == $host' "$managed/proof/result.json" >/dev/null
 }

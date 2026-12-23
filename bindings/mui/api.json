@@ -4,8 +4,8 @@
   "sources": [
     {
       "abi": "abi1",
-      "repository": "https://github.com/metaneutrons/AROS-NX.git",
-      "commit": "e0d5e367d15cc7da4ebac8f9db17868756c79569",
+      "repository": "https://github.com/aros-development-team/AROS.git",
+      "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
       "root": "workbench/libs/muimaster",
       "entry": "mui.h"
     },
@@ -21,14 +21,14 @@
     "classes": 140,
     "message_structures": 385,
     "private_markers": 474,
-    "symbols.attribute": 917,
+    "symbols.attribute": 924,
     "symbols.class": 140,
-    "symbols.enum_value": 314,
-    "symbols.identifier_base": 129,
-    "symbols.macro": 1076,
-    "symbols.method": 400,
+    "symbols.enum_value": 297,
+    "symbols.identifier_base": 130,
+    "symbols.macro": 1080,
+    "symbols.method": 401,
     "symbols.preprocessor_guard": 138,
-    "symbols.value": 177
+    "symbols.value": 204
   },
   "classes": [
     {
@@ -38,7 +38,7 @@
       "superclass": "MUIC_Window",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/aboutmui.c",
-        "line": 968
+        "line": 1048
       },
       "override_reason": null,
       "visibility": "public",
@@ -54,7 +54,7 @@
       "superclass": "MUIC_Notify",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/application.c",
-        "line": 2676
+        "line": 4289
       },
       "override_reason": null,
       "visibility": "public",
@@ -70,7 +70,7 @@
       "superclass": "MUIC_Notify",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/area.c",
-        "line": 2525
+        "line": 4360
       },
       "override_reason": null,
       "visibility": "public",
@@ -86,7 +86,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/balance.c",
-        "line": 842
+        "line": 1062
       },
       "override_reason": null,
       "visibility": "public",
@@ -102,7 +102,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/bitmap.c",
-        "line": 589
+        "line": 895
       },
       "override_reason": null,
       "visibility": "public",
@@ -118,7 +118,7 @@
       "superclass": "MUIC_Bitmap",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/bodychunk.c",
-        "line": 408
+        "line": 597
       },
       "override_reason": null,
       "visibility": "public",
@@ -134,7 +134,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/boopsi.c",
-        "line": 509
+        "line": 910
       },
       "override_reason": null,
       "visibility": "public",
@@ -150,7 +150,7 @@
       "superclass": "MUIC_Bitmap",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/chunkyimage.c",
-        "line": 335
+        "line": 530
       },
       "override_reason": null,
       "visibility": "public",
@@ -166,7 +166,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/coloradjust.c",
-        "line": 638
+        "line": 866
       },
       "override_reason": null,
       "visibility": "public",
@@ -182,7 +182,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/colorfield.c",
-        "line": 456
+        "line": 594
       },
       "override_reason": null,
       "visibility": "public",
@@ -198,7 +198,7 @@
       "superclass": "MUIC_Dataspace",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/configdata.c",
-        "line": 1396
+        "line": 2011
       },
       "override_reason": null,
       "visibility": "public",
@@ -214,7 +214,7 @@
       "superclass": "MUIC_Virtgroup",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/crawling.c",
-        "line": 141
+        "line": 210
       },
       "override_reason": null,
       "visibility": "public",
@@ -230,7 +230,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/cycle.c",
-        "line": 926
+        "line": 1156
       },
       "override_reason": null,
       "visibility": "public",
@@ -246,7 +246,7 @@
       "superclass": "MUIC_Semaphore",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/dataspace.c",
-        "line": 341
+        "line": 625
       },
       "override_reason": null,
       "visibility": "public",
@@ -262,7 +262,7 @@
       "superclass": "MUIC_List",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/dirlist.c",
-        "line": 544
+        "line": 1096
       },
       "override_reason": null,
       "visibility": "public",
@@ -278,7 +278,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/panel.c",
-        "line": 264
+        "line": 821
       },
       "override_reason": null,
       "visibility": "public",
@@ -294,7 +294,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/dtpic.c",
-        "line": 645
+        "line": 1081
       },
       "override_reason": null,
       "visibility": "public",
@@ -310,7 +310,7 @@
       "superclass": "MUIC_Notify",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/family.c",
-        "line": 514
+        "line": 819
       },
       "override_reason": null,
       "visibility": "public",
@@ -326,7 +326,7 @@
       "superclass": "MUIC_List",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/floattext.c",
-        "line": 612
+        "line": 854
       },
       "override_reason": null,
       "visibility": "public",
@@ -342,7 +342,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/frameadjust.c",
-        "line": 394
+        "line": 523
       },
       "override_reason": null,
       "visibility": "public",
@@ -358,7 +358,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/framedisplay.c",
-        "line": 205
+        "line": 318
       },
       "override_reason": null,
       "visibility": "public",
@@ -374,7 +374,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/gauge.c",
-        "line": 400
+        "line": 651
       },
       "override_reason": null,
       "visibility": "public",
@@ -390,7 +390,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/group.c",
-        "line": 3518
+        "line": 4576
       },
       "override_reason": null,
       "visibility": "public",
@@ -406,7 +406,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/image.c",
-        "line": 576
+        "line": 868
       },
       "override_reason": null,
       "visibility": "public",
@@ -422,7 +422,7 @@
       "superclass": "MUIC_Register",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/imageadjust.c",
-        "line": 1118
+        "line": 1506
       },
       "override_reason": null,
       "visibility": "public",
@@ -438,7 +438,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/imagedisplay.c",
-        "line": 366
+        "line": 571
       },
       "override_reason": null,
       "visibility": "public",
@@ -454,7 +454,7 @@
       "superclass": "MUIC_Numeric",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/knob.c",
-        "line": 509
+        "line": 598
       },
       "override_reason": null,
       "visibility": "public",
@@ -470,7 +470,7 @@
       "superclass": "MUIC_Numeric",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/levelmeter.c",
-        "line": 446
+        "line": 1012
       },
       "override_reason": null,
       "visibility": "public",
@@ -486,7 +486,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/list.c",
-        "line": 4402
+        "line": 5139
       },
       "override_reason": null,
       "visibility": "public",
@@ -502,7 +502,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/listview.c",
-        "line": 276
+        "line": 543
       },
       "override_reason": null,
       "visibility": "public",
@@ -518,7 +518,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/mccprefs.c",
-        "line": 64
+        "line": 97
       },
       "override_reason": null,
       "visibility": "public",
@@ -534,7 +534,7 @@
       "superclass": "MUIC_Family",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/menuitem.c",
-        "line": 600
+        "line": 1143
       },
       "override_reason": null,
       "visibility": "public",
@@ -550,7 +550,7 @@
       "superclass": "MUIC_Family",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/menuitem.c",
-        "line": 589
+        "line": 1132
       },
       "override_reason": null,
       "visibility": "public",
@@ -566,7 +566,7 @@
       "superclass": "MUIC_Family",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/menuitem.c",
-        "line": 611
+        "line": 1154
       },
       "override_reason": null,
       "visibility": "public",
@@ -582,7 +582,7 @@
       "superclass": "ROOTCLASS",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/notify.c",
-        "line": 880
+        "line": 1595
       },
       "override_reason": null,
       "visibility": "public",
@@ -598,7 +598,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/numeric.c",
-        "line": 642
+        "line": 1132
       },
       "override_reason": null,
       "visibility": "public",
@@ -614,7 +614,7 @@
       "superclass": "MUIC_Numeric",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/numericbutton.c",
-        "line": 566
+        "line": 696
       },
       "override_reason": null,
       "visibility": "public",
@@ -630,7 +630,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/palette.c",
-        "line": 318
+        "line": 492
       },
       "override_reason": null,
       "visibility": "public",
@@ -646,7 +646,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/panel.c",
-        "line": 1324
+        "line": 2044
       },
       "override_reason": null,
       "visibility": "public",
@@ -662,7 +662,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/panelgroup.c",
-        "line": 983
+        "line": 1370
       },
       "override_reason": null,
       "visibility": "public",
@@ -678,7 +678,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/panel.c",
-        "line": 881
+        "line": 1540
       },
       "override_reason": null,
       "visibility": "public",
@@ -694,7 +694,7 @@
       "superclass": "MUIC_Register",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/penadjust.c",
-        "line": 261
+        "line": 363
       },
       "override_reason": null,
       "visibility": "public",
@@ -710,7 +710,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/pendisplay.c",
-        "line": 465
+        "line": 787
       },
       "override_reason": null,
       "visibility": "public",
@@ -726,7 +726,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/pixmap.c",
-        "line": 910
+        "line": 1187
       },
       "override_reason": null,
       "visibility": "public",
@@ -742,7 +742,7 @@
       "superclass": "MUIC_Popstring",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/popasl.c",
-        "line": 414
+        "line": 601
       },
       "override_reason": null,
       "visibility": "public",
@@ -758,7 +758,7 @@
       "superclass": "MUIC_Framedisplay",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/popframe.c",
-        "line": 210
+        "line": 294
       },
       "override_reason": null,
       "visibility": "public",
@@ -774,7 +774,7 @@
       "superclass": "MUIC_Imagedisplay",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/popimage.c",
-        "line": 236
+        "line": 329
       },
       "override_reason": null,
       "visibility": "public",
@@ -790,7 +790,7 @@
       "superclass": "MUIC_Popobject",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/poplist.c",
-        "line": 121
+        "line": 204
       },
       "override_reason": null,
       "visibility": "public",
@@ -806,7 +806,7 @@
       "superclass": "MUIC_Popstring",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/popobject.c",
-        "line": 471
+        "line": 596
       },
       "override_reason": null,
       "visibility": "public",
@@ -822,7 +822,7 @@
       "superclass": "MUIC_Pendisplay",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/poppen.c",
-        "line": 194
+        "line": 281
       },
       "override_reason": null,
       "visibility": "public",
@@ -838,7 +838,7 @@
       "superclass": "MUIC_Popobject",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/popscreen.c",
-        "line": 132
+        "line": 199
       },
       "override_reason": null,
       "visibility": "public",
@@ -854,7 +854,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/popstring.c",
-        "line": 232
+        "line": 476
       },
       "override_reason": null,
       "visibility": "public",
@@ -870,7 +870,7 @@
       "superclass": "MUIC_Semaphore",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/process.c",
-        "line": 287
+        "line": 643
       },
       "override_reason": null,
       "visibility": "public",
@@ -886,7 +886,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/prop.c",
-        "line": 1218
+        "line": 1608
       },
       "override_reason": null,
       "visibility": "public",
@@ -902,7 +902,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/radio.c",
-        "line": 263
+        "line": 405
       },
       "override_reason": null,
       "visibility": "public",
@@ -918,7 +918,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/rectangle.c",
-        "line": 410
+        "line": 578
       },
       "override_reason": null,
       "visibility": "public",
@@ -934,7 +934,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/register.c",
-        "line": 790
+        "line": 1014
       },
       "override_reason": null,
       "visibility": "public",
@@ -950,7 +950,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/scale.c",
-        "line": 290
+        "line": 390
       },
       "override_reason": null,
       "visibility": "public",
@@ -982,7 +982,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/scrollbar.c",
-        "line": 243
+        "line": 376
       },
       "override_reason": null,
       "visibility": "public",
@@ -998,7 +998,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/scrollbutton.c",
-        "line": 225
+        "line": 408
       },
       "override_reason": null,
       "visibility": "public",
@@ -1014,7 +1014,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/scrollgroup.c",
-        "line": 436
+        "line": 728
       },
       "override_reason": null,
       "visibility": "public",
@@ -1030,7 +1030,7 @@
       "superclass": "ROOTCLASS",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/semaphore.c",
-        "line": 132
+        "line": 278
       },
       "override_reason": null,
       "visibility": "public",
@@ -1046,7 +1046,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/settings.c",
-        "line": 105
+        "line": 157
       },
       "override_reason": null,
       "visibility": "public",
@@ -1062,7 +1062,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/settingsgroup.c",
-        "line": 84
+        "line": 183
       },
       "override_reason": null,
       "visibility": "public",
@@ -1078,7 +1078,7 @@
       "superclass": "MUIC_Numeric",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/slider.c",
-        "line": 598
+        "line": 836
       },
       "override_reason": null,
       "visibility": "public",
@@ -1094,7 +1094,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/string.c",
-        "line": 2299
+        "line": 2908
       },
       "override_reason": null,
       "visibility": "public",
@@ -1110,7 +1110,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/text.c",
-        "line": 490
+        "line": 1202
       },
       "override_reason": null,
       "visibility": "public",
@@ -1126,7 +1126,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/title.c",
-        "line": 581
+        "line": 748
       },
       "override_reason": null,
       "visibility": "public",
@@ -1142,7 +1142,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/virtgroup.c",
-        "line": 45
+        "line": 226
       },
       "override_reason": null,
       "visibility": "public",
@@ -1158,7 +1158,7 @@
       "superclass": "MUIC_List",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/volumelist.c",
-        "line": 266
+        "line": 356
       },
       "override_reason": null,
       "visibility": "public",
@@ -1174,7 +1174,7 @@
       "superclass": "MUIC_Notify",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/window.c",
-        "line": 4640
+        "line": 6467
       },
       "override_reason": null,
       "visibility": "public",
@@ -4798,6 +4798,48 @@
     },
     {
       "abi": "abi1",
+      "name": "MBQF_HORIZ",
+      "kind": "macro",
+      "visibility": "public",
+      "classification": "convenience_macro",
+      "expression": "(1<<0)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "1"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "mui.h",
+        "line": 688
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MBQ_MUI_MAXMAX",
+      "kind": "macro",
+      "visibility": "public",
+      "classification": "convenience_macro",
+      "expression": "(10000)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "10000"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "mui.h",
+        "line": 691
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MC_TEMPLATE_ID",
       "kind": "macro",
       "visibility": "public",
@@ -4814,7 +4856,7 @@
       "c_type": null,
       "source": {
         "path": "mui.h",
-        "line": 666
+        "line": 707
       }
     },
     {
@@ -9861,6 +9903,58 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIA_Levelmeter_CriticalSegments",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_Levelmeter | 0x00000005)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2420258821"
+      },
+      "unresolved_identifiers": [],
+      "version": 1,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "ULONG",
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 26
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_Levelmeter_Horiz",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_Levelmeter | 0x00000003)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2420258819"
+      },
+      "unresolved_identifiers": [],
+      "version": 1,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "BOOL",
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 22
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIA_Levelmeter_Label",
       "kind": "attribute",
       "visibility": "public",
@@ -9882,7 +9976,85 @@
       "c_type": "STRPTR",
       "source": {
         "path": "classes/levelmeter.h",
-        "line": 16
+        "line": 17
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_Levelmeter_Segments",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_Levelmeter | 0x00000002)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2420258818"
+      },
+      "unresolved_identifiers": [],
+      "version": 1,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "ULONG",
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 20
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_Levelmeter_Style",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_Levelmeter | 0x00000001)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2420258817"
+      },
+      "unresolved_identifiers": [],
+      "version": 1,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "ULONG",
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 18
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_Levelmeter_WarningSegments",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_Levelmeter | 0x00000004)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2420258820"
+      },
+      "unresolved_identifiers": [],
+      "version": 1,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "ULONG",
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 24
       }
     },
     {
@@ -15210,6 +15382,58 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIA_Text_Shorten",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_MUI | 0x00428bbd)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151844797"
+      },
+      "unresolved_identifiers": [],
+      "version": 20,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "LONG",
+      "source": {
+        "path": "classes/text.h",
+        "line": 33
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_Text_Shortened",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_MUI | 0x00425a86)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151832198"
+      },
+      "unresolved_identifiers": [],
+      "version": 20,
+      "access": {
+        "init": false,
+        "set": false,
+        "get": true,
+        "marker": "..g"
+      },
+      "c_type": "BOOL",
+      "source": {
+        "path": "classes/text.h",
+        "line": 35
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIA_Timer",
       "kind": "attribute",
       "visibility": "public",
@@ -17359,6 +17583,27 @@
       "source": {
         "path": "classes/imagedisplay.h",
         "line": 13
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIB_Levelmeter",
+      "kind": "identifier_base",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_ZUNE | 0x00003800)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2420258816"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 14
       }
     },
     {
@@ -25574,6 +25819,27 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIMRI_GHOSTED",
+      "kind": "macro",
+      "visibility": "public",
+      "classification": "convenience_macro",
+      "expression": "(1U<<31)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2147483648"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/window.h",
+        "line": 418
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIMRI_RECTFILL",
       "kind": "macro",
       "visibility": "public",
@@ -26179,6 +26445,27 @@
       "source": {
         "path": "classes/area.h",
         "line": 30
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIM_BoopsiQuery",
+      "kind": "method",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "0x80427157",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151838039"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "mui.h",
+        "line": 665
       }
     },
     {
@@ -30528,6 +30815,26 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIP_BoopsiQuery",
+      "kind": "macro",
+      "visibility": "public",
+      "classification": "convenience_macro",
+      "expression": "MUI_BoopsiQuery",
+      "parameters": [],
+      "evaluated": null,
+      "unresolved_identifiers": [
+        "MUI_BoopsiQuery"
+      ],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "mui.h",
+        "line": 686
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIR_String_FileNameStart_Volume",
       "kind": "macro",
       "visibility": "public",
@@ -30670,7 +30977,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 639
+        "line": 638
       }
     },
     {
@@ -30922,7 +31229,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 625
+        "line": 624
       }
     },
     {
@@ -30943,7 +31250,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 625
+        "line": 624
       }
     },
     {
@@ -30964,7 +31271,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 631
+        "line": 630
       }
     },
     {
@@ -30985,7 +31292,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 631
+        "line": 630
       }
     },
     {
@@ -31006,7 +31313,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 631
+        "line": 630
       }
     },
     {
@@ -31027,7 +31334,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 631
+        "line": 630
       }
     },
     {
@@ -31348,10 +31655,10 @@
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Button",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "1UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31363,16 +31670,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 594
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Count",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": "24",
+      "expression": "24UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31384,16 +31691,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 611
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Drag",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "14UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31405,16 +31712,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 607
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Gauge",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "8UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31426,16 +31733,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 601
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Group",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "9UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31447,16 +31754,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 602
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_ImageButton",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "2UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31468,16 +31775,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 595
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_InputList",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "6UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31489,16 +31796,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 599
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Knob",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "13UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31510,16 +31817,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 606
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_None",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": "0",
+      "expression": "0UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31531,16 +31838,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 593
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_PopUp",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "10UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31552,16 +31859,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 603
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Prop",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "7UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31573,16 +31880,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 600
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_ReadList",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "5UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31594,16 +31901,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 598
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Register",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": "21",
+      "expression": "21UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31615,16 +31922,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 609
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Slider",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "12UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31636,16 +31943,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 605
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_String",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "4UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31657,16 +31964,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 597
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Text",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "3UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31678,16 +31985,16 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 596
       }
     },
     {
       "abi": "abi1",
       "name": "MUIV_Frame_Virtual",
-      "kind": "enum_value",
+      "kind": "value",
       "visibility": "public",
       "classification": "api",
-      "expression": null,
+      "expression": "11UL",
       "parameters": [],
       "evaluated": {
         "kind": "integer",
@@ -31699,7 +32006,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 591
+        "line": 604
       }
     },
     {
@@ -31909,7 +32216,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 615
+        "line": 614
       }
     },
     {
@@ -31930,7 +32237,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 615
+        "line": 614
       }
     },
     {
@@ -31951,7 +32258,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 615
+        "line": 614
       }
     },
     {
@@ -31972,7 +32279,91 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 615
+        "line": 614
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Levelmeter_Segments_Default",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "16",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "16"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 32
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Levelmeter_Segments_Max",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "256",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "256"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 33
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Levelmeter_Style_Needle",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "0",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "0"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 29
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Levelmeter_Style_Segments",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "1",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "1"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/levelmeter.h",
+        "line": 30
       }
     },
     {
@@ -34077,6 +34468,132 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIV_Text_Shorten_Cutoff",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "1",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "1"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/text.h",
+        "line": 39
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Text_Shorten_ElideCenter",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "4",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "4"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/text.h",
+        "line": 42
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Text_Shorten_ElideLeft",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "3",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "3"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/text.h",
+        "line": 41
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Text_Shorten_ElideRight",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "5",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "5"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/text.h",
+        "line": 43
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Text_Shorten_Hide",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "2",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/text.h",
+        "line": 40
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIV_Text_Shorten_Nothing",
+      "kind": "value",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "0",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "0"
+      },
+      "unresolved_identifiers": [],
+      "version": null,
+      "access": null,
+      "c_type": null,
+      "source": {
+        "path": "classes/text.h",
+        "line": 38
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIV_TriggerValue",
       "kind": "value",
       "visibility": "public",
@@ -34895,7 +35412,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 40
+        "line": 51
       }
     },
     {
@@ -34913,7 +35430,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 36
+        "line": 47
       }
     },
     {
@@ -34931,7 +35448,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 41
+        "line": 52
       }
     },
     {
@@ -34949,7 +35466,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 35
+        "line": 46
       }
     },
     {
@@ -34967,7 +35484,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 39
+        "line": 50
       }
     },
     {
@@ -34985,7 +35502,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 45
+        "line": 56
       }
     },
     {
@@ -35003,7 +35520,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 44
+        "line": 55
       }
     },
     {
@@ -35021,7 +35538,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 37
+        "line": 48
       }
     },
     {
@@ -35039,7 +35556,7 @@
       "c_type": null,
       "source": {
         "path": "classes/text.h",
-        "line": 42
+        "line": 53
       }
     },
     {
@@ -35060,7 +35577,7 @@
       "c_type": null,
       "source": {
         "path": "classes/window.h",
-        "line": 438
+        "line": 439
       }
     },
     {
@@ -35081,7 +35598,7 @@
       "c_type": null,
       "source": {
         "path": "classes/window.h",
-        "line": 439
+        "line": 440
       }
     },
     {
@@ -35102,7 +35619,7 @@
       "c_type": null,
       "source": {
         "path": "classes/window.h",
-        "line": 441
+        "line": 442
       }
     },
     {
@@ -35123,7 +35640,7 @@
       "c_type": null,
       "source": {
         "path": "classes/window.h",
-        "line": 446
+        "line": 447
       }
     },
     {
@@ -35249,7 +35766,7 @@
       "c_type": null,
       "source": {
         "path": "mui.h",
-        "line": 668
+        "line": 709
       }
     },
     {
@@ -35270,7 +35787,7 @@
       "c_type": null,
       "source": {
         "path": "mui.h",
-        "line": 671
+        "line": 712
       }
     },
     {
@@ -35291,7 +35808,7 @@
       "c_type": null,
       "source": {
         "path": "mui.h",
-        "line": 669
+        "line": 710
       }
     },
     {
@@ -35312,7 +35829,7 @@
       "c_type": null,
       "source": {
         "path": "mui.h",
-        "line": 670
+        "line": 711
       }
     },
     {
@@ -38015,7 +38532,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 647
+        "line": 646
       }
     },
     {
@@ -38415,7 +38932,7 @@
       "c_type": null,
       "source": {
         "path": "classes/area.h",
-        "line": 645
+        "line": 644
       }
     },
     {
@@ -83997,7 +84514,15 @@
       "kind": "inline",
       "source": {
         "path": "classes/area.h",
-        "line": 642
+        "line": 641
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/area.h",
+        "line": 644
       }
     },
     {
@@ -84029,15 +84554,7 @@
       "kind": "inline",
       "source": {
         "path": "classes/area.h",
-        "line": 648
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/area.h",
-        "line": 655
+        "line": 654
       }
     },
     {
@@ -84341,7 +84858,7 @@
       "kind": "inline",
       "source": {
         "path": "classes/levelmeter.h",
-        "line": 19
+        "line": 36
       }
     },
     {
@@ -85149,7 +85666,7 @@
       "kind": "inline",
       "source": {
         "path": "classes/text.h",
-        "line": 48
+        "line": 59
       }
     },
     {
@@ -85325,14 +85842,6 @@
       "kind": "inline",
       "source": {
         "path": "classes/window.h",
-        "line": 441
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/window.h",
         "line": 442
       }
     },
@@ -85341,7 +85850,15 @@
       "kind": "inline",
       "source": {
         "path": "classes/window.h",
-        "line": 449
+        "line": 443
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/window.h",
+        "line": 450
       }
     },
     {

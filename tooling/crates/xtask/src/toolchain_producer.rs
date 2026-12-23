@@ -177,7 +177,7 @@ fn produce(request: ProducerRequest) -> Result<()> {
     // The bare-target producer retains its established 512-MiB parent-process
     // reservation. Extract larger inputs only after that bounded phase so an
     // embedded typed call does not inherit unrelated decompression high-water.
-    let llvm = extract_input(
+    let compiler = extract_input(
         remote(
             &plan,
             &acquired_inputs,
@@ -185,11 +185,6 @@ fn produce(request: ProducerRequest) -> Result<()> {
         )?,
         &extracted_root,
         "native-link-tools",
-    )?;
-    let collector = extract_input(
-        remote(&plan, &acquired_inputs, &format!("collector-{host_key}"))?,
-        &extracted_root,
-        "collector",
     )?;
     let csdk = extract_input(
         remote(&plan, &acquired_inputs, "abi1-csdk-archive")?,
@@ -233,16 +228,12 @@ fn produce(request: ProducerRequest) -> Result<()> {
         let sdk_parent = stage.join("stage").join(host_key);
         fs::create_dir_all(&sdk_parent)?;
         let sdk = sdk_parent.join("sdk");
-        let llvm_root = component_payload(
-            &llvm.outer,
+        let compiler_root = component_payload(
+            &compiler.outer,
             &archive_root(&plan, &format!("native-link-tools-{host_key}"))?,
         )?;
         let csdk_root = component_payload(&csdk.outer, &archive_root(&plan, "abi1-csdk-archive")?)?;
         let abi11_csdk_root = component_payload(&abi11_csdk.outer, "Developer")?;
-        let collector_root = component_payload(
-            &collector.outer,
-            &format!("aros-tools-v0.3.19-{}", plan.host.rust_triple),
-        )?;
         let target_profiles = bare_targets
             .iter()
             .map(
@@ -261,9 +252,8 @@ fn produce(request: ProducerRequest) -> Result<()> {
             [
                 source_rust.clone(),
                 work.join("cargo-component"),
-                llvm_root,
+                compiler_root,
                 csdk_root,
-                collector_root,
             ],
             native_prefix_compose::LinkerIdentity {
                 root: linker.root,
@@ -791,6 +781,14 @@ fn materialize_cargo_component(
         ("project-license-summary", "LICENSE.md"),
         ("project-third-party-notices", "THIRD_PARTY_NOTICES.md"),
         ("aros-apl-license", "APL-1.1.txt"),
+        ("gnu-gpl-license", "GPL-3.0.txt"),
+        ("gnu-lgpl-license", "LGPL-3.0.txt"),
+        (
+            "gcc-runtime-exception",
+            "GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt",
+        ),
+        ("isl-license", "ISL.txt"),
+        ("boost-license", "BSL-1.0.txt"),
         ("csdk-source-availability", "SOURCE-AVAILABILITY.md"),
         ("abi11-csdk-notes", "ABI11-CSDK.md"),
         ("sdk-api", "SDK-API.md"),

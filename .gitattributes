@@ -5,3 +5,6 @@ release/patches/** -whitespace
 host/cargo-storage/*.patch -whitespace
 host/cargo-guard/*.patch -whitespace
 host/std-aros/*.patch -whitespace
+
+# Licence texts are verbatim copies of their originals.
+/release/licences/*.txt -whitespace

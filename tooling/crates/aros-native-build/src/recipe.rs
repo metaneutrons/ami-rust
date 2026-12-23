@@ -21,7 +21,7 @@ const GNU_RUNTIME_ARCHIVE: &str = "lib/gcc/x86_64-aros/16.2.0/libgcc.a";
 pub enum NativeCompiler {
     /// Clang, LLVM binutils and compiler-rt.
     Llvm,
-    /// GCC 16.2.0, GNU binutils and libgcc for ABI-v1.
+    /// GCC 16.2.0, GNU binutils and libgcc.
     Gnu,
 }
 
@@ -159,7 +159,6 @@ impl NativeBuildRecipe {
             ));
         }
         validate_explicit_path(&self.paths.source_root)?;
-        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(&self.paths.sdk_root)?;
         validate_explicit_path(native_objects)?;
@@ -197,6 +196,11 @@ impl NativeBuildRecipe {
         }
         if self.abi == ArosAbi::Abi11 {
             arguments.push(OsString::from("-DAMI_RUST_ABI11=1"));
+            // The SDK's library call macros load the base into r12 before the
+            // arguments are evaluated. GCC reuses r12 there unless it is fixed.
+            if self.compiler == NativeCompiler::Gnu {
+                arguments.push(OsString::from("-ffixed-r12"));
+            }
         }
         arguments.push(OsString::from("-c"));
         arguments.push(
@@ -217,7 +221,6 @@ impl NativeBuildRecipe {
     /// Describe startup symbol rewriting with an explicit native object
     /// directory. The directory is selected by the caller and need not exist.
     pub fn startup_spec_into(&self, native_objects: &Path) -> Result<CommandRecipe> {
-        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(&self.paths.sdk_root)?;
         validate_explicit_path(native_objects)?;
@@ -252,7 +255,6 @@ impl NativeBuildRecipe {
         map: &Path,
     ) -> Result<CommandRecipe> {
         validate_explicit_path(&self.paths.sdk_root)?;
-        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(&self.paths.collector)?;
         validate_explicit_path(native_objects)?;
@@ -363,7 +365,6 @@ impl NativeBuildRecipe {
     /// Describe the frozen strip command with explicit input and output paths.
     /// Both paths are checked lexically and need not exist.
     pub fn strip_spec_for_paths(&self, input: &Path, output: &Path) -> Result<CommandRecipe> {
-        self.validate_compiler()?;
         validate_explicit_path(&self.paths.toolchain_root)?;
         validate_explicit_path(input)?;
         validate_explicit_path(output)?;
@@ -381,15 +382,6 @@ impl NativeBuildRecipe {
                 input.as_os_str().to_os_string(),
             ],
         })
-    }
-
-    fn validate_compiler(&self) -> Result<()> {
-        if self.compiler == NativeCompiler::Gnu && self.abi != ArosAbi::Abi1 {
-            return Err(Refusal::new(
-                "GNU native tools are available only for ABI-v1",
-            ));
-        }
-        Ok(())
     }
 }
 
@@ -690,12 +682,14 @@ mod tests {
             .unwrap();
         assert_eq!(strip.program, Path::new("/target tools/x86_64-aros-strip"));
 
+        let fixed = OsString::from("-ffixed-r12");
+        assert!(!compile.arguments.contains(&fixed));
         gnu.abi = ArosAbi::Abi11;
-        assert!(gnu.c_compile_spec_into(CSourceUnit::Sdk, objects).is_err());
-        assert!(
-            gnu.collector_spec_for_cargo(objects, &[], output, map)
-                .is_err()
-        );
+        let compile = gnu.c_compile_spec_into(CSourceUnit::Sdk, objects).unwrap();
+        assert!(compile.arguments.contains(&fixed));
+        gnu.compiler = NativeCompiler::Llvm;
+        let compile = gnu.c_compile_spec_into(CSourceUnit::Sdk, objects).unwrap();
+        assert!(!compile.arguments.contains(&fixed));
     }
 
     #[cfg(unix)]

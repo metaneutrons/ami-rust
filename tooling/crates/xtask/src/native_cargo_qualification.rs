@@ -73,7 +73,7 @@ struct Request {
     managed_root: PathBuf,
     work_root: PathBuf,
     output_root: PathBuf,
-    component_roots: [PathBuf; 6],
+    component_roots: [PathBuf; 5],
     bootstrap_cargo: PathBuf,
     bootstrap_rustc: PathBuf,
     rustup: PathBuf,
@@ -268,14 +268,7 @@ fn parse_request(value: &Value) -> Result<Request> {
     let roots = get(value, "component_roots")?;
     require_keys(
         roots,
-        &[
-            "rust",
-            "cargo",
-            "llvm",
-            "csdk",
-            "collector",
-            "target_libraries",
-        ],
+        &["rust", "cargo", "toolchain", "csdk", "target_libraries"],
         "native Cargo component roots",
     )?;
     let bootstrap = get(value, "bootstrap")?;
@@ -294,9 +287,8 @@ fn parse_request(value: &Value) -> Result<Request> {
         component_roots: [
             PathBuf::from(text(roots, "rust")?),
             PathBuf::from(text(roots, "cargo")?),
-            PathBuf::from(text(roots, "llvm")?),
+            PathBuf::from(text(roots, "toolchain")?),
             PathBuf::from(text(roots, "csdk")?),
-            PathBuf::from(text(roots, "collector")?),
             PathBuf::from(text(roots, "target_libraries")?),
         ],
         bootstrap_cargo: PathBuf::from(text(bootstrap, "cargo")?),
@@ -663,9 +655,9 @@ fn run_campaign(state: &mut RunState, raw_request: &[u8]) -> Result<Value> {
         "source_candidate":{
             "inputs_rs_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/src/inputs.rs"))?,
             "public_view_source_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/src/public_view.rs"))?,
-            "public_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/public-view-v1.json"))?,
+            "public_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/public-view-v2.json"))?,
             "portable_view_source_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/src/portable_view.rs"))?,
-            "portable_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/portable-view-v2.json"))?,
+            "portable_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/portable-view-v3.json"))?,
             "target_libraries_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/target-libraries.json"))?,
             "target_spec_sha256":"de7a0024aa94269641e3e6d480ce8cd334962bf7e02592b0652e19e56b5fba71",
             "workspace_cargo_lock_sha256":input_lock_sha,
@@ -685,13 +677,10 @@ fn run_campaign(state: &mut RunState, raw_request: &[u8]) -> Result<Value> {
             "identity":toolchain.identity(),
             "replaced_official_cargo":composition.receipt.replaced_official_cargo,
             "unmapped_cargo_rows":composition.receipt.unmapped_cargo_rows,
-            "unmapped_collector_rows":composition.receipt.unmapped_collector_rows,
             "public_view_policy_sha256":composition.receipt.public_view_policy_sha256,
             "excluded_public_files":composition.receipt.excluded_public_files,
             "portable_view_policy_sha256":composition.receipt.portable_view_policy_sha256,
             "materialized_links":composition.receipt.materialized_links,
-            "omitted_generated_aliases":composition.receipt.omitted_generated_aliases,
-            "relocated_files":composition.receipt.relocated_files,
             "omitted_installer_files":composition.receipt.omitted_installer_files,
             "permission_changes":composition.receipt.permission_changes,
             "measurement":{
@@ -1972,9 +1961,8 @@ mod tests {
             "component_roots": {
                 "rust": "/managed/components/rust",
                 "cargo": "/managed/components/cargo",
-                "llvm": "/managed/components/llvm",
+                "toolchain": "/managed/components/toolchain",
                 "csdk": "/managed/components/csdk",
-                "collector": "/managed/components/collector",
                 "target_libraries": "/managed/components/target-libraries"
             },
             "bootstrap": {
@@ -2173,7 +2161,7 @@ mod tests {
         let request = parse_request(&request_value()).expect("valid request");
         assert_eq!(request.host_key, "macos-aarch64");
         assert_eq!(request.rust_host_triple, "aarch64-apple-darwin");
-        assert_eq!(request.component_roots.len(), 6);
+        assert_eq!(request.component_roots.len(), 5);
 
         let mut with_unknown = request_value();
         with_unknown["authenticated"] = Value::Bool(true);
@@ -2256,9 +2244,8 @@ mod tests {
             component_roots: [
                 root.join("components/rust"),
                 root.join("components/cargo"),
-                root.join("components/llvm"),
+                root.join("components/toolchain"),
                 root.join("components/csdk"),
-                root.join("components/collector"),
                 root.join("components/target-libraries"),
             ],
             bootstrap_cargo: root.join("bootstrap/cargo"),

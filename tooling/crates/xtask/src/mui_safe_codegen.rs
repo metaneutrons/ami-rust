@@ -94,12 +94,22 @@ struct SafeOverrides {
     schema: String,
     string_arrays: Vec<StringArrayOverride>,
     object_attributes: Vec<ObjectAttributeOverride>,
+    raw_only_methods: Vec<RawOnlyMethodOverride>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StringArrayOverride {
     attribute: String,
+    reason: String,
+}
+
+/// A public method that no MUI class implements, so the safe API has no receiver
+/// for it. Its constant stays available in `aros-mui-sys`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawOnlyMethodOverride {
+    method: String,
     reason: String,
 }
 
@@ -269,8 +279,9 @@ pub(super) fn generate(model_bytes: &[u8], override_bytes: &[u8]) -> Result<Outp
         .map(|item| (item.raw.clone(), item.clone()))
         .collect();
     let ancestors = build_ancestors(&class_map)?;
-    let attributes = collect_symbols(&model, "attribute", "MUIA_", &classes)?;
-    let methods = collect_symbols(&model, "method", "MUIM_", &classes)?;
+    let raw_only_methods = validate_raw_only_methods(&model, &overrides.raw_only_methods)?;
+    let attributes = collect_symbols(&model, "attribute", "MUIA_", &classes, &BTreeSet::new())?;
+    let methods = collect_symbols(&model, "method", "MUIM_", &classes, &raw_only_methods)?;
     let values = collect_values(&model)?;
     let enums = build_enums(&attributes, &values)?;
     let messages = collect_messages(&model)?;
@@ -337,6 +348,31 @@ fn consume_model_metadata(model: &Model) {
         &model.statistics,
         &model.private_markers,
     );
+}
+
+fn validate_raw_only_methods(
+    model: &Model,
+    overrides: &[RawOnlyMethodOverride],
+) -> Result<BTreeSet<String>, String> {
+    let mut names = BTreeSet::new();
+    for item in overrides {
+        if item.reason.trim().is_empty() || !names.insert(item.method.clone()) {
+            return Err(
+                "safe raw-only method overrides require unique names and reasons".to_owned(),
+            );
+        }
+        if !model
+            .symbols
+            .iter()
+            .any(|symbol| public_api(symbol, "method") && symbol.name == item.method)
+        {
+            return Err(format!(
+                "raw-only method {} is not a public method of either ABI",
+                item.method
+            ));
+        }
+    }
+    Ok(names)
 }
 
 fn validate_overrides(
@@ -454,10 +490,11 @@ fn collect_symbols(
     kind: &str,
     prefix: &str,
     classes: &[ClassSpec],
+    excluded: &BTreeSet<String>,
 ) -> Result<Vec<SymbolSpec>, String> {
     let mut grouped: BTreeMap<&str, Vec<&ModelSymbol>> = BTreeMap::new();
     for item in &model.symbols {
-        if public_api(item, kind) {
+        if public_api(item, kind) && !excluded.contains(&item.name) {
             grouped.entry(&item.name).or_default().push(item);
         }
     }

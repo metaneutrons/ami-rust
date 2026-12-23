@@ -10,6 +10,8 @@ every selected header from the pinned Git object, and derives superclass
 relations from the class descriptors at the same commit. `overrides.json`
 contains the small reviewed exception set. An exception needs an explicit
 reason; the generator rejects duplicate or unexplained entries.
+`safe-overrides.json` does the same for the safe API: its `raw_only_methods` are
+public methods that no MUI class receives, so only `aros-mui-sys` declares them.
 
 `api.json` classifies every macro and enum value in the selected headers,
 records all `MUIP_*` message structures and fields, and preserves version,
@@ -19,7 +21,7 @@ commit, path, role, and SHA-256 digest. The same generator emits the committed
 ABI-specific Rust surface under `crates/aros-mui-sys/src/generated/` and the
 independent C layout files `layout-abi1.c` and `layout-abi11.c` in this directory.
 `node tools/check-mui-layout.mjs` compiles them with an installed toolchain's
-Clang and compares the values with the Rust constants of `aros-sys` and
+GCC and compares the values with the Rust constants of `aros-sys` and
 `aros-mui-sys`; no boot is needed, and the check is part of the release evidence.
 
 Generate the committed model from local clones containing the pinned commits:
