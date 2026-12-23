@@ -25,7 +25,7 @@ Depend on it with `=` and the version of the toolchain you installed, so that th
 | `prepare(BuildOptions)` | Compiles the bridge for the selected ABI into `OUT_DIR` and records the identity of every object and of the target linker. A refusal is explained on standard error with its usual remedy and returned as an error. |
 | `BuildOptions` | `testing` also compiles the diagnostic binding unit and defines `AMI_SDK_TESTING=1`. It exists for the qualification builds and is not an application feature; leave it at the default `false`. |
 | `link(arguments)` | The entry point of the linker interface, for the `aros-link` binary. It is not a Cargo command dispatcher. |
-| `recipe` | The command recipes that `prepare` and the linker run: the C compiler arguments, the startup object, the collector step and the strip step, for each `ArosAbi`. |
+| `recipe` | The command recipes that `prepare` and the linker run: the C compiler arguments, the startup object, the collector step and the strip step, for each `ArosAbi` and `NativeCompiler`. The GNU variant (GCC, binutils, `libgcc`) exists for ABI-v1 only; no released toolchain selects it yet. |
 | `Refusal`, `Result` | The error type shared with [`aros-elf`](/api/aros-elf/). A refusal carries a message and an exit status. |
 | `aros-link` | The target linker. It runs the pinned collector, strips the output, compacts the ELF section names and validates the result before Cargo receives it. |
 

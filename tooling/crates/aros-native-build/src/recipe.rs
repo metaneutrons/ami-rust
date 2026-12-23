@@ -13,6 +13,7 @@ use std::{
 /// Clang resource directory of the LLVM component, relative to its root. It
 /// follows the compiler version that `release/aros-toolchains.json` pins.
 const CLANG_RESOURCE_DIR: &str = "lib/clang/11.0.0";
+/// libgcc of the GNU component, relative to its root. It follows the same pin.
 const GNU_RUNTIME_ARCHIVE: &str = "lib/gcc/x86_64-aros/16.2.0/libgcc.a";
 
 /// Compiler component whose inventory the caller has verified.

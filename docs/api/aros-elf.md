@@ -25,7 +25,7 @@ aros-elf = { version = "=0.2.0", registry = "metaneutrons" }
 
 Both operations require a 64-bit little-endian ELF version 1 file with the OS/ABI byte `0x0f` and ABI version 1, of type `ET_REL` for x86-64, with no program headers and 64-byte section header entries. Anything else is refused, as is a truncated or overflowing table or payload.
 
-The compaction renames a section to `.r<index>` when it is a Rust-local section: a name that contains `._R` and starts with `.ltext.`, `.lrodata.`, `.ldata.` or `.lbss.` (or the same with a `.rela` prefix), or a `.lrodata..Lanon.` section. Every section header then has its own name entry, the name table is rewritten and padded, and the content after it moves down. The operation checks that no alignment is violated and that every payload is byte for byte the same before it returns.
+The compaction renames a section to `.r<index>` when it is a Rust-local section: a name that contains `._R` and starts with `.ltext.`, `.lrodata.`, `.ldata.` or `.lbss.` (or the same with a `.rela` prefix), or a `.lrodata..Lanon.` section. Every section header then has its own name entry; if the table would grow that way, names share suffixes as GNU ld writes them. The name table is rewritten and padded, and the content after it moves down. The operation checks that no section it moves loses its alignment and that every payload is byte for byte the same before it returns.
 
 A caller should publish an output only after both the compaction and the audit have succeeded.
 

@@ -413,8 +413,10 @@ void sdk_thread_yield(void) {
  SysBase->SysFlags |= SFF_QuantumOver;
  SysBase->AttnResched |= ARF_AttnSwitch;
 #else
- /* Upstream Exec now records the pending switch in SysFlags. Set the
-    quantum bit without racing other updates to that word. */
+ /* Upstream Exec records the pending switch in SysFlags. Reschedule() sets that bit; under
+    Forbid() it does not switch by itself, Permit() does. The quantum bit is set atomically,
+    because interrupts update the same word. Measured on an upstream ABI-v1 image: the other
+    thread ran before 3954 and 3970 of 4000 turns, and before 2 without Reschedule(). */
  __atomic_fetch_or(&SysBase->SysFlags, SFF_QuantumOver, __ATOMIC_RELAXED);
  Reschedule();
 #endif
