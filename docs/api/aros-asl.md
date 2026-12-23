@@ -3,7 +3,7 @@ title: "aros-asl: file requesters"
 description: "The asl.library file requester with a tag-based builder that returns owned paths."
 ---
 
-`aros-asl` shows the `asl.library` file requester for an active `aros::Context`. `Asl::open` owns the library, `FileRequestBuilder` describes the requester and `FileRequester::request` shows it and returns the selected paths as owned values. It is `no_std`, allocates nothing on the Rust heap and is the same on ABI-v1 and ABI-v11. The rules shared by every handle are in the [programming model](/api/); every item is listed in the [reference](/reference/aros_asl/). It is new in 0.2.0.
+`aros-asl` shows the `asl.library` file requester for an active `aros::Context`. `Asl::open` owns the library, `FileRequestBuilder` describes the requester and `FileRequester::request` shows it and returns the selected paths as owned values. It is `no_std`, allocates nothing on the Rust heap and is the same on ABI-v1 and ABI-v11. The rules shared by every handle are in the [programming model](/api/); every item is listed in the [reference](/reference/aros_asl/). It is available since 0.2.0.
 
 | Item | Use |
 | --- | --- |

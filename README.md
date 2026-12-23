@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/metaneutrons/ami-rust/actions/workflows/ci.yml"><img src="https://github.com/metaneutrons/ami-rust/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/metaneutrons/ami-rust/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/version-0.2.0-ff825e?style=flat-square" alt="Version 0.2.0"></a>
+  <a href="https://github.com/metaneutrons/ami-rust/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/version-0.3.0-ff825e?style=flat-square" alt="Version 0.3.0"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-7c8cf8?style=flat-square" alt="License: MIT OR Apache-2.0"></a>
   <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/target-AROS%20x86--64%20ABI--v1%20%2B%20ABI--v11-398f4f?style=flat-square" alt="Target: AROS x86-64 ABI-v1 and ABI-v11"></a>
   <a href="docs/api.md"><img src="https://img.shields.io/badge/Rust-no__std%20%2B%20alloc-91b8d6?style=flat-square" alt="Rust: no_std plus alloc"></a>
@@ -33,24 +33,25 @@ macOS / Linux host
 ```
 
 The initial targets are deliberately narrow: **PC x86-64 AROS ABI-v1 and
-ABI-v11** with `no_std` and `alloc`. Full `std` is in development for a later release,
-and additional AROS architectures and native AROS-hosted rustc/Cargo/rustup are
+ABI-v11** with `no_std` and `alloc`, and with an experimental `std`.
+Additional AROS architectures and native AROS-hosted rustc/Cargo/rustup are
 future work. The target name
 selects the ABI; application source does not select it through a Cargo feature.
 
 ## Status
 
-ami-rust 0.2.0 is a qualified release. The exact candidate passed the
+ami-rust 0.3.0 is a qualified release. The exact candidate passed the
 protected three-host, dual-target and native AROS qualification. Authenticated
 GitHub Release archives and the immutable rustup catalog are the supported
 installation routes. The libraries are also published to the ami-rust Cargo
-registry (see below). APT, Homebrew, AUR and crates.io are not 0.2.0 channels.
+registry (see below). APT, Homebrew, AUR and crates.io are not 0.3.0 channels.
 
-The development branch also carries early, experimental work on Rust `std`: a
-program with an ordinary `fn main`, standard streams, arguments and the environment
-run on both ABIs, as do time, `thread::sleep`, random numbers, files, directories, AROS paths and threads. It is not part of 0.2.0; the
-[platform roadmap](https://ami-rust.metaneutrons.cc/platform-roadmap/#rust-std)
-says what works and what does not.
+0.3.0 is the first release that ships Rust `std`, and it is experimental: a
+program with an ordinary `fn main` can use standard streams, arguments, the
+environment, time, random numbers, files, directories, threads, child processes
+and networking on both ABIs. The
+[Rust std](https://ami-rust.metaneutrons.cc/std/) page says what works, what
+does not and which issues are known.
 
 Qualified development hosts:
 
@@ -82,7 +83,7 @@ Resolve and commit a project's `Cargo.lock` once. Thereafter both targets build
 offline with ordinary Cargo:
 
 ```sh
-toolchain=0.2.0
+toolchain=0.3.0
 cargo +"$toolchain" fetch --locked
 cargo +"$toolchain" build --target x86_64-unknown-aros-abi1 --release --locked --offline
 cargo +"$toolchain" build --target x86_64-unknown-aros-abi11 --release --locked --offline
@@ -96,10 +97,10 @@ Until then there are two ways to get them.
 
 ```toml
 [dependencies]
-aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.2.0" }
+aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
 
 [build-dependencies]
-aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.2.0" }
+aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
 ```
 
 **From the ami-rust registry**, `crates.metaneutrons.cc`, a read-only Cargo
@@ -116,11 +117,11 @@ and depend on the crates by version:
 
 ```toml
 [dependencies]
-aros = { version = "0.2", registry = "metaneutrons" }
-aros-mui = { version = "0.2", registry = "metaneutrons" }
+aros = { version = "0.3", registry = "metaneutrons" }
+aros-mui = { version = "0.3", registry = "metaneutrons" }
 
 [build-dependencies]
-aros-native-build = { version = "=0.2.0", registry = "metaneutrons" }
+aros-native-build = { version = "=0.3.0", registry = "metaneutrons" }
 ```
 
 `aros-native-build`, the build dependency of every application, is pinned to the
@@ -141,7 +142,7 @@ and drawing on `graphics.library`), `aros-intuition` (windows and events on
 `intuition.library`), `aros-asl` (file requesters on `asl.library`) and
 `aros-locale` (catalogs and dates on `locale.library`), `aros-icon` (icons
 and tool types on `icon.library`) and `aros-workbench` (application windows,
-icons and menu items on `workbench.library`) are new in 0.2.0.
+icons and menu items on `workbench.library`) are available since 0.2.0.
 
 The focused `aros-elf` and `aros-native-build` crates are maintainer and build
 support, not application API crates.

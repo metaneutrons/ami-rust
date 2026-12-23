@@ -9,7 +9,7 @@ description: Host-side validation of AROS native ELF objects and the fixed secti
 
 ```toml
 [dependencies]
-aros-elf = { version = "=0.2.0", registry = "metaneutrons" }
+aros-elf = { version = "=0.3.0", registry = "metaneutrons" }
 ```
 
 ## What it contains
