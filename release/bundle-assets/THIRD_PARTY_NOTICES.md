@@ -42,10 +42,21 @@ selected runtime scope; it is not a claim to review every host-tool dependency.
 
 ## GNU compiler component
 
-The SDK contains unmodified GCC 16.2.0 and binutils 2.47 programs, built for
-AROS by the aros-toolchains release that `release/aros-toolchains.json` names.
-They are separate programs that Cargo builds run; ami-rust's own licence does
-not apply to them. Their texts are in `share/doc/ami-rust`:
+The SDK contains GCC 16.2.0 and binutils 2.47 programs, modified for AROS and
+built by the aros-toolchains release that `release/aros-toolchains.json` names.
+GMP 6.3.0, which is linked into the GCC programs, is modified as well. The
+modifications are these patches of upstream AROS, at the commit that the same
+file names:
+
+| Component | Patch in the AROS source tree | Last changed |
+|---|---|---|
+| GCC 16.2.0 | `tools/crosstools/gnu/gcc-16.2.0-aros.diff` | 2026-12-04 |
+| binutils 2.47 | `tools/crosstools/gnu/binutils-2.47-aros.diff` | 2026-08-12 |
+| GMP 6.3.0 | `tools/crosstools/gnu/gmp-6.3.0-aros.diff` | 2026-07-20 |
+
+ami-rust makes no further changes to these programs. They are separate programs
+that Cargo builds run; ami-rust's own licence does not apply to them. Their
+licence texts are in `share/doc/ami-rust`:
 
 - GCC and binutils: GNU General Public License, version 3 or later
   (`GPL-3.0.txt`).

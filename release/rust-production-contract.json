@@ -442,7 +442,7 @@
       }
     },
     {
-      "bytes": 13654,
+      "bytes": 14185,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -455,7 +455,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "5b309648584ac328a5e39912ca84fca0f662f4704f6a8290d30c46426be37aab",
+      "sha256": "25d5e6dd1f6f750bd772cd396dfe70603eec1559fc501447956fbecff75e57df",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
