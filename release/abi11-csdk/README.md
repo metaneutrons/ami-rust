@@ -14,8 +14,8 @@ Upstream input:
 - SHA-256: `8a4e5f09f027844501c1421bd3948c4e55ceb005a16b0bd3575276f40c8977e6`
 
 The committed profile selects 182 SDK headers, `startup.o`, and the 31 static
-libraries used by the fixed ABI11 link recipe. The Clang-provided `stdarg.h`
-dependency remains part of the pinned LLVM toolchain and is not duplicated.
+libraries used by the fixed ABI11 link recipe. The compiler-provided `stdarg.h`
+dependency remains part of the pinned compiler and is not duplicated.
 All 214 archive members and their identities are recorded in `profile.json`.
 
 Archive construction is deterministic: GNU tar `1.35`, ustar format, sorted
