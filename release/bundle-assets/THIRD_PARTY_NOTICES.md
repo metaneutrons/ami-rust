@@ -68,10 +68,13 @@ licence texts are in `share/doc/ami-rust`:
 - Zstandard, linked into the GCC programs: BSD licence, delivered with the
   compiler in `libexec/aros/gnu/share/licenses/zstd/LICENSE`.
 
-AROS executables link parts of `libgcc`. It is licensed under the GPL, version 3
-or later, with the GCC Runtime Library Exception, version 3.1
-(`GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt`), whose terms cover programs that a GCC
-compilation process combines with it.
+AROS executables can contain parts of `libgcc`. It is licensed under the GPL,
+version 3 or later, with the GCC Runtime Library Exception, version 3.1
+(`GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt`). The exception covers programs that a
+GCC compilation process combines with it. It also covers code from compilers
+that do not use GCC, such as rustc. It does not cover a program if a part of it
+was produced by processing GCC's intermediate code with software that is not
+GPL-compatible.
 
 The corresponding source of all of these, with the build recipes and patches, is
 the `sources` asset of the same aros-toolchains release.
