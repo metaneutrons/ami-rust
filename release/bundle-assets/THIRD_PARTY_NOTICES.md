@@ -19,7 +19,9 @@ unchanged. Final candidate consumer outputs must still be compared with the
 reference, and final binary/licence review and R1 acceptance remain pending.
 The selected target crates include sha2, digest, block-buffer, crypto-common,
 generic-array, typenum, cfg-if and cpufeatures. Original manifest declarations
-and notices are in `licence-review.json`, `sbom.spdx.json` and `licences/`.
+and notices are in the licence review of 2026-10-15
+(`release/licence-reviews/2026-10-15.json` in the ami-rust repository),
+`sbom.spdx.json` and `licences/`.
 Other locked crates support SDK qualification recipes or host builds; a lockfile
 entry alone does not establish inclusion in SHAUTIL. Rust library attribution,
 Unicode terms and compiler-builtins notices remain preserved.
@@ -37,7 +39,7 @@ and `sdk.tar.xz`. Extract both using standard tar/XZ tools. They preserve the
 linked C/startup sources, interface headers, generated stubs, associated build
 inputs, full APL and applicable LEGAL texts. Their `MODIFICATIONS.md` records
 the original lineage, dates, ABI translations, startup symbol rename and
-source-path comment changes. The historical `licence-review.json` covers that
+source-path comment changes. The licence review of 2026-10-15 covers that
 selected runtime scope; it is not a claim to review every host-tool dependency.
 
 ## GNU compiler component
@@ -129,12 +131,18 @@ aros-toolchains release named above.
 
 The ABI-v1 C SDK and the compilers are assets of one
 [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release,
-built from unmodified upstream AROS at one exact commit;
+built from upstream AROS at one exact commit. That build applies one patch,
+`toolchains/source-overlays/host-cc-name.patch` of aros-toolchains, which changes
+the build configuration files `acinclude.m4`, `configure` and `configure.in`.
 `release/aros-toolchains.json` names the release, the commit and every asset
 by size and SHA-256 digest. The APL-covered corresponding source, with the
 original APL, LGPL and vendor notices, is the `sources` asset of that release;
 read `release/SOURCE-AVAILABILITY.md` and `release/APL-1.1.txt`. ami-rust does
 not modify these files.
+
+The ABI-v11 C SDK is a selection of files from the official release
+`ABIv11_2026.09`. Its corresponding source is part of the
+`ami-rust-<version>-sources.tar.xz` asset of each ami-rust release from 0.3.0 on.
 
 Releases up to and including 0.2.0 shipped a C SDK built in this repository.
 Its corresponding source is the `ami-rust-<version>-sources.tar.xz` asset of
