@@ -442,7 +442,7 @@
       }
     },
     {
-      "bytes": 17966,
+      "bytes": 18184,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -455,7 +455,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "7787049d904c1f6c232122c56dcdd72a9f44de26bd441e4965413f5db32b0aa4",
+      "sha256": "8415d55e552e4a8dc7fb19ec2b6ef6215f678926ab309502bc675ca00f97d89f",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -708,7 +708,7 @@
       }
     },
     {
-      "bytes": 3102,
+      "bytes": 3448,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -721,7 +721,7 @@
         "notices"
       ],
       "role": "license-review",
-      "sha256": "f0cd27627a147c48cd9ab02c86f2f92639a35fd5d919de38bbea3b516127e294",
+      "sha256": "037087f33c0ed0c03f4b960f16105e3e0c3c4737199e235b7a5221129343bf45",
       "source": {
         "path": "release/bundle-assets/licence-review.json"
       }
