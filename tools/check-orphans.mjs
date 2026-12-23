@@ -19,7 +19,9 @@
 //   and moves to "applications", or it is deleted.
 // - A program uses the current helper and the current version: its build script
 //   calls `aros_native_build::prepare` and reads no environment variable of a
-//   retired setup, and every `aros*` dependency is pinned to version.txt.
+//   retired setup, and every `aros*` dependency is pinned to the version of the
+//   workspace crates. That version may be ahead of version.txt while a release is
+//   prepared, never behind it.
 // - Nothing sits loose in tests/ or scripts/.
 // - Every script in tools/ and release/ is used: a workflow runs it, another
 //   script or the manifest names it, or it is a test that `node --test tools/`
@@ -288,13 +290,30 @@ const issueProblems = (manifest, issueState) => {
   return problems;
 };
 
+const workspaceVersion = (repository) => {
+  const file = path.join(repository, 'Cargo.toml');
+  if (!existsSync(file)) return null;
+  return /^\[workspace\.package\]\n(?:(?!\[).*\n)*?version\s*=\s*"([^"]+)"/m.exec(read(file))?.[1] ?? null;
+};
+
+const isOlder = (left, right) => {
+  const [a, b] = [left, right].map((version) => version.split('.').map(Number));
+  const at = a.findIndex((part, index) => part !== b[index]);
+  return at >= 0 && a[at] < b[at];
+};
+
 export const check = ({ repository, evidence = false, version: requested, issueState }) => {
   const manifestFile = path.join(repository, 'tests/programs.json');
   if (!existsSync(manifestFile)) return ['tests/programs.json is missing'];
   const manifest = JSON.parse(read(manifestFile));
-  const version = requested ?? read(path.join(repository, 'version.txt')).trim();
+  const released = read(path.join(repository, 'version.txt')).trim();
+  const crates = workspaceVersion(repository);
+  const version = requested ?? released;
   const problems = [
-    ...programProblems(repository, manifest, version),
+    ...(crates === null ? ['Cargo.toml names no version in [workspace.package]'] : []),
+    ...(crates !== null && isOlder(crates, released) ? [`the workspace crates have version ${crates}, older than version.txt (${released})`] : []),
+    ...(crates !== null && requested !== undefined && crates !== requested ? [`the workspace crates have version ${crates}, but the version is ${requested}`] : []),
+    ...programProblems(repository, manifest, requested ?? crates ?? released),
     ...looseProblems(repository),
     ...scriptProblems(repository, manifest),
   ];
