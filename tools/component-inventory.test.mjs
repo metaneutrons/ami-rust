@@ -47,3 +47,16 @@ test('the command refuses a missing root and unknown arguments', () => {
   assert.equal(spawnSync(process.execPath, [script, '--root', '/nonexistent-ami', '--write', output]).status, 2);
   assert.equal(spawnSync(process.execPath, [script, '--root', fixture(), '--write', output, '--force']).status, 2);
 });
+
+test('--only drops the siblings of a selected path and refuses a missing one', () => {
+  const root = fixture();
+  mkdirSync(path.join(root, 'include/aros/vector'));
+  writeFileSync(path.join(root, 'include/aros/vector/size.hpp'), 'unused');
+  const only = ['include/aros/array', 'include/aros/array.hpp'];
+  assert.deepEqual(
+    inventory(root, only).files.map((row) => row.path),
+    ['bin/clang-23', 'include/aros/array/cast.hpp', 'include/aros/array.hpp'],
+  );
+  assert.equal(inventory(root).files.length, 4);
+  assert.throws(() => inventory(root, [...only, 'include/aros/absent']), /include\/aros\/absent/);
+});
