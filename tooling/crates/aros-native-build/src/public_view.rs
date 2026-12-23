@@ -10,14 +10,14 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 /// The one versioned policy shared by core and aros-native-build.
-pub const PUBLIC_VIEW_JSON: &str = include_str!("../pins/public-view-v1.json");
+pub const PUBLIC_VIEW_JSON: &str = include_str!("../pins/public-view-v2.json");
 
-const POLICY_SCHEMA: &str = "ami-rust-public-sdk-exclusion-policy-v1";
-const POLICY_VERSION: u32 = 1;
-const EXPECTED_COMPONENTS: [&str; 2] = ["llvm", "rust"];
-const EXPECTED_EXCLUSION_COUNT: usize = 22;
+const POLICY_SCHEMA: &str = "ami-rust-public-sdk-exclusion-policy-v2";
+const POLICY_VERSION: u32 = 2;
+const EXPECTED_COMPONENTS: [&str; 2] = ["gnu", "rust"];
+const EXPECTED_EXCLUSION_COUNT: usize = 16;
 const EXPECTED_RUST_EXCLUSION_COUNT: usize = 11;
-const EXPECTED_LLVM_EXCLUSION_COUNT: usize = 11;
+const EXPECTED_GNU_EXCLUSION_COUNT: usize = 5;
 const RUST_SOURCE_TREE_PREFIX: &str = "lib/rustlib/src/rust/";
 
 /// One exact regular-file tuple selected by the public-view policy.
@@ -70,7 +70,7 @@ impl PublicViewPolicy {
                 .ne(EXPECTED_COMPONENTS)
         {
             return Err(Refusal::new(
-                "public-view policy must name exactly the Rust and LLVM components",
+                "public-view policy must name exactly the Rust and GNU components",
             ));
         }
         if document.exclusions.len() != EXPECTED_EXCLUSION_COUNT {
@@ -81,7 +81,7 @@ impl PublicViewPolicy {
 
         let mut seen_paths = BTreeSet::new();
         let mut rust_count = 0;
-        let mut llvm_count = 0;
+        let mut gnu_count = 0;
         for exclusion in &document.exclusions {
             if !document
                 .components
@@ -116,7 +116,7 @@ impl PublicViewPolicy {
                         ));
                     }
                 }
-                "llvm" => llvm_count += 1,
+                "gnu" => gnu_count += 1,
                 _ => {
                     return Err(Refusal::new(
                         "public-view policy names an unexpected component",
@@ -124,11 +124,10 @@ impl PublicViewPolicy {
                 }
             }
         }
-        if rust_count != EXPECTED_RUST_EXCLUSION_COUNT
-            || llvm_count != EXPECTED_LLVM_EXCLUSION_COUNT
+        if rust_count != EXPECTED_RUST_EXCLUSION_COUNT || gnu_count != EXPECTED_GNU_EXCLUSION_COUNT
         {
             return Err(Refusal::new(
-                "public-view policy has an unexpected Rust or LLVM exclusion count",
+                "public-view policy has an unexpected Rust or GNU exclusion count",
             ));
         }
 
@@ -232,7 +231,7 @@ mod tests {
     struct HostPins {
         name: &'static str,
         rust: PinInventory,
-        llvm: PinInventory,
+        gnu: PinInventory,
     }
 
     fn inventory(json: &str) -> PinInventory {
@@ -244,17 +243,17 @@ mod tests {
             HostPins {
                 name: "macos-aarch64",
                 rust: inventory(include_str!("../pins/macos-aarch64/rust-runtime-v2.json")),
-                llvm: inventory(include_str!("../pins/macos-aarch64/toolchain.json")),
+                gnu: inventory(include_str!("../pins/macos-aarch64/toolchain.json")),
             },
             HostPins {
                 name: "linux-x86_64",
                 rust: inventory(include_str!("../pins/linux-x86_64/rust.json")),
-                llvm: inventory(include_str!("../pins/linux-x86_64/toolchain.json")),
+                gnu: inventory(include_str!("../pins/linux-x86_64/toolchain.json")),
             },
             HostPins {
                 name: "linux-aarch64",
                 rust: inventory(include_str!("../pins/linux-aarch64/rust.json")),
-                llvm: inventory(include_str!("../pins/linux-aarch64/toolchain.json")),
+                gnu: inventory(include_str!("../pins/linux-aarch64/toolchain.json")),
             },
         ]
     }
@@ -270,7 +269,7 @@ mod tests {
     #[test]
     fn embedded_policy_parses_and_exact_lookup_checks_the_full_tuple() {
         let policy = PublicViewPolicy::embedded().expect("embedded policy should be valid");
-        assert_eq!(policy.exclusions().len(), 22);
+        assert_eq!(policy.exclusions().len(), 16);
         assert_eq!(policy.sha256().len(), 64);
 
         let row = &policy.exclusions()[0];
@@ -300,7 +299,7 @@ mod tests {
             for exclusion in policy.exclusions() {
                 let pin = match exclusion.component.as_str() {
                     "rust" => &host.rust,
-                    "llvm" => &host.llvm,
+                    "gnu" => &host.gnu,
                     _ => panic!("validated policy component should be known"),
                 };
                 let matches: Vec<_> = pin
@@ -344,15 +343,15 @@ mod tests {
     #[test]
     fn parser_rejects_wrong_schema_version_components_and_unknown_fields() {
         let mut value = policy_value();
-        value["schema"] = json!("ami-rust-public-sdk-exclusion-policy-v2");
+        value["schema"] = json!("ami-rust-public-sdk-exclusion-policy-v1");
         assert!(parse_value(&value).is_err());
 
         let mut value = policy_value();
-        value["version"] = json!(2);
+        value["version"] = json!(1);
         assert!(parse_value(&value).is_err());
 
         let mut value = policy_value();
-        value["components"] = json!(["llvm", "rust", "other"]);
+        value["components"] = json!(["gnu", "rust", "other"]);
         assert!(parse_value(&value).is_err());
 
         let mut value = policy_value();

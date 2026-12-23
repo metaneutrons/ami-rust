@@ -433,15 +433,27 @@ mod tests {
     }
 
     #[test]
-    fn committed_manifest_waits_and_refuses_production() {
+    fn committed_manifest_pins_one_release() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../..")
             .canonicalize()
             .unwrap();
-        let inputs = read(&root).unwrap();
-        assert!(
-            matches!(&inputs, Inputs::Awaiting { missing } if missing.contains(&"sdk.archive".to_owned()))
-        );
+        let inputs = require_pinned(&root).unwrap();
+        assert_eq!(inputs.compiler_family, CompilerFamily::Gnu);
+        assert_eq!(inputs.compilers.len(), 3);
+        let release = "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.2.0/";
+        for input in inputs.remote_inputs() {
+            assert!(input.asset.url.starts_with(release), "{}", input.asset.url);
+        }
+    }
+
+    #[test]
+    fn a_waiting_manifest_refuses_production() {
+        let mut value = pinned();
+        value["status"] = json!(AWAITING);
+        value["sdk"]["archive"] = Value::Null;
+        let inputs = check(&value).unwrap();
+        assert!(matches!(&inputs, Inputs::Awaiting { missing } if *missing == ["sdk.archive"]));
         let error = inputs.require_pinned().unwrap_err().to_string();
         assert!(
             error.contains("waits for an aros-toolchains release"),

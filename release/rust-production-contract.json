@@ -99,22 +99,6 @@
     },
     {
       "archive": {
-        "format": "tar.gz",
-        "root": "aros-tools-v0.3.19-aarch64-apple-darwin"
-      },
-      "bytes": 15697348,
-      "hosts": [
-        "macos-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "role": "collector-macos-aarch64",
-      "sha256": "8eb7c8e1ea40dae35943295c01b208a07b4264cf6c41e9b498f3fb0493e44625",
-      "source": {
-        "url": "https://github.com/metaneutrons/aros-tools/releases/download/v0.3.19/aros-tools-v0.3.19-aarch64-apple-darwin.tar.gz"
-      }
-    },
-    {
-      "archive": {
         "format": "tar.xz",
         "root": "rustc-nightly-x86_64-unknown-linux-gnu"
       },
@@ -163,22 +147,6 @@
     },
     {
       "archive": {
-        "format": "tar.gz",
-        "root": "aros-tools-v0.3.19-x86_64-unknown-linux-gnu"
-      },
-      "bytes": 17612628,
-      "hosts": [
-        "linux-x86_64"
-      ],
-      "license_ref": "aros-sdk",
-      "role": "collector-linux-x86_64",
-      "sha256": "96b0219d6cf29460fee07fd415978f52bc91d2d8ac3f484195cb63f7e11d984a",
-      "source": {
-        "url": "https://github.com/metaneutrons/aros-tools/releases/download/v0.3.19/aros-tools-v0.3.19-x86_64-unknown-linux-gnu.tar.gz"
-      }
-    },
-    {
-      "archive": {
         "format": "tar.xz",
         "root": "rustc-nightly-aarch64-unknown-linux-gnu"
       },
@@ -223,22 +191,6 @@
       "sha256": "adff85d2e0c165b55ebf526c7af195affa46a476fa0a1b64c7a99ba120c3b254",
       "source": {
         "url": "https://static.rust-lang.org/dist/2026-09-18/cargo-nightly-aarch64-unknown-linux-gnu.tar.xz"
-      }
-    },
-    {
-      "archive": {
-        "format": "tar.gz",
-        "root": "aros-tools-v0.3.19-aarch64-unknown-linux-gnu"
-      },
-      "bytes": 16951197,
-      "hosts": [
-        "linux-aarch64"
-      ],
-      "license_ref": "aros-sdk",
-      "role": "collector-linux-aarch64",
-      "sha256": "d3cdfb860c4bb381a2bb1540959f9d895ab2101cdda64dd21450c8878c72bef3",
-      "source": {
-        "url": "https://github.com/metaneutrons/aros-tools/releases/download/v0.3.19/aros-tools-v0.3.19-aarch64-unknown-linux-gnu.tar.gz"
       }
     },
     {
@@ -312,7 +264,7 @@
       }
     },
     {
-      "bytes": 606,
+      "bytes": 1762,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -326,7 +278,7 @@
         "notices"
       ],
       "role": "aros-toolchains-inputs",
-      "sha256": "0aa4246ec3ee2bd9151fcae0b152dbb8e9895ab90a2bde011826b734dde1b243",
+      "sha256": "76dbcaf981a210fa7ef2daeddfe94eb3d236676c6ad6c64fdf313237fe3a8842",
       "source": {
         "path": "release/aros-toolchains.json"
       }
@@ -661,11 +613,11 @@
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {
-      "bytes": 606,
-      "declaration": "AROS, collector and LLVM licences: the corresponding source of the aros-toolchains release named there",
+      "bytes": 1762,
+      "declaration": "AROS, collector, GCC and binutils licences: the corresponding source of the aros-toolchains release named there",
       "id": "aros-sdk",
       "path": "release/aros-toolchains.json",
-      "sha256": "0aa4246ec3ee2bd9151fcae0b152dbb8e9895ab90a2bde011826b734dde1b243"
+      "sha256": "76dbcaf981a210fa7ef2daeddfe94eb3d236676c6ad6c64fdf313237fe3a8842"
     },
     {
       "bytes": 78712,

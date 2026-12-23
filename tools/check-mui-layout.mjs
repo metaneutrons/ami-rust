@@ -115,14 +115,14 @@ pub static ami_rust_check_window_class: [u8; WINDOW.len()] = window_class();
 
 export const checkAbi = ({ abi, repository, work, toolchain, mui, sdk }) => {
   const sysroot = run('rustup', ['run', toolchain, 'rustc', '--print', 'sysroot']).trim();
-  const clang = path.join(sysroot, 'libexec/aros/llvm/bin/clang');
+  const compiler = path.join(sysroot, 'libexec/aros/gnu/x86_64-aros-gcc');
   const directory = path.join(work, abi);
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(path.join(directory, 'shim/src'), { recursive: true });
 
   const oracleObject = path.join(directory, 'oracle.o');
-  run(clang, [
-    '--target=x86_64-unknown-aros', '-std=c11', '-Wall', '-Wextra', '-Werror', '-ffreestanding',
+  run(compiler, [
+    '-std=c11', '-Wall', '-Wextra', '-Werror', '-ffreestanding',
     `-I${mui}`, `-I${path.join(sdk, 'aros/stdc')}`, `-I${sdk}`,
     '-c', path.join(repository, `bindings/mui/layout-${abi}.c`), '-o', oracleObject,
   ]);

@@ -620,7 +620,7 @@ fn selected_library_targets(
     Ok(targets)
 }
 
-// Native AROS finalisation uses the C toolchain's llvm-objcopy, but the
+// Native AROS finalisation uses the C toolchain's own strip, but the
 // pinned rustc also invokes rust-objcopy when stripping Darwin host binaries
 // (including compiler-builtins build scripts). Linux host stripping is handled
 // by its linker; the unused Linux rust-objcopy has an unresolved LLVM RUNPATH.
@@ -644,6 +644,18 @@ fn rust_component_executables(triple: &str) -> Vec<String> {
     }
     tools
 }
+
+// The C toolchain driver starts its own compiler and assembler, and the
+// collector starts the linker, so each needs an exact-file admission.
+const C_COMPILER_EXECUTABLES: [&str; 6] = [
+    "x86_64-aros-gcc",
+    "libexec/gcc/x86_64-aros/16.2.0/cc1",
+    "x86_64-aros/bin/as",
+    "x86_64-aros-ld",
+    "x86_64-aros-objcopy",
+    "x86_64-aros-strip",
+];
+const COLLECTOR_EXECUTABLE: &str = "x86_64-aros-collect-aros";
 
 fn component_inputs(
     record: &Path,
@@ -679,18 +691,8 @@ fn component_inputs(
         let relative = match kind.as_str() {
             "cargo" => vec!["bin/cargo".to_owned()],
             "rust" => rust_component_executables(triple),
-            "toolchain" => [
-                "clang",
-                "lld",
-                "llvm-objcopy",
-                "llvm-objdump",
-                "llvm-nm",
-                "llvm-ar",
-            ]
-            .iter()
-            .map(|name| format!("bin/{name}"))
-            .collect(),
-            "collector" => vec!["bin/aros-collect".to_owned()],
+            "toolchain" => C_COMPILER_EXECUTABLES.map(str::to_owned).to_vec(),
+            "collector" => vec![COLLECTOR_EXECUTABLE.to_owned()],
             _ => Vec::new(),
         };
         for item in relative {
@@ -1294,21 +1296,12 @@ mod tests {
         let mut components = serde_json::Map::new();
         for (kind, relative) in [
             ("cargo", vec!["bin/cargo".to_owned()]),
-            ("collector", vec!["bin/aros-collect".to_owned()]),
+            ("collector", vec![COLLECTOR_EXECUTABLE.to_owned()]),
             ("csdk", vec![]),
             ("rust", rust_component_executables(triple)),
             (
                 "toolchain",
-                [
-                    "clang",
-                    "lld",
-                    "llvm-objcopy",
-                    "llvm-objdump",
-                    "llvm-nm",
-                    "llvm-ar",
-                ]
-                .map(|name| format!("bin/{name}"))
-                .into(),
+                C_COMPILER_EXECUTABLES.map(str::to_owned).to_vec(),
             ),
             ("vendor", vec![]),
         ] {
@@ -1344,7 +1337,17 @@ mod tests {
             );
             fs::write(rust_bin.join("rust-objcopy"), b"tool identity fixture").unwrap();
         }
-        assert!(executables.contains(&fixture.root.join("toolchain/bin/llvm-objcopy")));
+        for tool in C_COMPILER_EXECUTABLES {
+            let tool = fixture.root.join("toolchain").join(tool);
+            assert!(executables.contains(&tool), "{}", tool.display());
+            fs::remove_file(&tool).unwrap();
+            assert!(
+                component_inputs(&record, &mut executables, &mut libraries, &mut reads).is_err(),
+                "{}",
+                tool.display()
+            );
+            fs::write(&tool, b"tool identity fixture").unwrap();
+        }
         assert_eq!(reads.len(), 6);
         if matches!(
             triple,

@@ -25,19 +25,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const REQUEST_SCHEMA: &str = "ami-rust-native-prefix-compose-request-v1";
+const REQUEST_SCHEMA: &str = "ami-rust-native-prefix-compose-request-v2";
 const EXPECTED_CORE_NATIVE_PREFIX_SHA256: &str =
-    "6f2f08d62192fc6ea1a72dd7dca4ce7eb43d967f8075b46ebe02002fef0a132a";
+    "dbff38b7ff9da85b2044c96147031307f9e5be7c77805fa3021d4a472e287eb7";
 const EXPECTED_INPUTS_RS_SHA256: &str =
-    "8232c294772222bf8469bf1b6f256746d242520bda4c9b7cd4afd8201f1a1b1f";
+    "f070eb783ebe4e0ccc7f73bda07641cf17d69e113f776799583f9d78760e4eb4";
 const EXPECTED_PUBLIC_VIEW_RS_SHA256: &str =
-    "55be582de0171e3a867e6e829d5245ace2788db9481c014f4bf7beae821223bc";
+    "3ee017a99ecaebee4508a4261bc83d463a4cb8cbacf732108d284b6fd8484a32";
 const EXPECTED_PUBLIC_VIEW_POLICY_SHA256: &str =
-    "2e2cec9a5f0b58ffb62f2e13671afade06901e556f56fb8abddfc9e4e95536ef";
+    "98167f806bfc67af6708e726c48871f103520c1939c03c8ae5962b85f70a1eb8";
 const EXPECTED_PORTABLE_VIEW_RS_SHA256: &str =
-    "d7bd04771f0ad4b11405aa885d3aa51097c31eb12aba9385d3cdb766e5d00d26";
+    "34b553d09b09820d607b517743a5ef85af66cea9c0ffa89ea2770f70690bfe4e";
 const EXPECTED_PORTABLE_VIEW_POLICY_SHA256: &str =
-    "c25c46e0fee32071992665be75bd381ad32166e4c097df308f6766ecefcd1004";
+    "6e66ae822018cc1c6559175f50050961336e92d8af5504c93de9d0da7a87d134";
 const EXPECTED_NATIVE_BUILD_BUILD_RS_SHA256: &str =
     "479c91e3387186f880b75e4fe778a02ea8850c1072b66b281acaba050912c3b5";
 const EXPECTED_NATIVE_BUILD_LINK_RS_SHA256: &str =
@@ -78,23 +78,19 @@ const MAC_RUST: &str =
 const EXPECTED_MAC_RUST_SHA256: &str =
     "02eecb396c56bd134cb4dc732d30898b03ab9a84ad1143f5d09c0a6b25fc466e";
 const MAC_CARGO: &str = include_str!("../../aros-native-build/pins/macos-aarch64/cargo.json");
-const MAC_LLVM: &str = include_str!("../../aros-native-build/pins/macos-aarch64/toolchain.json");
+const MAC_COMPILER: &str =
+    include_str!("../../aros-native-build/pins/macos-aarch64/toolchain.json");
 const MAC_CSDK: &str = include_str!("../../aros-native-build/pins/macos-aarch64/csdk.json");
-const MAC_COLLECTOR: &str =
-    include_str!("../../aros-native-build/pins/macos-aarch64/collector.json");
 const ARM_RUST: &str = include_str!("../../aros-native-build/pins/linux-aarch64/rust.json");
 const ARM_CARGO: &str = include_str!("../../aros-native-build/pins/linux-aarch64/cargo.json");
-const ARM_LLVM: &str = include_str!("../../aros-native-build/pins/linux-aarch64/toolchain.json");
+const ARM_COMPILER: &str =
+    include_str!("../../aros-native-build/pins/linux-aarch64/toolchain.json");
 const ARM_CSDK: &str = include_str!("../../aros-native-build/pins/linux-aarch64/csdk.json");
-const ARM_COLLECTOR: &str =
-    include_str!("../../aros-native-build/pins/linux-aarch64/collector.json");
 const LINUX_X64_RUST: &str = include_str!("../../aros-native-build/pins/linux-x86_64/rust.json");
 const LINUX_X64_CARGO: &str = include_str!("../../aros-native-build/pins/linux-x86_64/cargo.json");
-const LINUX_X64_LLVM: &str =
+const LINUX_X64_COMPILER: &str =
     include_str!("../../aros-native-build/pins/linux-x86_64/toolchain.json");
 const LINUX_X64_CSDK: &str = include_str!("../../aros-native-build/pins/linux-x86_64/csdk.json");
-const LINUX_X64_COLLECTOR: &str =
-    include_str!("../../aros-native-build/pins/linux-x86_64/collector.json");
 const ABI1_TARGET_PIN: &str =
     include_str!("../../aros-native-build/pins/x86_64-unknown-aros-abi1.json");
 const ABI11_TARGET_PIN: &str =
@@ -125,12 +121,12 @@ const INPUTS_RS: &[u8] = include_bytes!("../../aros-native-build/src/inputs.rs")
 const CORE_NATIVE_PREFIX: &[u8] = include_bytes!("../../core/src/native_prefix.rs");
 const PUBLIC_VIEW_RS: &[u8] = include_bytes!("../../aros-native-build/src/public_view.rs");
 const PUBLIC_VIEW_POLICY: &[u8] =
-    include_bytes!("../../aros-native-build/pins/public-view-v1.json");
+    include_bytes!("../../aros-native-build/pins/public-view-v2.json");
 
 const PORTABLE_VIEW_RS: &[u8] = include_bytes!("../../aros-native-build/src/portable_view.rs");
 
 const PORTABLE_VIEW_POLICY: &[u8] =
-    include_bytes!("../../aros-native-build/pins/portable-view-v2.json");
+    include_bytes!("../../aros-native-build/pins/portable-view-v3.json");
 
 const NATIVE_BUILD_BUILD_RS: &[u8] = include_bytes!("../../aros-native-build/src/build.rs");
 
@@ -148,9 +144,8 @@ pub(super) struct HostProfiles {
     pub(super) arch: &'static str,
     pub(super) rust: &'static str,
     pub(super) cargo: &'static str,
-    pub(super) llvm: &'static str,
+    pub(super) compiler: &'static str,
     pub(super) csdk: &'static str,
-    pub(super) collector: &'static str,
     pub(super) abi1_target_libraries: &'static str,
     pub(super) abi1_target_libraries_sha256: &'static str,
     pub(super) abi11_target_libraries_sha256: &'static str,
@@ -225,21 +220,13 @@ pub(super) fn run(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
         .ok_or_else(|| Refusal::new("native-prefix roots are missing"))?;
     check_keys(
         roots_value,
-        &[
-            "rust",
-            "cargo",
-            "llvm",
-            "csdk",
-            "collector",
-            "target_libraries",
-        ],
+        &["rust", "cargo", "toolchain", "csdk", "target_libraries"],
     )?;
     let roots = [
         existing_directory(text(roots_value, "rust")?)?,
         existing_directory(text(roots_value, "cargo")?)?,
-        existing_directory(text(roots_value, "llvm")?)?,
+        existing_directory(text(roots_value, "toolchain")?)?,
         existing_directory(text(roots_value, "csdk")?)?,
-        existing_directory(text(roots_value, "collector")?)?,
         existing_directory(text(roots_value, "target_libraries")?)?,
     ];
     let linker = request
@@ -307,7 +294,7 @@ pub(super) fn run(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
     println!(
         "{}",
         serde_json::json!({
-            "schema":"ami-rust-native-prefix-compose-result-v4",
+            "schema":"ami-rust-native-prefix-compose-result-v5",
             "status":"LOCAL_COMPOSED_CANDIDATE_ONLY",
             "request_sha256":request_sha256,
             "source_root":source_root,
@@ -327,13 +314,10 @@ pub(super) fn run(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
             "linker_build_record_sha256":linker_build_record_sha256,
             "replaced_official_cargo":receipt.replaced_official_cargo,
             "unmapped_cargo_rows":receipt.unmapped_cargo_rows,
-            "unmapped_collector_rows":receipt.unmapped_collector_rows,
             "public_view_policy_sha256":receipt.public_view_policy_sha256,
             "excluded_public_files":receipt.excluded_public_files,
             "portable_view_policy_sha256":receipt.portable_view_policy_sha256,
             "materialized_links":receipt.materialized_links,
-            "omitted_generated_aliases":receipt.omitted_generated_aliases,
-            "relocated_files":receipt.relocated_files,
             "omitted_installer_files":receipt.omitted_installer_files,
             "permission_changes":receipt.permission_changes,
             "measurement":{
@@ -360,17 +344,17 @@ pub(super) fn compose_candidate(
     rust_host_triple: &str,
     source_root: &Path,
     destination: &Path,
-    roots: [PathBuf; 6],
+    roots: [PathBuf; 5],
     linker: LinkerIdentity,
 ) -> Result<CandidateComposition> {
-    let [rust, cargo, llvm, csdk, collector, libraries] = roots;
+    let [rust, cargo, compiler, csdk, libraries] = roots;
     let host = host_profiles(host_key, rust_host_triple)?;
     compose_candidate_with_target_profile(
         host_key,
         rust_host_triple,
         source_root,
         destination,
-        [rust, cargo, llvm, csdk, collector],
+        [rust, cargo, compiler, csdk],
         linker,
         libraries,
         host.abi1_target_libraries,
@@ -382,7 +366,7 @@ pub(super) fn compose_candidate_with_target_profile(
     rust_host_triple: &str,
     source_root: &Path,
     destination: &Path,
-    roots: [PathBuf; 5],
+    roots: [PathBuf; 4],
     linker: LinkerIdentity,
     libraries_root: PathBuf,
     target_profile_raw: &str,
@@ -409,7 +393,7 @@ pub(super) fn compose_candidate_with_target_profiles(
     rust_host_triple: &str,
     source_root: &Path,
     destination: &Path,
-    roots: [PathBuf; 5],
+    roots: [PathBuf; 4],
     linker: LinkerIdentity,
     cargo_profile_raw: Option<&str>,
     target_profiles: &[TargetProfileInput<'_>],
@@ -506,9 +490,8 @@ pub(super) fn compose_candidate_with_target_profiles(
 
     let rust = profile(host.rust, "Rust")?;
     let cargo = profile(cargo_profile_raw.unwrap_or(host.cargo), "Cargo")?;
-    let llvm = profile(host.llvm, "LLVM")?;
+    let compiler = profile(host.compiler, "C compiler")?;
     let csdk = profile(host.csdk, "C SDK")?;
-    let collector = profile(host.collector, "collector")?;
     let mut target_inputs = Vec::new();
     for (index, input) in target_profiles.iter().enumerate() {
         let libraries = profile(input.profile, "target libraries")?;
@@ -615,10 +598,10 @@ pub(super) fn compose_candidate_with_target_profiles(
                 files: &cargo.files,
                 symlinks: &cargo.symlinks,
             },
-            llvm: NativePrefixProfile {
+            compiler: NativePrefixProfile {
                 root: &roots[2],
-                files: &llvm.files,
-                symlinks: &llvm.symlinks,
+                files: &compiler.files,
+                symlinks: &compiler.symlinks,
             },
             csdk: NativePrefixProfile {
                 root: &roots[3],
@@ -626,11 +609,6 @@ pub(super) fn compose_candidate_with_target_profiles(
                 symlinks: &csdk.symlinks,
             },
             additional_csdks,
-            collector: NativePrefixProfile {
-                root: &roots[4],
-                files: &collector.files,
-                symlinks: &collector.symlinks,
-            },
             targets,
             aros_link: NativePrefixFile {
                 root: &linker_root,
@@ -691,9 +669,8 @@ fn host_profiles(key: &str, triple: &str) -> Result<HostProfiles> {
             arch: "aarch64",
             rust: MAC_RUST,
             cargo: MAC_CARGO,
-            llvm: MAC_LLVM,
+            compiler: MAC_COMPILER,
             csdk: MAC_CSDK,
-            collector: MAC_COLLECTOR,
             abi1_target_libraries: ABI1_TARGET_LIBRARIES,
             abi1_target_libraries_sha256: ABI1_TARGET_LIBRARIES_SHA256,
             abi11_target_libraries_sha256: ABI11_TARGET_LIBRARIES_SHA256,
@@ -705,9 +682,8 @@ fn host_profiles(key: &str, triple: &str) -> Result<HostProfiles> {
             arch: "x86_64",
             rust: LINUX_X64_RUST,
             cargo: LINUX_X64_CARGO,
-            llvm: LINUX_X64_LLVM,
+            compiler: LINUX_X64_COMPILER,
             csdk: LINUX_X64_CSDK,
-            collector: LINUX_X64_COLLECTOR,
             abi1_target_libraries: LINUX_X64_ABI1_TARGET_LIBRARIES,
             abi1_target_libraries_sha256: LINUX_X64_ABI1_TARGET_LIBRARIES_SHA256,
             abi11_target_libraries_sha256: LINUX_X64_ABI11_TARGET_LIBRARIES_SHA256,
@@ -719,9 +695,8 @@ fn host_profiles(key: &str, triple: &str) -> Result<HostProfiles> {
             arch: "aarch64",
             rust: ARM_RUST,
             cargo: ARM_CARGO,
-            llvm: ARM_LLVM,
+            compiler: ARM_COMPILER,
             csdk: ARM_CSDK,
-            collector: ARM_COLLECTOR,
             abi1_target_libraries: ARM_ABI1_TARGET_LIBRARIES,
             abi1_target_libraries_sha256: ARM_ABI1_TARGET_LIBRARIES_SHA256,
             abi11_target_libraries_sha256: ARM_ABI11_TARGET_LIBRARIES_SHA256,
@@ -758,7 +733,7 @@ fn verify_source_profile_files(source_root: &Path) -> Result<()> {
             EXPECTED_PUBLIC_VIEW_RS_SHA256,
         ),
         (
-            "tooling/crates/aros-native-build/pins/public-view-v1.json",
+            "tooling/crates/aros-native-build/pins/public-view-v2.json",
             PUBLIC_VIEW_POLICY,
             EXPECTED_PUBLIC_VIEW_POLICY_SHA256,
         ),
@@ -768,7 +743,7 @@ fn verify_source_profile_files(source_root: &Path) -> Result<()> {
             EXPECTED_PORTABLE_VIEW_RS_SHA256,
         ),
         (
-            "tooling/crates/aros-native-build/pins/portable-view-v2.json",
+            "tooling/crates/aros-native-build/pins/portable-view-v3.json",
             PORTABLE_VIEW_POLICY,
             EXPECTED_PORTABLE_VIEW_POLICY_SHA256,
         ),
@@ -877,48 +852,36 @@ fn require_candidate_profile_sources() -> Result<()> {
     for (raw, expected) in [
         (MAC_RUST, EXPECTED_MAC_RUST_SHA256),
         (
-            MAC_LLVM,
-            "28237af9576e852451fcdf0470a904edb34a70232feb41d0c56be246313baadf",
+            MAC_COMPILER,
+            "6180712f3fcb35e65d0d11a419a6e3ffb3e94d77d334e6d41ba4c8cdd4216542",
         ),
         (
             MAC_CSDK,
-            "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
-        ),
-        (
-            MAC_COLLECTOR,
-            "34e7e069a72ac84d980f15c797b4250f324eee19088f55d135c9e4eafa0d88de",
+            "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
         ),
         (
             LINUX_X64_RUST,
             "7a88373f28d19d6d61494587240681999adfb2bec964b4c3d74fae9718f097e8",
         ),
         (
-            LINUX_X64_LLVM,
-            "a68f0d3d6b6d9e9678dca0af25b083d6b00f67fd4f806adcb6a2e16af1a19a6d",
+            LINUX_X64_COMPILER,
+            "173148f33cdb3bd586799901b2ae94e1a448573e8069e60935bf42b7fa952a91",
         ),
         (
             LINUX_X64_CSDK,
-            "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
-        ),
-        (
-            LINUX_X64_COLLECTOR,
-            "0e97967a63d6ec868edcf26e2b2c08a9c36a292416aa0f7ae016564369551caa",
+            "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
         ),
         (
             ARM_RUST,
             "862be6c4c1d29c59fc774e2d38f046672fcd0aa0978a869be9af2752fb4f76ee",
         ),
         (
-            ARM_LLVM,
-            "be3dc1a696882367f4ff39ad393bf3ae66d6ee25fd73f8042eccfcb738defd68",
+            ARM_COMPILER,
+            "0e3d08ddc25fd8d8723f9038d326d463f170aaeb9c213219969f79ea8e2fed58",
         ),
         (
             ARM_CSDK,
-            "e876263d5a322a3f7b4cb4ba203666352ec09d9f35f185b51a4d1f3fed06f337",
-        ),
-        (
-            ARM_COLLECTOR,
-            "52ea287e4fdf80eaa58a6d459828f1cb0d778b7201affe0dfde65f5ffec29e55",
+            "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
         ),
     ] {
         if sha256_bytes(raw.as_bytes()) != expected {
@@ -1034,7 +997,7 @@ mod tests {
                     PUBLIC_VIEW_RS,
                 ),
                 (
-                    "tooling/crates/aros-native-build/pins/public-view-v1.json",
+                    "tooling/crates/aros-native-build/pins/public-view-v2.json",
                     PUBLIC_VIEW_POLICY,
                 ),
                 (
@@ -1042,7 +1005,7 @@ mod tests {
                     PORTABLE_VIEW_RS,
                 ),
                 (
-                    "tooling/crates/aros-native-build/pins/portable-view-v2.json",
+                    "tooling/crates/aros-native-build/pins/portable-view-v3.json",
                     PORTABLE_VIEW_POLICY,
                 ),
                 (
@@ -1130,9 +1093,9 @@ mod tests {
             "tooling/crates/core/src/native_prefix.rs",
             "tooling/crates/aros-native-build/src/inputs.rs",
             "tooling/crates/aros-native-build/src/public_view.rs",
-            "tooling/crates/aros-native-build/pins/public-view-v1.json",
+            "tooling/crates/aros-native-build/pins/public-view-v2.json",
             "tooling/crates/aros-native-build/src/portable_view.rs",
-            "tooling/crates/aros-native-build/pins/portable-view-v2.json",
+            "tooling/crates/aros-native-build/pins/portable-view-v3.json",
             "tooling/crates/aros-native-build/src/build.rs",
             "tooling/crates/aros-native-build/src/link.rs",
             "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1-libraries.json",
