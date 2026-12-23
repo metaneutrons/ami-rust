@@ -442,7 +442,7 @@
       }
     },
     {
-      "bytes": 17500,
+      "bytes": 17966,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -455,7 +455,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "b9d8fde37b4cb3178435fca7cce779e1d533fa334d78fa2d663a11f12d8f3b21",
+      "sha256": "7787049d904c1f6c232122c56dcdd72a9f44de26bd441e4965413f5db32b0aa4",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -651,7 +651,7 @@
       }
     },
     {
-      "bytes": 1462,
+      "bytes": 1861,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -664,13 +664,13 @@
         "notices"
       ],
       "role": "csdk-source-availability",
-      "sha256": "c280b58567f8cd2f373b0a08d2b53199aa7888a4a8987b075fc3a823ba86854d",
+      "sha256": "6e9e708cb981dab01fee99cffd9de6739effdf67559d19b0d006fcf2f1eb4cda",
       "source": {
         "path": "release/SOURCE-AVAILABILITY.md"
       }
     },
     {
-      "bytes": 1236,
+      "bytes": 1623,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -683,7 +683,7 @@
         "notices"
       ],
       "role": "abi11-csdk-notes",
-      "sha256": "4322443c9ae57c7c602f1a63819a4a3e5686b697f9511c989b9b9d202a075fe6",
+      "sha256": "e1819a82387672fa36544292955489b1f3f800a6af25ffd68cd4a60419ba4c85",
       "source": {
         "path": "release/abi11-csdk/README.md"
       }
@@ -708,7 +708,7 @@
       }
     },
     {
-      "bytes": 78712,
+      "bytes": 3102,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -721,7 +721,7 @@
         "notices"
       ],
       "role": "license-review",
-      "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c",
+      "sha256": "f0cd27627a147c48cd9ab02c86f2f92639a35fd5d919de38bbea3b516127e294",
       "source": {
         "path": "release/bundle-assets/licence-review.json"
       }
@@ -780,7 +780,7 @@
       "bytes": 78712,
       "declaration": "package-scoped conclusions in the reviewed record; no new aggregate expression",
       "id": "rust-distribution",
-      "path": "release/bundle-assets/licence-review.json",
+      "path": "release/licence-reviews/2026-10-15.json",
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {
@@ -794,7 +794,7 @@
       "bytes": 78712,
       "declaration": "target vendor package conclusions in reviewed record",
       "id": "target-vendor",
-      "path": "release/bundle-assets/licence-review.json",
+      "path": "release/licence-reviews/2026-10-15.json",
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {

@@ -46,6 +46,7 @@ pub enum HttpsOrigin {
     RawGithub,
     GithubReleaseAssets,
     GithubObjects,
+    GithubCodeload,
 }
 
 impl HttpsOrigin {
@@ -56,11 +57,15 @@ impl HttpsOrigin {
             Self::RawGithub => "raw.githubusercontent.com",
             Self::GithubReleaseAssets => "release-assets.githubusercontent.com",
             Self::GithubObjects => "objects.githubusercontent.com",
+            Self::GithubCodeload => "codeload.github.com",
         }
     }
 
     fn is_cdn(self) -> bool {
-        matches!(self, Self::GithubReleaseAssets | Self::GithubObjects)
+        matches!(
+            self,
+            Self::GithubReleaseAssets | Self::GithubObjects | Self::GithubCodeload
+        )
     }
 }
 
@@ -978,6 +983,7 @@ fn url_origin(url: &str) -> Result<HttpsOrigin> {
         "raw.githubusercontent.com" => HttpsOrigin::RawGithub,
         "release-assets.githubusercontent.com" => HttpsOrigin::GithubReleaseAssets,
         "objects.githubusercontent.com" => HttpsOrigin::GithubObjects,
+        "codeload.github.com" => HttpsOrigin::GithubCodeload,
         _ => {
             return Err(Refusal::new(
                 "HTTPS URL host is outside the supported origins",
@@ -1169,6 +1175,28 @@ mod tests {
                 "accepted {url:?}"
             );
         }
+    }
+
+    #[test]
+    fn commit_archive_host_is_only_reachable_through_its_own_redirect_pin() {
+        let archive = "https://github.com/example/project/archive/0123abc.tar.gz";
+        let served = "https://codeload.github.com/example/project/tar.gz/0123abc";
+        let digest = crate::digest::sha256_bytes(b"x");
+        let archive_pin = DownloadPin::new(
+            archive,
+            1,
+            digest.clone(),
+            HttpsOrigin::Github,
+            [HttpsOrigin::GithubCodeload],
+        )
+        .unwrap();
+        assert!(validate_redirect_target(&archive_pin, served).is_ok());
+        assert!(
+            validate_redirect_target(&archive_pin, "https://objects.githubusercontent.com/a")
+                .is_err()
+        );
+        assert!(validate_redirect_target(&pin(archive, b"x"), served).is_err());
+        assert!(DownloadPin::new(served, 1, digest, HttpsOrigin::GithubCodeload, []).is_err());
     }
 
     #[test]

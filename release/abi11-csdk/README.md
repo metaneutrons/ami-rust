@@ -22,6 +22,15 @@ Archive construction is deterministic: GNU tar `1.35`, ustar format, sorted
 members, timestamp `1791936000`, numeric owner/group `0`, normalized
 `u=rwX,go=rX` modes, and single-threaded xz output from GNU tar.
 
-AROS source and SDK files retain their upstream licence terms. The exact
-upstream source release is the corresponding source for this unmodified byte
-selection.
+AROS source and SDK files retain their upstream licence terms. The files
+in this selection are unmodified. Their corresponding source is the source tree
+of the upstream tag `ABIv11_2026.09`:
+
+- commit: `fbc242c1046cffb5e5827a4626ee62bdd45664e9`
+- archive: `AROS-ABIv11_2026.09-fbc242c1.tar.gz`
+- bytes: `45876162`
+- SHA-256: `bb5cee68c0b4e4007fee453a3a417bd76ce74db968fb7ecebf2188ab3d6de1af`
+
+Each ami-rust release from 0.3.0 on contains this archive in its
+`ami-rust-<version>-sources.tar.xz` asset, under
+`sources/materials/abi11-csdk-sources/`.

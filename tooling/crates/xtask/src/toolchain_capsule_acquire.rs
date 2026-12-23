@@ -227,8 +227,9 @@ fn acquire(options: Options) -> Result<Value> {
                         &target,
                         DownloadLimits {
                             max_bytes: row.bytes,
-                            total_timeout: Duration::from_secs(180),
-                            per_hop_timeout: Duration::from_secs(30),
+                            // The largest input is close to 1 GB.
+                            total_timeout: Duration::from_secs(600),
+                            per_hop_timeout: Duration::from_secs(600),
                             termination_grace: Duration::from_secs(2),
                             max_redirects: 3,
                             max_header_bytes: 64 * 1024,
@@ -642,10 +643,14 @@ fn url_origin(url: &str) -> Result<HttpsOrigin> {
 }
 
 fn redirect_origins(url: &str) -> Result<Vec<HttpsOrigin>> {
-    Ok(if matches!(url_origin(url)?, HttpsOrigin::Github) {
-        vec![HttpsOrigin::GithubReleaseAssets, HttpsOrigin::GithubObjects]
-    } else {
-        Vec::new()
+    Ok(match url_origin(url)? {
+        // GitHub serves the archive of a commit from its own host and a
+        // release asset from its storage hosts. Neither may lead to the other.
+        HttpsOrigin::Github if url.contains("/archive/") => vec![HttpsOrigin::GithubCodeload],
+        HttpsOrigin::Github => {
+            vec![HttpsOrigin::GithubReleaseAssets, HttpsOrigin::GithubObjects]
+        }
+        _ => Vec::new(),
     })
 }
 
@@ -896,11 +901,30 @@ fn usage() -> Refusal {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_version;
+    use super::{HttpsOrigin, redirect_origins, validate_version};
 
     #[test]
     fn initial_release_is_a_valid_acquisition_version() {
         assert!(validate_version("0.1.0").is_ok());
         assert!(validate_version("0.0.0").is_err());
+    }
+
+    #[test]
+    fn commit_archives_and_release_assets_have_separate_redirect_hosts() {
+        assert_eq!(
+            redirect_origins("https://github.com/example/project/archive/0123abc.tar.gz").unwrap(),
+            [HttpsOrigin::GithubCodeload]
+        );
+        assert_eq!(
+            redirect_origins("https://github.com/example/project/releases/download/v1/a.tar.xz")
+                .unwrap(),
+            [HttpsOrigin::GithubReleaseAssets, HttpsOrigin::GithubObjects]
+        );
+        assert!(
+            redirect_origins("https://static.rust-lang.org/dist/a.tar.xz")
+                .unwrap()
+                .is_empty()
+        );
+        assert!(redirect_origins("https://codeload.github.com/example/project/a").is_err());
     }
 }
