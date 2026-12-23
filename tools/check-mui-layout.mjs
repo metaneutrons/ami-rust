@@ -8,7 +8,7 @@
 // MUI_CUSTOM_CLASS_LAYOUT_VALUES, MUI_LAYOUT_VALUES and MUI_CONSTANT_VALUES.
 // `cargo xtask generate mui` writes a C file per ABI, bindings/mui/layout-<abi>.c,
 // that computes the same values with `sizeof`, `_Alignof` and `offsetof` from the
-// pinned MUI headers. This script compiles that file with the Clang of an
+// pinned MUI headers. This script compiles that file with the GCC of an
 // installed ami-rust toolchain, compiles the Rust values into an object with the
 // toolchain's rustc, reads both arrays out of the two objects and compares them.
 // Nothing runs on AROS, and no boot is needed.
