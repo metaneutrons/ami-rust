@@ -26,14 +26,14 @@
 // setup, as in Rustdoc. Blocks that contain `entry!` are whole programs and
 // are covered by the example crates instead.
 //
-// usage: check-doc-examples.mjs [--require-std] WORK_DIR [TOOLCHAIN]    (default toolchain: 0.2.0)
+// usage: check-doc-examples.mjs [--require-std] WORK_DIR [TOOLCHAIN]    (default toolchain: 0.3.0)
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const requireStd = process.argv.includes('--require-std');
-const [workArgument, toolchain = '0.2.0'] = process.argv.slice(2).filter((argument) => argument !== '--require-std');
+const [workArgument, toolchain = '0.3.0'] = process.argv.slice(2).filter((argument) => argument !== '--require-std');
 if (!workArgument) {
   console.error('usage: check-doc-examples.mjs [--require-std] WORK_DIR [TOOLCHAIN]');
   process.exit(2);

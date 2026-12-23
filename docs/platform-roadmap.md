@@ -4,7 +4,7 @@ title: Platform roadmap
 
 ## Releases so far
 
-Versions 0.1.0 and 0.2.0 target PC x86-64 AROS ABI-v1 and ABI-v11 through the canonical
+Versions 0.1.0, 0.2.0 and 0.3.0 target PC x86-64 AROS ABI-v1 and ABI-v11 through the canonical
 `x86_64-unknown-aros-abi1` and `x86_64-unknown-aros-abi11` targets. The
 supported cross-development hosts are macOS Apple Silicon, Linux x86-64, and
 Linux ARM64. All three hosts produce both AROS targets from the same pinned
@@ -25,14 +25,14 @@ has a stable ABI and bootable baseline for it.
 
 ## Rust `std`
 
-An experimental `std` is being delivered as its own release after 0.2: it is not part of 0.2.0, and the release is not yet promised. The
-[plan](https://github.com/metaneutrons/ami-rust/blob/main/docs/plans/ami-rust-std.md) orders the work: runtime start-up, standard streams,
+Release 0.3.0 is the first to ship an experimental `std`: an installed toolchain contains the compiled standard library for both targets. The
+[plan](https://github.com/metaneutrons/ami-rust/blob/main/docs/plans/ami-rust-std.md) ordered the work: runtime start-up, standard streams,
 arguments, environment and panic handling first; then time, random numbers and the file system; then threads and synchronisation, built on
 Exec tasks, signals and semaphores; then the toolchain pipeline and documentation, so that an installed toolchain ships the compiled `std`
-for both targets. Networking and processes are deferred from the first `std` release.
+for both targets. Child processes and networking followed and are part of 0.3.0 too.
 
-What works, what does not and what is known to be wrong is on the [Rust std](/std/) page. Until a release ships it, ami-rust supports
-`no_std` plus `alloc`, as the [compatibility](/compatibility/) page states.
+What works, what does not and what is known to be wrong is on the [Rust std](/std/) page. The supported
+baseline stays `no_std` plus `alloc`, as the [compatibility](/compatibility/) page states.
 
 ## Native AROS toolchain
 

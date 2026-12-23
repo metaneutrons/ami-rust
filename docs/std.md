@@ -5,7 +5,7 @@ description: What the Rust standard library does on AROS, how to build a std pro
 
 ami-rust has two ways to write a program. The `no_std` way, with the `aros` crates and `entry!`, is the supported baseline and what the rest of this documentation describes. The `std` way lets you write an ordinary `fn main` with `std::fs`, `std::thread` and the rest of the standard library. It is **experimental**: it works on both ABIs and is tested, but it is marked as unstable on purpose, and the [known issues](#known-issues) below are real.
 
-Toolchains up to and including 0.2.0 do not ship `std`. A toolchain that does ship it has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
+Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
 
 ## Which one should I use?
 
@@ -19,7 +19,7 @@ A program is one or the other. `aros::entry!` installs a panic handler, `std` al
 
 ## Build a std program
 
-Install a toolchain that ships `std` as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
+Install the toolchain, 0.3.0 or later, as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
 
 - the crate declares `#![feature(restricted_std)]`: the standard library on AROS is deliberately marked unstable, and without the attribute the build fails with a message that names it;
 - the program does not use `#![no_std]` or `#![no_main]`, and has an ordinary `fn main`;

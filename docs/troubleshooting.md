@@ -3,7 +3,7 @@ title: Troubleshooting
 description: Causes and fixes for the build and start-up problems you are most likely to meet with ami-rust.
 ---
 
-Find your symptom by its message. Build problems come first, then problems on the AROS system. Each build message below was reproduced against the 0.2.0 toolchain.
+Find your symptom by its message. Build problems come first, then problems on the AROS system. Each build message below was reproduced with the 0.3.0 toolchain, except `can't find crate for 'std'`, which toolchains without `std` print and which was reproduced with 0.2.0.
 
 ## Build problems
 
@@ -24,7 +24,7 @@ Release 0.2.0 and later print this explanation and the fix next to the refusal. 
 
 ```sh
 # one command
-CARGO_BUILD_RUSTC_WRAPPER= cargo +0.2.0 build --target x86_64-unknown-aros-abi11 --release
+CARGO_BUILD_RUSTC_WRAPPER= cargo +0.3.0 build --target x86_64-unknown-aros-abi11 --release
 ```
 
 ```toml
@@ -51,11 +51,11 @@ error: failed to run `rustc` to learn about target-specific information
 
 **Cause.** Cargo ran with a stable toolchain, not the ami-rust one.
 
-**Fix.** Select the toolchain explicitly with `cargo +0.2.0 …`, or pin it for the project with a `rust-toolchain.toml`:
+**Fix.** Select the toolchain explicitly with `cargo +0.3.0 …`, or pin it for the project with a `rust-toolchain.toml`:
 
 ```toml
 [toolchain]
-channel = "0.2.0"
+channel = "0.3.0"
 ```
 
 ### `RUST_TARGET_PATH must be unset or empty for the selected toolchain`
@@ -71,8 +71,8 @@ channel = "0.2.0"
 **Fix.** Fetch once, then build offline:
 
 ```sh
-cargo +0.2.0 fetch --locked
-cargo +0.2.0 build --target x86_64-unknown-aros-abi11 --release --locked --offline
+cargo +0.3.0 fetch --locked
+cargo +0.3.0 build --target x86_64-unknown-aros-abi11 --release --locked --offline
 ```
 
 ### `no global memory allocator found but one is required`

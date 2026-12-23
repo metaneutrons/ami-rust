@@ -41,7 +41,7 @@ description: Definitions of the AROS, MUI and ami-rust terms used in this docume
 
 **Notification** — A rule that connects a change of a readable attribute on one object to an action, such as returning an ID to the application loop, setting another attribute, or calling a hook.
 
-**`no_std`** — A Rust crate that does not link the standard library. All ami-rust crates and the applications of 0.2.0 are `no_std`. An experimental `std` is [in development](/std/) for a later release.
+**`no_std`** — A Rust crate that does not link the standard library. All ami-rust crates are `no_std`. The toolchain also ships an experimental [`std`](/std/).
 
 **Qualified** — Built, run and recorded on the pinned inputs listed in the repository's qualification documents. "Qualified" describes what was tested, not a general promise.
 
@@ -53,6 +53,6 @@ description: Definitions of the AROS, MUI and ami-rust terms used in this docume
 
 **Task** — An AROS unit of execution. Handles in ami-rust belong to the task that created them (they are *task-affine*) and are neither `Send` nor `Sync`.
 
-**Toolchain** — The versioned rustup toolchain, `0.2.0`: compiler, Cargo, target libraries, C SDK, collector and `aros-link`.
+**Toolchain** — The versioned rustup toolchain, `0.3.0`: compiler, Cargo, target libraries, C SDK, collector and `aros-link`.
 
 **TCG** — QEMU's Tiny Code Generator, its software CPU emulation. The release was qualified with single-threaded TCG.
