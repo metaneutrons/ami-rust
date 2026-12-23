@@ -442,7 +442,7 @@
       }
     },
     {
-      "bytes": 14185,
+      "bytes": 17500,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -455,7 +455,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "25d5e6dd1f6f750bd772cd396dfe70603eec1559fc501447956fbecff75e57df",
+      "sha256": "b9d8fde37b4cb3178435fca7cce779e1d533fa334d78fa2d663a11f12d8f3b21",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -572,6 +572,82 @@
       "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
       "source": {
         "path": "release/licences/BSL-1.0.txt"
+      }
+    },
+    {
+      "bytes": 18009,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "gnu-gpl-2-license",
+      "sha256": "204d8eff92f95aac4df6c8122bc1505f468f3a901e5a4cc08940e0ede1938994",
+      "source": {
+        "path": "release/licences/GPL-2.0.txt"
+      }
+    },
+    {
+      "bytes": 25291,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "gnu-library-gpl-2-license",
+      "sha256": "56bdea73b6145ef6ac5259b3da390b981d840c24cb03b8e1cbc678de7ecfa18d",
+      "source": {
+        "path": "release/licences/LGPL-2.0.txt"
+      }
+    },
+    {
+      "bytes": 26430,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "gnu-lgpl-2-1-license",
+      "sha256": "a190dc9c8043755d90f8b0a75fa66b9e42d4af4c980bf5ddc633f0124db3cee7",
+      "source": {
+        "path": "release/licences/LGPL-2.1.txt"
+      }
+    },
+    {
+      "bytes": 92131,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "csdk-third-party-notices",
+      "sha256": "c688b2298dc0cfdc5dbe275816de5ee32dc2a579faf183cf94b8ecb59c656833",
+      "source": {
+        "path": "release/licences/C-SDK-NOTICES.txt"
       }
     },
     {
