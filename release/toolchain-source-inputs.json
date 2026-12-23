@@ -47,7 +47,7 @@
       "sha256": "84fb6e3e1710f13e85450cce1db541c3967520f996a3f17efbd5a7a8345b1c7e"
     }
   ],
-  "source_scope": "Repository Git blobs include the collector and Cargo MPL source capsules and maintained patches. Additional inputs preserve Rust library sources; the aros-toolchains sources asset named in release/aros-toolchains.json is appended as the corresponding source of the LLVM compilers and the ABI-v1 C SDK. Not full upstream Rust compiler or full Cargo/vendor source.",
+  "source_scope": "Repository Git blobs include the collector and Cargo MPL source capsules and maintained patches. Additional inputs preserve Rust library sources; the aros-toolchains sources asset named in release/aros-toolchains.json is appended as the corresponding source of the compilers and the ABI-v1 C SDK. Not full upstream Rust compiler or full Cargo/vendor source.",
   "distributed_rust_source_commit": "330d317121e16b5db8e5adc63595910528ff2ee7",
   "cargo_source_commit": "3efb1f477e99b42974b982d939fd100303cdf7db"
 }
