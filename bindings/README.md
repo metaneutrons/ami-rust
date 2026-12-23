@@ -15,9 +15,8 @@ the aros-toolchains release named in
 [`release/aros-toolchains.json`](../release/aros-toolchains.json). The ABI-v11
 inputs are the Deadwood 2026.09 Development SDK and source at release commit
 `fbc242c1046cffb5e5827a4626ee62bdd45664e9`. `provenance.json` records the
-actual consulted header bytes by SHA-256. The committed ABI-v1 bindings still
-come from the SDK of release 0.2.0; they are regenerated when the manifest is
-pinned.
+actual consulted header bytes by SHA-256. Pinning another release
+regenerates the ABI-v1 half.
 
 Generation uses the repository's Rust 1.98.1 formatter. Set `RUSTFMT` to an
 equivalent executable when that toolchain is not the active rustup default.
