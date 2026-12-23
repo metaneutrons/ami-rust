@@ -74,8 +74,56 @@ compilation process combines with it.
 The corresponding source of all of these, with the build recipes and patches, is
 the `sources` asset of the same aros-toolchains release.
 
-The C SDK also contains the Boost.Preprocessor headers that the AROS headers
-include, under the Boost Software License, version 1.0 (`BSL-1.0.txt`).
+## Third-party code in the C SDK
+
+Most of the C SDK is AROS code under the AROS Public License. The projects below
+have their own terms. The licence texts are in `share/doc/ami-rust`;
+`C-SDK-NOTICES.txt` holds the original notices of the code that is compiled
+into the static libraries, with the source file of each one.
+
+A program that is linked with one of these static libraries contains its code,
+so the terms of that code also apply when the program is passed on.
+
+| Project | Where in the C SDK | Licence | Text |
+|---|---|---|---|
+| zlib, with parts by the Chromium project | `libz.static.a`, `libz-nogzip.static.a` | zlib; BSD, three conditions | `C-SDK-NOTICES.txt` |
+| minizip, with code adapted from Info-ZIP | `libminizip.a` | zlib; Info-ZIP | `C-SDK-NOTICES.txt` |
+| libpng 1.6.59 | `libpng_nostdio.a` | PNG Reference Library License, version 2 | `C-SDK-NOTICES.txt` |
+| bzip2 1.0.8, modified for AROS | `libbz2_nostdio.a` | bzip2 | `C-SDK-NOTICES.txt` |
+| FreeBSD and OpenBSD mathematics code | `libstdc.static.a` | Sun Microsystems notice; BSD, two conditions; ISC | `C-SDK-NOTICES.txt` |
+| BSD string functions | `libstdc.static.a` | BSD | `C-SDK-NOTICES.txt` |
+| BSD `getopt` and `getopt_long` | `libposixc.a`, `libcrt.a` (ABI-v11) | BSD, four conditions; ISC | `C-SDK-NOTICES.txt` |
+| `ACrypt` by Olaf Barthel | `libamiga.a` | BSD-style | `C-SDK-NOTICES.txt` |
+| POSIX threads by Szilard Biro and Harry Sintonen | `libpthread.a` | zlib | `C-SDK-NOTICES.txt` |
+| c_iff by Joerg Dietrich | `libc_iff.a` | AROS Public License 1.1 | `APL-1.1.txt` |
+| AmiTCP/IP network link libraries | `libnet.a`, `libsana2.a` | GNU Library GPL, version 2; parts BSD, four conditions | `LGPL-2.0.txt`, `C-SDK-NOTICES.txt` |
+| AROSTCP `libkvm` | `libkvm.a` | GNU GPL, version 2 | `GPL-2.0.txt` |
+| GNU libatomic | `libatomic.a`, `libatomic_asneeded.a` | GNU GPL, version 3 or later, with the GCC Runtime Library Exception, version 3.1 | `GPL-3.0.txt`, `GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt` |
+| AmiTCP/IP headers | `netdb.h`, `syslog.h`, `netinet/in.h` | GNU Library GPL, version 2 | `LGPL-2.0.txt` |
+| USB headers by Michal Schulz | `usb/hid.h`, `usb/mstorage.h`, `usb/usb.h` | GNU Library GPL, version 2 or later | `LGPL-2.0.txt` |
+| codesets, libssh, and the BetterString, NList and TextEditor MUI classes | headers | GNU LGPL, version 2.1 or later | `LGPL-2.1.txt` |
+| Zune classes | `zune/` | GNU LGPL, version 2.1 | `LGPL-2.1.txt` |
+| Boost.Preprocessor | `boost/` | Boost Software License, version 1.0 | `BSL-1.0.txt` |
+
+The source files of `libkvm` name no licence. The table follows the `LEGAL` file
+of AROSTCP, which puts every file that it does not name under version 2 of the
+GNU GPL. ami-rust does not link `libkvm.a`, `libnet.a` or `libsana2.a` into any
+program by itself.
+
+Other headers, such as those of the BSD network code, ACPICA, Mbed TLS, Mesa,
+Khronos, FreeType, libtiff and liblzma, carry their own notices, which remain in
+the files. Where such a header offers a choice between the GNU GPL and another
+licence, ami-rust distributes it under the other licence.
+
+Some of the BSD notices ask for these acknowledgements:
+
+- This product includes software developed by the University of California,
+  Berkeley and its contributors.
+- This product includes software developed by the NetBSD Foundation, Inc. and
+  its contributors.
+
+The corresponding source of the ABI-v1 libraries is the `sources` asset of the
+aros-toolchains release named above.
 
 ## Complete C-SDK prerequisites
 
