@@ -40,6 +40,32 @@ the original lineage, dates, ABI translations, startup symbol rename and
 source-path comment changes. The historical `licence-review.json` covers that
 selected runtime scope; it is not a claim to review every host-tool dependency.
 
+## GNU compiler component
+
+The SDK contains unmodified GCC 16.2.0 and binutils 2.47 programs, built for
+AROS by the aros-toolchains release that `release/aros-toolchains.json` names.
+They are separate programs that Cargo builds run; ami-rust's own licence does
+not apply to them. Their texts are in `share/doc/ami-rust`:
+
+- GCC and binutils: GNU General Public License, version 3 or later
+  (`GPL-3.0.txt`).
+- GMP, MPFR and MPC, linked into the GCC programs: GNU Lesser General Public
+  License, version 3 or later (`LGPL-3.0.txt` with `GPL-3.0.txt`).
+- isl, linked into the GCC programs: MIT licence (`ISL.txt`).
+- Zstandard, linked into the GCC programs: BSD licence, delivered with the
+  compiler in `libexec/aros/gnu/share/licenses/zstd/LICENSE`.
+
+AROS executables link parts of `libgcc`. It is licensed under the GPL, version 3
+or later, with the GCC Runtime Library Exception, version 3.1
+(`GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt`), whose terms cover programs that a GCC
+compilation process combines with it.
+
+The corresponding source of all of these, with the build recipes and patches, is
+the `sources` asset of the same aros-toolchains release.
+
+The C SDK also contains the Boost.Preprocessor headers that the AROS headers
+include, under the Boost Software License, version 1.0 (`BSL-1.0.txt`).
+
 ## Complete C-SDK prerequisites
 
 The ABI-v1 C SDK and the compilers are assets of one

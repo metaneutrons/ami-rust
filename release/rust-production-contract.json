@@ -442,7 +442,7 @@
       }
     },
     {
-      "bytes": 12350,
+      "bytes": 13654,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -455,7 +455,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "d3cd7b10b37808c945c2d7255efd48689c172af4293cc3fea719bcdf360eed15",
+      "sha256": "5b309648584ac328a5e39912ca84fca0f662f4704f6a8290d30c46426be37aab",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -477,6 +477,101 @@
       "sha256": "825705f4b1240cf5b88f44ac745dc9d9ebaa71ac087e53bbd69a1c3064ceb9c8",
       "source": {
         "path": "release/APL-1.1.txt"
+      }
+    },
+    {
+      "bytes": 35147,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "gnu-gpl-license",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "source": {
+        "path": "release/licences/GPL-3.0.txt"
+      }
+    },
+    {
+      "bytes": 7639,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "gnu-lgpl-license",
+      "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c",
+      "source": {
+        "path": "release/licences/LGPL-3.0.txt"
+      }
+    },
+    {
+      "bytes": 3324,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "gcc-runtime-exception",
+      "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+      "source": {
+        "path": "release/licences/GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt"
+      }
+    },
+    {
+      "bytes": 1042,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "isl-license",
+      "sha256": "3a2c398103f6bca0f50a9a9465deca9230b370b0212af5fdf31ed88a36215c30",
+      "source": {
+        "path": "release/licences/ISL.txt"
+      }
+    },
+    {
+      "bytes": 1338,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "aros-sdk",
+      "required_for": [
+        "direct",
+        "rustup",
+        "notices"
+      ],
+      "role": "boost-license",
+      "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+      "source": {
+        "path": "release/licences/BSL-1.0.txt"
       }
     },
     {
