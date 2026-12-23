@@ -44,6 +44,20 @@ describe('guestOutput', () => {
     assert.equal(guestOutput('boot\nNR-BEGIN\n\u001b[0mRESULT a ok\r\nM-RC=0\nNR-END\nlater'), 'RESULT a ok\nM-RC=0\n');
   });
 
+  it('removes the prefix that the kernel of the upstream ABI-v1 image puts before each line', () => {
+    const prefix = '0000000341e17af0 0x00000000029299d0 | 000 | ';
+    assert.equal(guestOutput(`${prefix}NR-BEGIN\n${prefix}RESULT a ok\r\n${prefix}M-RC=0\n${prefix}NR-END\n`).trim(), 'RESULT a ok\nM-RC=0');
+  });
+
+  it('counter-probe: behind that prefix a RESULT line that says FAIL still fails the mode', () => {
+    const output = guestOutput('NR-BEGIN\n00000001e5b27488 0x0000000002937960 | 000 | RESULT fs open FAIL (x)\nNR-END');
+    assert.deepEqual(outputProblems(output), ['failed: RESULT fs open FAIL (x)']);
+  });
+
+  it('counter-probe: text that only resembles the prefix stays', () => {
+    assert.equal(guestOutput('NR-BEGIN\nvalue 0x00000000029299d0 | 000 | x\nNR-END'), 'value 0x00000000029299d0 | 000 | x\n');
+  });
+
   it('counter-probe: a log without NR-BEGIN has no output, and the last run counts', () => {
     assert.equal(guestOutput('Kernel Exception'), '');
     assert.equal(guestOutput('NR-BEGIN\nold\nNR-END\nNR-BEGIN\nnew\nNR-END'), 'new\n');

@@ -109,12 +109,16 @@ export const addArguments = (add = [], root = repository) => add.map(({ from, na
   return `${path.join(root, from)}=${name}`;
 });
 
-// What the guest printed between NR-BEGIN and NR-END, without control characters.
+// What the guest printed between NR-BEGIN and NR-END, without control characters. The
+// kernel of the upstream ABI-v1 image puts a time stamp, a task address and the CPU number
+// before each line of the debug output ("0000000341e17af0 0x00000000029299d0 | 000 | ");
+// they are removed, so that a line starts with the text of the program on both ABIs.
+const KERNEL_PREFIX = /^[0-9a-f]{16} 0x[0-9a-f]{16} \| \d+ \| /gm;
 export const guestOutput = (serial) => {
   const begin = serial.lastIndexOf('NR-BEGIN');
   if (begin < 0) return '';
   const end = serial.indexOf('NR-END', begin);
-  return serial.slice(begin + 'NR-BEGIN'.length, end < 0 ? undefined : end).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[^\t\n\x20-\x7e]/g, '').replace(/^\n+/, '');
+  return serial.slice(begin + 'NR-BEGIN'.length, end < 0 ? undefined : end).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[^\t\n\x20-\x7e]/g, '').replace(KERNEL_PREFIX, '').replace(/^\n+/, '');
 };
 
 // Judges the output of a mode. Every string in `expect` must appear; a line that starts
