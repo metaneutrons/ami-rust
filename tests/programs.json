@@ -387,6 +387,19 @@
           },
           {
             "name": "errno",
+            "abis": [
+              "abi1"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT errno ok errors=0 children_finished=true"
+            ]
+          },
+          {
+            "name": "errno",
+            "abis": [
+              "abi11"
+            ],
             "expected_return_code": 0,
             "allow_fail": true,
             "expect": [
@@ -395,6 +408,19 @@
           },
           {
             "name": "errnoaddr",
+            "abis": [
+              "abi1"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "all_equal=false finished=true"
+            ]
+          },
+          {
+            "name": "errnoaddr",
+            "abis": [
+              "abi11"
+            ],
             "expected_return_code": 0,
             "expect": [
               "all_equal=true finished=true"
@@ -1160,7 +1186,7 @@
       },
       {
         "bin": "target-std",
-        "expected": "E0463"
+        "expected": "E0658"
       }
     ]
   },

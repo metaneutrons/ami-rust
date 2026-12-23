@@ -115,13 +115,10 @@ fn click_in_window(x: i32, y: i32, qualifier: u32) -> bool {
         )
 }
 
-/// Where the list rows and the confirm button are in the requester window of
-/// each pinned image (measured from a screen dump): the x of a name, the y of
-/// the first row and the row height, and the confirm button from the left and
-/// bottom edges.
-#[cfg(not(all(target_os = "aros", target_abi = "abi11")))]
-const GEOMETRY: (i32, i32, i32, i32, i32) = (40, 27, 10, 58, -28);
-#[cfg(all(target_os = "aros", target_abi = "abi11"))]
+/// Where the list rows and the confirm button are in the requester window,
+/// measured from a screen dump; the upstream ABI-v1 image and the ABI-v11 image
+/// agree. The x of a name, the y of the first row and the row height, and the
+/// confirm button from the left and bottom edges.
 const GEOMETRY: (i32, i32, i32, i32, i32) = (40, 39, 15, 66, -35);
 
 fn click_row(row: i32, qualifier: u32) -> bool {
