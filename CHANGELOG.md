@@ -2,6 +2,45 @@
 
 All notable changes to ami-rust will be documented here.
 
+## [0.3.0](https://github.com/metaneutrons/ami-rust/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release:** pin aros-toolchains v0.2.0 with GCC ([#160](https://github.com/metaneutrons/ami-rust/issues/160))
+* **release:** take ABI-v1 compilers and C SDK from aros-toolchains ([#155](https://github.com/metaneutrons/ami-rust/issues/155))
+
+### Features
+
+* **docs:** correct a published release's documentation from a documentation-only branch ([#109](https://github.com/metaneutrons/ami-rust/issues/109)) ([b2cb003](https://github.com/metaneutrons/ami-rust/commit/b2cb003668654c86b91fbfb447e10836fbc3ba22))
+* **native-build:** add the GNU link recipe for ABI-v1 ([#159](https://github.com/metaneutrons/ami-rust/issues/159)) ([dfef610](https://github.com/metaneutrons/ami-rust/commit/dfef61007ec41a5713b17bf90c8905abbce331fe))
+* **release:** pin aros-toolchains v0.2.0 with GCC ([#160](https://github.com/metaneutrons/ami-rust/issues/160)) ([59db0c2](https://github.com/metaneutrons/ami-rust/commit/59db0c233418b96643ea26b7eb8e91c81cfe9597))
+* **release:** pin GNU compilers from aros-toolchains first, LLVM later ([#157](https://github.com/metaneutrons/ami-rust/issues/157)) ([2a7e9bd](https://github.com/metaneutrons/ami-rust/commit/2a7e9bd9bba3c27da9044b0959f4c1d3c9206a2e))
+* **release:** ship the source of the ABI-v11 C SDK ([#169](https://github.com/metaneutrons/ami-rust/issues/169)) ([0d8be07](https://github.com/metaneutrons/ami-rust/commit/0d8be077ed4d8218bdef1b57eb52a62d6094cad6))
+* **release:** take ABI-v1 compilers and C SDK from aros-toolchains ([#155](https://github.com/metaneutrons/ami-rust/issues/155)) ([d4a201e](https://github.com/metaneutrons/ami-rust/commit/d4a201ea670174522c506c334c3aecba4e0d9146))
+* **std:** AROS paths and the current directory ([#127](https://github.com/metaneutrons/ami-rust/issues/127)) ([3fe4d87](https://github.com/metaneutrons/ami-rust/commit/3fe4d8705f380026744e2529c09229edf4eec8f8))
+* **std:** files on AROS (open, read, write, seek, remove) ([#123](https://github.com/metaneutrons/ami-rust/issues/123)) ([67c51e7](https://github.com/metaneutrons/ami-rust/commit/67c51e7691d5b5c2ea27ae95368b8afc8e3087c1))
+* **std:** let a program turn DOS requesters on and off ([#126](https://github.com/metaneutrons/ami-rust/issues/126)) ([f189107](https://github.com/metaneutrons/ami-rust/commit/f18910751322fb65c29651a39b6da47c4c9b676c))
+* **std:** metadata, permissions and directories on AROS ([#125](https://github.com/metaneutrons/ami-rust/issues/125)) ([c8d7f1c](https://github.com/metaneutrons/ami-rust/commit/c8d7f1c3fd1e3b3788539b830a6cac483ab207cb))
+* **std:** process::Command on AROS ([#141](https://github.com/metaneutrons/ami-rust/issues/141)) ([428ef46](https://github.com/metaneutrons/ami-rust/commit/428ef4693c9b3964092068074447453ad8698821))
+* **std:** rename, canonicalize and file dates on AROS ([#128](https://github.com/metaneutrons/ami-rust/issues/128)) ([3c0731d](https://github.com/metaneutrons/ami-rust/commit/3c0731d71a88df2bc789e0d473d4e2b67ac8e70a))
+* **std:** std builds and links on both ABIs ([#78](https://github.com/metaneutrons/ami-rust/issues/78)) ([5fd572b](https://github.com/metaneutrons/ami-rust/commit/5fd572b2bf4071e1ee6d29b1b4940adc8220177a))
+* **std:** start a fn main program, clean exit, abort and panic, stdio, args and environment ([#116](https://github.com/metaneutrons/ami-rust/issues/116)) ([3d42bf3](https://github.com/metaneutrons/ami-rust/commit/3d42bf30e18bd8c82a031a32fa2003ebad162958))
+* **std:** time and sleep ([#120](https://github.com/metaneutrons/ami-rust/issues/120)) ([0383436](https://github.com/metaneutrons/ami-rust/commit/03834365f0177d1b0bf8777e49804b7c0b86de8c))
+* **std:** random numbers ([#121](https://github.com/metaneutrons/ami-rust/issues/121)) ([86c966a](https://github.com/metaneutrons/ami-rust/commit/86c966ae2f066eb5466c78335443ecec77883560))
+* **std:** std::net on AROS over bsdsocket.library ([#143](https://github.com/metaneutrons/ami-rust/issues/143)) ([de02899](https://github.com/metaneutrons/ami-rust/commit/de02899b4d81b22f0815755b72873d0c819e7955))
+* **std:** the std examples build with plain cargo against a toolchain that ships std ([#136](https://github.com/metaneutrons/ami-rust/issues/136)) ([f9f2c9d](https://github.com/metaneutrons/ami-rust/commit/f9f2c9d4b88bc80fb64cc29ddd84bb55acf24aa1))
+* **std:** the toolchain producer builds std and panic_abort from the patched, pinned source ([#135](https://github.com/metaneutrons/ami-rust/issues/135)) ([053d6ba](https://github.com/metaneutrons/ami-rust/commit/053d6ba496beb22cc7617c48b4c272feec310980))
+* **std:** threads on AROS ([#130](https://github.com/metaneutrons/ami-rust/issues/130)) ([34c5d49](https://github.com/metaneutrons/ami-rust/commit/34c5d4947df77cf5f42ce7b10675b86f814443bc))
+* **tests:** register programs that are in development, with an owning issue ([#114](https://github.com/metaneutrons/ami-rust/issues/114)) ([78dca01](https://github.com/metaneutrons/ami-rust/commit/78dca01a57b5eb0205d7977187b802e324aa6712))
+
+
+### Bug Fixes
+
+* **native-build:** find the running task with FindTask(NULL) ([#154](https://github.com/metaneutrons/ami-rust/issues/154)) ([adabe24](https://github.com/metaneutrons/ami-rust/commit/adabe2434551d93f3f523a79f04229696c8ae959))
+* **release:** mark the merged release proposal as tagged after publication ([#107](https://github.com/metaneutrons/ami-rust/issues/107)) ([1904844](https://github.com/metaneutrons/ami-rust/commit/1904844794c018f6662af21bbbf434099c6482f9))
+* **tests:** run the native matrix on the upstream ABI-v1 image ([#165](https://github.com/metaneutrons/ami-rust/issues/165)) ([35b641f](https://github.com/metaneutrons/ami-rust/commit/35b641fd528baf5a08bf7714e843f382947708d3))
+
 ## [0.2.0](https://github.com/metaneutrons/ami-rust/compare/v0.1.0...v0.2.0) (2026-11-04)
 
 
