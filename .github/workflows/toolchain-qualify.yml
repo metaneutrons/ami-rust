@@ -384,6 +384,7 @@ jobs:
             tmp="$managed/tmp"
             mkdir -m 700 "$managed" "$target_dir" "$home" "$tmp"
             spec="$RUNNER_TEMP/rp4-observer-inputs/spec-$target_name.json"
+            # GCC writes its assembler input to TMPDIR and the assembler reads it back.
             jq -n --arg cargo "$sysroot/bin/cargo" --arg config "$config" \
               --arg source "$GITHUB_WORKSPACE" --arg managed "$managed" \
               --arg home "$home" --arg tmp "$tmp" --arg target_dir "$target_dir" \
@@ -396,11 +397,14 @@ jobs:
               --arg vendor_archive "$GITHUB_WORKSPACE/release/inputs/native-cargo-vendor.tar.xz" \
               --arg vendor_sha "$(sha256 release/inputs/native-cargo-vendor.tar.xz)" \
               --argjson environment "$environment" --argjson executables "$executables" \
-              '{schema:"ami-rust-consumer-observation-spec-v1",phase:"build",environment:$environment,command:[$cargo,"--config",$config,"build","--manifest-path",($source+"/Cargo.toml"),"--package","ami-rust-sha256sum","--bin","ami-rust-sha256sum","--target",$target_name,"--release","--locked","--offline","--target-dir",$target_dir],expected_exit:0,cwd:$source,home:$home,tmp:$tmp,read_trees:[{role:"source",path:$source}],write_trees:[{role:"work",path:$managed}],read_files:[],read_directories:[],executables:$executables,libraries:[],deny_exec:[],deny_library:[],component_record:$components,derived:{role:"consumer-build-parent",path:$target_dir},bindings:[{path:$config,sha256:$config_sha},{path:$components,sha256:$components_sha},{path:$lock,sha256:$lock_sha},{path:$contract,sha256:$contract_sha},{path:$vendor_archive,sha256:$vendor_sha}]}' \
+              '{schema:"ami-rust-consumer-observation-spec-v1",phase:"build",environment:$environment,command:[$cargo,"--config",$config,"build","--manifest-path",($source+"/Cargo.toml"),"--package","ami-rust-sha256sum","--bin","ami-rust-sha256sum","--target",$target_name,"--release","--locked","--offline","--target-dir",$target_dir],expected_exit:0,cwd:$source,home:$home,tmp:$tmp,read_trees:[{role:"source",path:$source},{role:"tmp",path:$tmp}],write_trees:[{role:"work",path:$managed}],read_files:[],read_directories:[],executables:$executables,libraries:[],deny_exec:[],deny_library:[],component_record:$components,derived:{role:"consumer-build-parent",path:$target_dir},bindings:[{path:$config,sha256:$config_sha},{path:$components,sha256:$components_sha},{path:$lock,sha256:$lock_sha},{path:$contract,sha256:$contract_sha},{path:$vendor_archive,sha256:$vendor_sha}]}' \
               > "$spec"
             observation_root="$RUNNER_TEMP/rp4-result/build-observation-$target_name"
             "$observer" native-consumer-observe --spec "$spec" --adapter "$adapter" \
-              --output "$observation_root"
+              --output "$observation_root" || {
+              tail -n 60 "$observation_root/adapter.stderr.raw" >&2 || true
+              exit 1
+            }
             observation="$observation_root/observation.json"
             jq -e \
               '.status == "PASS_EXPECTED_CONSUMER_RESULT_AND_ADAPTER_EVIDENCE" and
