@@ -1,7 +1,7 @@
 use crate::{
     Refusal, Result,
     inputs::Toolchain,
-    recipe::{ArosAbi, CSourceUnit, CommandRecipe, NativeBuildRecipe, NativeRecipePaths},
+    recipe::{ArosAbi, CommandRecipe, NativeCompiler, c_source_units},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -238,39 +238,16 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
     prepare_directory(&objects)?;
     let source_root = objects.join("source");
     stage_sources(&source_root)?;
-    let recipe = NativeBuildRecipe {
-        paths: NativeRecipePaths {
-            source_root,
-            toolchain_root: tc.toolchain_root().to_owned(),
-            sdk_root: tc.sdk_root(abi),
-            collector: tc.collector().to_owned(),
-        },
-        abi,
-        testing: options.testing,
-    };
+    let recipe = tc.recipe(abi, source_root, options.testing);
     run_recipe(&recipe.startup_spec_into(&objects)?, tc.source_date_epoch())?;
-    let mut units = vec![
-        CSourceUnit::Sdk,
-        CSourceUnit::Layout,
-        CSourceUnit::EhFrameStart,
-    ];
-    if abi == ArosAbi::Abi1 {
-        units.insert(0, CSourceUnit::Entry);
-    }
-    for unit in units {
+    for unit in c_source_units(abi, options.testing, recipe.compiler) {
         run_recipe(
             &recipe.c_compile_spec_into(unit, &objects)?,
             tc.source_date_epoch(),
         )?;
     }
-    if options.testing {
-        run_recipe(
-            &recipe.c_compile_spec_into(CSourceUnit::BindDiagnostics, &objects)?,
-            tc.source_date_epoch(),
-        )?;
-    }
     let mut identities = Vec::new();
-    for name in object_names(abi, options.testing) {
+    for name in object_names(abi, options.testing, recipe.compiler) {
         let (bytes, sha256) = file_identity(&objects.join(name))?;
         identities.push(FileIdentity {
             path: name.to_owned(),
@@ -287,7 +264,7 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
         linker: linker_identity,
         objects: identities,
     };
-    verify_native_objects(&objects, &record)?;
+    verify_native_objects(&objects, &record, recipe.compiler)?;
     tc.recheck()?;
     let bytes = serde_json::to_vec(&record).map_err(|e| Refusal::new(e.to_string()))?;
     write_new(&objects.join(RECORD), &bytes)?;
@@ -448,15 +425,14 @@ fn cargo_path(path: &Path) -> Result<&str> {
     Ok(value)
 }
 
-fn object_names(abi: ArosAbi, testing: bool) -> Vec<&'static str> {
-    let mut names = vec!["startup.o", "sdk.o", "layout.o", "eh-frame-start.o"];
-    if abi == ArosAbi::Abi1 {
-        names.insert(1, "entry.o");
-    }
-    if testing {
-        names.push("bind.o");
-    }
-    names
+fn object_names(abi: ArosAbi, testing: bool, compiler: NativeCompiler) -> Vec<&'static str> {
+    std::iter::once("startup.o")
+        .chain(
+            c_source_units(abi, testing, compiler)
+                .into_iter()
+                .map(|unit| unit.output_name()),
+        )
+        .collect()
 }
 
 fn ensure_directory(path: &Path) -> Result<()> {
@@ -628,6 +604,7 @@ fn execute_recipe(recipe: &CommandRecipe, epoch: u64, collector_alias: bool) -> 
         "CPLUS_INCLUDE_PATH",
         "OBJC_INCLUDE_PATH",
         "COMPILER_PATH",
+        "GCC_EXEC_PREFIX",
         "LIBRARY_PATH",
         "CCC_OVERRIDE_OPTIONS",
         "CCC_ADD_ARGS",
@@ -655,7 +632,11 @@ fn execute_recipe(recipe: &CommandRecipe, epoch: u64, collector_alias: bool) -> 
     Ok(())
 }
 
-pub(crate) fn verify_native_objects(dir: &Path, record: &NativeObjects) -> Result<()> {
+pub(crate) fn verify_native_objects(
+    dir: &Path,
+    record: &NativeObjects,
+    compiler: NativeCompiler,
+) -> Result<()> {
     if record.schema != SCHEMA {
         return Err(Refusal::new("unsupported native object record"));
     }
@@ -675,7 +656,7 @@ pub(crate) fn verify_native_objects(dir: &Path, record: &NativeObjects) -> Resul
             "selected target linker bytes changed after native preparation",
         ));
     }
-    let names = object_names(record.abi, record.testing);
+    let names = object_names(record.abi, record.testing, compiler);
     if record.objects.len() != names.len() {
         return Err(Refusal::new("incomplete native object record"));
     }
@@ -695,13 +676,16 @@ pub(crate) fn load_native_objects(dir: &Path) -> Result<(Toolchain, NativeObject
     let bytes = read_regular(&dir.join(RECORD), 65536)?;
     let record: NativeObjects = serde_json::from_slice(&bytes)
         .map_err(|e| Refusal::new(format!("invalid native object record: {e}")))?;
-    verify_native_objects(dir, &record)?;
     let tc = Toolchain::open(&record.toolchain_root)?;
     if tc.identity() != record.toolchain_identity {
         return Err(Refusal::new(
             "native objects belong to a different toolchain",
         ));
     }
+    let compiler = tc
+        .recipe(record.abi, dir.join("source"), record.testing)
+        .compiler;
+    verify_native_objects(dir, &record, compiler)?;
     Ok((tc, record))
 }
 
@@ -943,7 +927,7 @@ mod tests {
     fn fixture(root: &Path) -> NativeObjects {
         prepare_directory(root).unwrap();
         stage_sources(&root.join("source")).unwrap();
-        let objects = object_names(ArosAbi::Abi1, false)
+        let objects = object_names(ArosAbi::Abi1, false, NativeCompiler::Llvm)
             .into_iter()
             .map(|name| {
                 fs::write(root.join(name), name.as_bytes()).unwrap();
@@ -979,25 +963,25 @@ mod tests {
         let temp = Temp::new();
         let root = temp.0.join("objects");
         let record = fixture(&root);
-        verify_native_objects(&root, &record).unwrap();
+        verify_native_objects(&root, &record, NativeCompiler::Llvm).unwrap();
         fs::write(
             record.toolchain_root.join("bin/aros-link"),
             b"changed linker",
         )
         .unwrap();
-        assert!(verify_native_objects(&root, &record).is_err());
+        assert!(verify_native_objects(&root, &record, NativeCompiler::Llvm).is_err());
         fs::write(
             record.toolchain_root.join("bin/aros-link"),
             b"linker fixture",
         )
         .unwrap();
-        verify_native_objects(&root, &record).unwrap();
+        verify_native_objects(&root, &record, NativeCompiler::Llvm).unwrap();
         fs::write(root.join("sdk.o"), b"other").unwrap();
-        assert!(verify_native_objects(&root, &record).is_err());
+        assert!(verify_native_objects(&root, &record, NativeCompiler::Llvm).is_err());
         fs::write(root.join("sdk.o"), b"sdk.o").unwrap();
-        verify_native_objects(&root, &record).unwrap();
+        verify_native_objects(&root, &record, NativeCompiler::Llvm).unwrap();
         fs::write(root.join("source/native/sdk.h"), b"changed source").unwrap();
-        assert!(verify_native_objects(&root, &record).is_err());
+        assert!(verify_native_objects(&root, &record, NativeCompiler::Llvm).is_err());
     }
 
     #[test]
@@ -1022,7 +1006,7 @@ mod tests {
         let record = fixture(&root);
         fs::rename(root.join("sdk.o"), temp.0.join("outside.o")).unwrap();
         std::os::unix::fs::symlink(temp.0.join("outside.o"), root.join("sdk.o")).unwrap();
-        assert!(verify_native_objects(&root, &record).is_err());
+        assert!(verify_native_objects(&root, &record, NativeCompiler::Llvm).is_err());
         assert!(prepare_directory(&root).is_err());
         assert_eq!(fs::read(temp.0.join("outside.o")).unwrap(), b"sdk.o");
         assert!(cargo_path(Path::new("/a\ncargo::rustc-link-arg=bad")).is_err());

@@ -5,7 +5,7 @@
 //! Full native ELF validation remains the responsibility of `elf::audit`.
 
 use crate::{Refusal, Result};
-use std::{ops::Range, str};
+use std::{borrow::Cow, ops::Range, str};
 
 const ELF_HEADER_SIZE: usize = 64;
 const SECTION_HEADER_SIZE: usize = 64;
@@ -67,9 +67,9 @@ pub fn compact_elf_sections(bytes: &[u8]) -> Result<Vec<u8>> {
 /// A section is renamed to `.r<index>` when its name contains `._R` and starts
 /// with `.ltext.`, `.lrodata.`, `.ldata.`, `.lbss.` or the same four with a
 /// `.rela` prefix, or when it starts with `.lrodata..Lanon.` or
-/// `.rela.lrodata..Lanon.`. Every section header gets its own name entry, so
-/// sections that shared one name no longer share an entry; an empty name keeps
-/// offset 0. The name table is rewritten and padded so the shrinkage is a
+/// `.rela.lrodata..Lanon.`. Section names retain their own entries when they
+/// fit in the original space. When needed, names share suffixes as GNU ld
+/// permits. An empty name keeps offset 0. The table is padded so the shrinkage is a
 /// multiple of 8, the content after it moves down by that amount, and the
 /// section header offset and the file offsets of later sections are adjusted.
 ///
@@ -156,61 +156,8 @@ pub fn compact_elf_sections_with_report(bytes: &[u8]) -> Result<CompactedElf> {
         .get(old_string_range.clone())
         .ok_or_else(|| Refusal::new("truncated section names"))?;
 
-    // Match the frozen original transform: each section header receives its own
-    // string-table entry, including duplicate names that formerly shared one.
-    let mut compacted_names = Vec::new();
-    compacted_names
-        .try_reserve(1)
-        .map_err(|_| Refusal::new("could not allocate section name table"))?;
-    compacted_names.push(0);
-    let mut renames = Vec::new();
-    for (index, header) in headers.iter_mut().enumerate() {
-        let name_offset = read_u32(header, 0, "section name offset")?;
-        let name = section_name(names, name_offset)?;
-        let shorten = should_shorten(name);
-        let shortened;
-        let label = if shorten {
-            shortened = format!(".r{index}");
-            renames.push(SectionRename {
-                section: index,
-                from: name.to_owned(),
-                to: shortened.clone(),
-            });
-            shortened.as_str()
-        } else {
-            name
-        };
-        let replacement_offset = if label.is_empty() {
-            0
-        } else {
-            let replacement_offset = u32::try_from(compacted_names.len())
-                .map_err(|_| Refusal::new("section name table offset overflow"))?;
-            let additional = label
-                .len()
-                .checked_add(1)
-                .ok_or_else(|| Refusal::new("section name table size overflow"))?;
-            let prospective_size = compacted_names
-                .len()
-                .checked_add(additional)
-                .ok_or_else(|| Refusal::new("section name table size overflow"))?;
-            if prospective_size
-                > usize::try_from(old_string_size)
-                    .map_err(|_| Refusal::new("section name table size does not fit host"))?
-            {
-                return Err(Refusal::new("section-name expansion"));
-            }
-            compacted_names
-                .try_reserve(additional)
-                .map_err(|_| Refusal::new("could not allocate compacted section names"))?;
-            compacted_names.extend_from_slice(label.as_bytes());
-            compacted_names.push(0);
-            replacement_offset
-        };
-        header[..4].copy_from_slice(&replacement_offset.to_le_bytes());
-    }
-
-    let old_string_size = usize::try_from(old_string_size)
-        .map_err(|_| Refusal::new("section name table size does not fit host"))?;
+    let (mut compacted_names, renames) = compact_section_names(&mut headers, names)?;
+    let old_string_size = names.len();
     let padding = old_string_size
         .checked_sub(compacted_names.len())
         .ok_or_else(|| Refusal::new("section-name expansion"))?
@@ -283,7 +230,9 @@ pub fn compact_elf_sections_with_report(bytes: &[u8]) -> Result<CompactedElf> {
         }
         write_u64(header, 24, new_offset)?;
         let alignment = read_u64(header, 48, "section alignment")?;
-        if alignment > 1 && new_offset % alignment != 0 {
+        // A GNU ELF may require an in-memory alignment greater than its
+        // existing file offset alignment. Only check offsets we relocate.
+        if new_offset != original_offset && alignment > 1 && new_offset % alignment != 0 {
             return Err(Refusal::new("section alignment changed"));
         }
 
@@ -325,6 +274,75 @@ pub fn compact_elf_sections_with_report(bytes: &[u8]) -> Result<CompactedElf> {
         },
         bytes: result,
     })
+}
+
+fn compact_section_names(
+    headers: &mut [[u8; SECTION_HEADER_SIZE]],
+    names: &[u8],
+) -> Result<(Vec<u8>, Vec<SectionRename>)> {
+    let mut labels = Vec::new();
+    labels
+        .try_reserve_exact(headers.len())
+        .map_err(|_| Refusal::new("could not allocate section name index"))?;
+    let mut renames = Vec::new();
+    let mut unshared_size = 1_usize;
+    for (index, header) in headers.iter().enumerate() {
+        let name = section_name(names, read_u32(header, 0, "section name offset")?)?;
+        let label = if should_shorten(name) {
+            let to = format!(".r{index}");
+            renames.push(SectionRename {
+                section: index,
+                from: name.to_owned(),
+                to: to.clone(),
+            });
+            Cow::Owned(to)
+        } else {
+            Cow::Borrowed(name)
+        };
+        if !label.is_empty() {
+            unshared_size = unshared_size
+                .checked_add(label.len() + 1)
+                .ok_or_else(|| Refusal::new("section name table size overflow"))?;
+        }
+        labels.push((index, label));
+    }
+
+    // Keep the historical encoding when it fits. A longer name precedes its
+    // suffixes in reverse-byte order, so the latest stored name can supply
+    // the offset of each shorter suffix or duplicate without extra bytes.
+    let share_suffixes = unshared_size > names.len();
+    if share_suffixes {
+        labels
+            .sort_unstable_by(|(_, left), (_, right)| right.bytes().rev().cmp(left.bytes().rev()));
+    }
+    let mut compacted_names = vec![0];
+    let mut previous = ("", 0_usize);
+    for (index, label) in &labels {
+        let offset = if label.is_empty() {
+            0
+        } else if share_suffixes && previous.0.ends_with(label.as_ref()) {
+            previous.1 + (previous.0.len() - label.len())
+        } else {
+            let offset = compacted_names.len();
+            let extra = label.len() + 1;
+            if extra > names.len().saturating_sub(offset) {
+                return Err(Refusal::new("section-name expansion"));
+            }
+            compacted_names
+                .try_reserve(extra)
+                .map_err(|_| Refusal::new("could not allocate compacted section names"))?;
+            compacted_names.extend_from_slice(label.as_bytes());
+            compacted_names.push(0);
+            previous = (label.as_ref(), offset);
+            offset
+        };
+        headers[*index][..4].copy_from_slice(
+            &u32::try_from(offset)
+                .map_err(|_| Refusal::new("section name table offset overflow"))?
+                .to_le_bytes(),
+        );
+    }
+    Ok((compacted_names, renames))
 }
 
 fn should_shorten(name: &str) -> bool {
@@ -542,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_bad_headers_tables_names_and_expansion() {
+    fn refuses_bad_headers_tables_and_names() {
         let good = fixture(&[".ltext._Rlong_private_name"]);
         let mut malformed = good.clone();
         malformed[0] = 0;
@@ -588,10 +606,17 @@ mod tests {
             read_u64(&good[names_header..names_header + 64], 24, "names offset").unwrap() as usize;
         malformed[names_offset + 1] = 0xff;
         assert!(compact_elf_sections(&malformed).is_err());
+    }
 
-        let repeated_name = "one repeated but intentionally long ordinary section name";
-        let mut shared_names = fixture(&[repeated_name, repeated_name, repeated_name]);
+    #[test]
+    fn keeps_shared_section_name_suffixes_when_the_unshared_table_would_expand() {
+        let suffix = ".long_section_name_used_by_gnu";
+        let full = ".rela.long_section_name_used_by_gnu";
+        let mut shared_names = fixture(&[full, suffix, suffix]);
         let section_offset = read_u64(&shared_names, 40, "section offset").unwrap() as usize;
+        let second = section_offset + 2 * SECTION_HEADER_SIZE;
+        // The payload already starts at 72, despite its 16-byte address alignment.
+        shared_names[second + 48..second + 56].copy_from_slice(&16_u64.to_le_bytes());
         let string_index = usize::from(read_u16(&shared_names, 62, "string index").unwrap());
         let names_header = section_offset + string_index * SECTION_HEADER_SIZE;
         let names_offset = read_u64(
@@ -600,10 +625,10 @@ mod tests {
             "names offset",
         )
         .unwrap() as usize;
-        let short_table_size = 1 + repeated_name.len() + 1 + ".shstrtab".len() + 1;
+        let short_table_size = 1 + full.len() + 1 + ".shstrtab".len() + 1;
         let mut short_table = Vec::with_capacity(short_table_size);
         short_table.push(0);
-        short_table.extend_from_slice(repeated_name.as_bytes());
+        short_table.extend_from_slice(full.as_bytes());
         short_table.push(0);
         let shstrtab_name_offset = u32::try_from(short_table.len()).unwrap();
         short_table.extend_from_slice(b".shstrtab\0");
@@ -613,11 +638,21 @@ mod tests {
             .copy_from_slice(&(short_table.len() as u64).to_le_bytes());
         for index in 1..=3 {
             let header = section_offset + index * SECTION_HEADER_SIZE;
-            shared_names[header..header + 4].copy_from_slice(&1_u32.to_le_bytes());
+            let offset: u32 = if index == 1 { 1 } else { 6 };
+            shared_names[header..header + 4].copy_from_slice(&offset.to_le_bytes());
         }
         shared_names[names_header..names_header + 4]
             .copy_from_slice(&shstrtab_name_offset.to_le_bytes());
-        assert!(compact_elf_sections(&shared_names).is_err());
+        let compacted = compact_elf_sections_with_report(&shared_names).unwrap();
+        assert_eq!(compacted.report.input_bytes, compacted.report.output_bytes);
+        assert!(compacted.report.all_other_section_payloads_preserved);
+        assert_eq!(section_name_at(&compacted.bytes, 1), full);
+        assert_eq!(section_name_at(&compacted.bytes, 2), suffix);
+        assert_eq!(section_name_at(&compacted.bytes, 3), suffix);
+        assert_eq!(
+            compact_elf_sections(&compacted.bytes).unwrap(),
+            compacted.bytes
+        );
     }
 
     #[test]

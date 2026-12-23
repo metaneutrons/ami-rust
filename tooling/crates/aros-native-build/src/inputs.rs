@@ -10,7 +10,7 @@ use crate::portable_view::{
     normalize_portable_mode,
 };
 use crate::public_view::{PUBLIC_VIEW_JSON, PublicViewPolicy};
-use crate::recipe::ArosAbi;
+use crate::recipe::{ArosAbi, NativeBuildRecipe, NativeCompiler, NativeRecipePaths};
 use crate::{Refusal, Result};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -180,6 +180,26 @@ impl Toolchain {
     /// Return the pinned AROS collector path.
     pub fn collector(&self) -> &Path {
         &self.collector
+    }
+
+    /// Select all verified inputs for this ABI's native compile and link recipe.
+    pub(crate) fn recipe(
+        &self,
+        abi: ArosAbi,
+        source_root: PathBuf,
+        testing: bool,
+    ) -> NativeBuildRecipe {
+        NativeBuildRecipe {
+            paths: NativeRecipePaths {
+                source_root,
+                toolchain_root: self.toolchain_root.clone(),
+                sdk_root: self.sdk_root(abi),
+                collector: self.collector.clone(),
+            },
+            abi,
+            compiler: NativeCompiler::Llvm,
+            testing,
+        }
     }
 
     /// Return the pinned target specification path selected for one AROS ABI.

@@ -318,12 +318,11 @@ pub fn production_plan(
     // The compilers, the ABI-v1 C SDK and their corresponding source come
     // only from the aros-toolchains release that the manifest pins.
     let aros_toolchains = crate::aros_toolchains::require_pinned(repository_root)?;
-    // The link recipe of aros-native-build drives clang, the LLVM tools and
-    // libclang_rt.builtins. A GNU release is pinned first; its recipe (GCC,
-    // binutils, libgcc) is written against the first GNU pc-x86_64 package.
+    // The composed-prefix verifier still embeds LLVM-only compiler inventory.
+    // The GNU recipe requires a verified GNU inventory and collector for ABI-v1.
     if aros_toolchains.compiler_family != crate::aros_toolchains::CompilerFamily::Llvm {
         return Err(Refusal::new(format!(
-            "the ABI-v1 link recipe supports the llvm compiler family only; {} is pinned in {}",
+            "the ABI-v1 composed prefix has no verified {} compiler inventory and collector; see {}",
             aros_toolchains.compiler_family.name(),
             crate::aros_toolchains::MANIFEST_PATH
         )));

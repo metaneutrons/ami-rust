@@ -167,7 +167,8 @@ static void backend_acquire(unsigned kind,uintptr_t value,size_t bytes) {
 static int backend_release(unsigned kind,uintptr_t value,size_t bytes) {
  for(size_t i=0;i<128;i++)if(backend[i].count&&backend[i].kind==kind&&backend[i].value==value){
   if(kind==1&&backend[i].bytes!=bytes){++backend_errors;return 0;}
-  if(!--backend[i].count)backend[i]=(struct BackendRecord){0};return 1;
+  if(!--backend[i].count)backend[i]=(struct BackendRecord){0};
+  return 1;
  }
  ++backend_errors;return 0;
 }
