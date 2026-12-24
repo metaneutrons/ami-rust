@@ -962,6 +962,16 @@
             ]
           },
           {
+            "name": "memory",
+            "before": [
+              "Wait 12"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT process summary 1 of 1 checks passed"
+            ]
+          },
+          {
             "name": "exitcodes",
             "expected_return_code": 0,
             "expect": [

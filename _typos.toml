@@ -5,6 +5,7 @@
 extend-exclude = [
     "docs/reference/**",   # generated; regenerate instead of editing
     "docs/changelog.md",   # copied from CHANGELOG.md, which release-please writes
+    "docs/evidence/native-*.json", # recorded output of the test programs
     "website/pnpm-lock.yaml",
 ]
 

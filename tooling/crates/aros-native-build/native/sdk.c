@@ -841,9 +841,9 @@ void sdk_tls_free(long slot) {
    its slot values after the program has ended. A later program that gets the same slot would read
    this program's value in that process, so the value is cleared before the slot is freed. */
 static void tls_release_all(void) {
- if(!tls_count || !task_storage_ready())return;
- for(int i=0;i<tls_count;i++){TS_SET(tls_slots[i],0);TS_FREE(tls_slots[i]);}
- tls_count=0;
+ if(tls_count && task_storage_ready())for(int i=0;i<tls_count;i++){TS_SET(tls_slots[i],0);TS_FREE(tls_slots[i]);}
+ FreeVec(tls_slots);
+ tls_slots=NULL;tls_count=0;tls_capacity=0;
 }
 int sdk_tls_set(long slot,uintptr_t value) {return task_storage_ready()?TS_SET(slot,(IPTR)value):0;}
 uintptr_t sdk_tls_get(long slot) {return task_storage_ready()?(uintptr_t)TS_GET(slot):0;}
