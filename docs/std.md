@@ -5,7 +5,7 @@ description: What the Rust standard library does on AROS, how to build a std pro
 
 ami-rust has two ways to write a program. The `no_std` way, with the `aros` crates and `entry!`, is the supported baseline and what the rest of this documentation describes. The `std` way lets you write an ordinary `fn main` with `std::fs`, `std::thread` and the rest of the standard library. It is **experimental**: it works on both ABIs and is tested, but it is marked as unstable on purpose, and the [known issues](#known-issues) below are real.
 
-Toolchains up to and including 0.2.0 do not ship `std`. A toolchain that does ship it has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
+Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
 
 ## Which one should I use?
 
@@ -19,7 +19,7 @@ A program is one or the other. `aros::entry!` installs a panic handler, `std` al
 
 ## Build a std program
 
-Install a toolchain that ships `std` as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
+Install the toolchain, 0.3.0 or later, as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
 
 - the crate declares `#![feature(restricted_std)]`: the standard library on AROS is deliberately marked unstable, and without the attribute the build fails with a message that names it;
 - the program does not use `#![no_std]` or `#![no_main]`, and has an ordinary `fn main`;
@@ -121,9 +121,9 @@ Not tested, so not promised: traffic beyond the loopback interface, IPv6 traffic
 
 ## Known issues
 
-- **ABI-v1 loses memory with every run.** Each run of a program that uses the C library's POSIX layer, which every `std` program does, leaves about 168 KB unreleased until the system restarts. ABI-v11 does not. A machine that runs many such programs on ABI-v1 eventually runs out of memory. A thread costs a further 123 bytes on ABI-v1 and about 7 on ABI-v11. See [#131](https://github.com/metaneutrons/ami-rust/issues/131).
-- **ABI-v1 can take a page fault after repeated runs.** After many runs of programs that call the C library from more than one process (a program with threads is one), freeing unused libraries with `Avail FLUSH` took a page fault in about one boot in five in tests. The cause is not known. See [#132](https://github.com/metaneutrons/ami-rust/issues/132).
-- **ABI-v1 can report an existing program as not found.** For about a second after another child process has ended, `Command::spawn` can fail with `ErrorKind::NotFound` for a program that does exist. It was seen in a few runs of every hundred in tests, with the program on the second CD-ROM of the test harness. The cause is not known; a repeat of the call works. See [#140](https://github.com/metaneutrons/ami-rust/issues/140).
+- **Release 0.3.0 loses 272 bytes with every run.** Each run of a `std` program leaves 272 bytes unreleased until the system restarts, on both ABIs. This is fixed in the source after 0.3.0. The loss of about 168 KB per run on ABI-v1 that this page described before did not occur on the vanilla AROS images of December 2026. A thread cost a further 123 bytes on ABI-v1 and about 7 on ABI-v11 in earlier measurements, which were not repeated. See [#131](https://github.com/metaneutrons/ami-rust/issues/131).
+- **ABI-v1 can crash while Workbench is still starting.** When programs run and `Avail FLUSH` frees unused libraries during the start of Workbench, AROS can fault in `posixc.library`. It happened in 7 of 48 boots in tests, also with C programs, so it is not specific to Rust. The cause is a defect in AROS; a fix is prepared and not yet part of AROS. After Workbench had started, 30 boots with repeated runs showed no fault. See [#132](https://github.com/metaneutrons/ami-rust/issues/132).
+- **ABI-v1 could report an existing program as not found.** On earlier AROS images `Command::spawn` could fail with `ErrorKind::NotFound` for a program that does exist, for about a second after another child process had ended. The cause was not found. On the vanilla AROS images of December 2026 it did not occur in 840 runs of the test. See [#140](https://github.com/metaneutrons/ami-rust/issues/140).
 - **Deep recursion in the main task.** The main task runs on the stack of the shell, which is fixed at 128 KiB on ABI-v1. A program that needs more should do its work in a thread, where `thread::Builder::stack_size` sets the stack.
 
 ## Differences from `no_std`
