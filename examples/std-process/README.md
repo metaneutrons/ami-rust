@@ -21,11 +21,12 @@ a redirection. Without the shell every argument arrives as it was given.
 
 ## Modes and results
 
-All 10 modes with checks pass on both ABIs: 61 checks on each.
+All 11 modes with checks pass on both ABIs: 62 checks on each.
 
 | Mode | Checks | What it covers |
 | --- | --- | --- |
 | `basic` | 6 | `Echo` through `output`, `status` of a program in `C:`, the program itself as a child |
+| `memory` | 1 | 16 runs of the program as a child leave the free memory of the system as it was (the smallest loss of three rounds, below 16 bytes per run) |
 | `exitcodes` | 10 | return codes 0, 1 (reported as 10, as for `main`), 5, 7, 10, 20, 100 and 255, `success` |
 | `args` | 3 | 29 awkward arguments (spaces, quotes, `*`, tabs, line breaks, `;`, `>`, `<`, `$`, `|`, braces, an empty one, text above 127) arrive as given; a `>` did not redirect; a `;` in an argument is text |
 | `cwd` | 5 | the child starts where the parent is, `current_dir` moves it, the parent stays; a missing directory and a file as directory are errors from `spawn` |

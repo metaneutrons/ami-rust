@@ -45,6 +45,13 @@ fn child(args: &[&str]) -> Command {
     c
 }
 
+/// The free memory of the system in bytes, from `C:Avail TOTAL`.
+fn free_memory() -> i64 {
+    let out = Command::new("C:Avail").arg("TOTAL").output().expect("C:Avail");
+    let text = text(&out.stdout);
+    text.split_whitespace().last().and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("C:Avail printed {text:?}"))
+}
+
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
@@ -106,6 +113,22 @@ fn main() -> ExitCode {
             t.is("status() of a program in C:", status.map(|s| s.code()).ok(), Some(Some(0)));
             let o = child(&["child-args", "a", "b"]).output().unwrap();
             t.is("the program itself as a child", text(&o.stdout), "ARG0=\"a\"\nARG1=\"b\"\nCOUNT=2\n".to_string());
+        }
+        "memory" => {
+            // A program that ends gives back what it took. Other programs of the system change the free
+            // memory too, so the smallest loss of three rounds counts: a real loss is in every round.
+            const RUNS: i64 = 16;
+            let round = || {
+                let before = free_memory();
+                for _ in 0..RUNS {
+                    assert!(child(&["child-exit", "0"]).status().unwrap().success());
+                }
+                before - free_memory()
+            };
+            round();
+            let losses = [round(), round(), round()];
+            let per_run = losses.iter().min().unwrap() / RUNS;
+            t.check("a run gives its memory back", per_run < 16, format!("{per_run} bytes per run, rounds {losses:?}"));
         }
         "exitcodes" => {
             for code in [0u8, 1, 5, 7, 10, 20, 100, 255] {
@@ -298,7 +321,7 @@ fn main() -> ExitCode {
             t.is("a relative path", o.map(|s| s.code()).ok(), Some(Some(4)));
             let _ = fs::remove_dir_all(format!("{BASE}bin"));
         }
-        _ => println!("modes: basic exitcodes args cwd env stdio notfound wait concurrent end-child-running lookup"),
+        _ => println!("modes: basic memory exitcodes args cwd env stdio notfound wait concurrent end-child-running lookup"),
     }
     println!("RESULT process summary {} of {} checks passed", t.total - t.failed, t.total);
     if t.failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(3) }
