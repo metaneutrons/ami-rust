@@ -38,11 +38,12 @@ runs freed code (measured: a page fault on ABI-v1). So:
 
 ## Modes and results
 
-All twelve modes with checks pass on both ABIs: 43 checks on each.
+All thirteen modes with checks pass on both ABIs: 48 checks on each.
 
 | Mode | Checks | What it covers |
 | --- | --- | --- |
 | `spawn` | 10 | spawn and join with a value, ten threads, names, ids, a 4 MiB stack, `available_parallelism`, `thread::scope`, a detached thread, `is_finished` |
+| `memory` | 5 | 4096 joined and 4096 detached threads each leave no memory behind, neither do threads that allocate and use thread-locals, nor the same work without a thread; a deliberate loss of 128 bytes per thread is noticed |
 | `mutex` | 4 | four threads, 80000 increments, `try_lock` while held and after, a `Barrier` of four |
 | `condvar` | 4 | producer and consumer, `wait_timeout` (300 ms), `notify_all` to three waiters, `wait_timeout_while` |
 | `rwlock` | 3 | readers overlap, a writer is alone, every write is there |

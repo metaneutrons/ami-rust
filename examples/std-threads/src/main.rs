@@ -7,7 +7,7 @@
 use std::cell::Cell;
 use std::fs;
 use std::io::ErrorKind;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::SeqCst};
 use std::sync::mpsc;
 use std::sync::{Arc, Barrier, Condvar, LazyLock, Mutex, Once, OnceLock, RwLock};
@@ -45,6 +45,32 @@ impl Drop for Dropper {
     fn drop(&mut self) {
         DROPPED.fetch_add(self.0.get(), SeqCst);
     }
+}
+
+/// The free memory of the system in bytes, from `C:Avail TOTAL`.
+fn free_memory() -> i64 {
+    let out = Command::new("C:Avail").arg("TOTAL").output().expect("C:Avail");
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    text.split_whitespace().last().and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("C:Avail printed {text:?}"))
+}
+
+/// The memory lost per call of `one` in bytes, over three rounds after a first one that is not counted,
+/// and the loss of each round. The C library takes memory from the system in large pieces, so a loss inside
+/// the program shows only after many calls.
+fn loss_per_call(one: impl Fn()) -> (i64, [i64; 3]) {
+    const CALLS: i64 = 1024;
+    let round = || {
+        let before = free_memory();
+        for _ in 0..CALLS {
+            one();
+        }
+        // The process of the last thread may still be ending.
+        thread::sleep(Duration::from_millis(200));
+        before - free_memory()
+    };
+    round();
+    let rounds = [round(), round(), round()];
+    (rounds.iter().sum::<i64>() / (3 * CALLS), rounds)
 }
 
 fn main() -> ExitCode {
@@ -272,6 +298,29 @@ fn main() -> ExitCode {
             println!("INFO limit: {n} threads running at once (stack {}), {joined} joined", if stack > 0 { stack } else { 256 * 1024 });
             t.check("at least 100 threads at once, and all join", n >= 100 && joined == n, String::new());
         }
+        "memory" => {
+            // A thread that has ended gives back what it took.
+            fn work() { std::hint::black_box(vec![1u8; 4096]); COUNTER.with(|c| c.set(1)); DROPPER.with(|d| d.0.set(1)); }
+            static ENDED: AtomicU32 = AtomicU32::new(0);
+            let detached = || {
+                let before = ENDED.load(SeqCst);
+                drop(thread::spawn(|| { ENDED.fetch_add(1, SeqCst); }));
+                while ENDED.load(SeqCst) == before { thread::yield_now(); }
+            };
+            let kinds: [(&str, &dyn Fn()); 4] = [
+                ("no thread, the same work", &work),
+                ("an empty thread", &|| thread::spawn(|| ()).join().unwrap()),
+                ("a thread that allocates and uses thread-locals", &|| thread::spawn(work).join().unwrap()),
+                ("a detached thread", &detached),
+            ];
+            for (name, one) in kinds {
+                let (each, rounds) = loss_per_call(one);
+                t.check(&format!("{name} leaves no memory behind"), each < 8, format!("{each} bytes each, rounds {rounds:?}"));
+            }
+            // The counter-probe: a loss of 128 bytes per thread is seen. The C library frees it at the end.
+            let (each, rounds) = loss_per_call(|| { thread::spawn(|| { std::hint::black_box(Box::leak(Box::new([1u8; 128]))); }).join().unwrap() });
+            t.check("a loss of 128 bytes per thread is noticed", each >= 64, format!("{each} bytes each, rounds {rounds:?}"));
+        }
         "slots" => {
             // The number of the next free task storage slot. Run before and after other programs: when
             // it grows, slots are left allocated by programs that have ended.
@@ -324,7 +373,7 @@ fn main() -> ExitCode {
             thread::sleep(Duration::from_millis(50));
             panic!("a panic in the main thread");
         }
-        _ => println!("modes: spawn mutex condvar rwlock once park channel tls errors process yield limit end-main-waiting end-main-busy end-thread-exit end-thread-exit-join end-thread-panic end-main-panic"),
+        _ => println!("modes: spawn memory mutex condvar rwlock once park channel tls errors process yield limit end-main-waiting end-main-busy end-thread-exit end-thread-exit-join end-thread-panic end-main-panic"),
     }
     println!("RESULT threads summary {} of {} checks passed", t.total - t.failed, t.total);
     if t.failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(3) }

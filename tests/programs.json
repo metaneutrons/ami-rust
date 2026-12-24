@@ -243,6 +243,16 @@
             ]
           },
           {
+            "name": "memory",
+            "before": [
+              "Wait 12"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT threads summary 5 of 5 checks passed"
+            ]
+          },
+          {
             "name": "mutex",
             "expected_return_code": 0,
             "expect": [
