@@ -2,6 +2,19 @@
 
 All notable changes to ami-rust will be documented here.
 
+## [0.4.0](https://github.com/metaneutrons/ami-rust/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **std:** build std programs without restricted_std ([#179](https://github.com/metaneutrons/ami-rust/issues/179)) ([5200364](https://github.com/metaneutrons/ami-rust/commit/5200364cb7f247b94041f6cd09dd641277af8ad5))
+
+
+### Bug Fixes
+
+* **std:** free the table of task storage slots when a program ends ([#175](https://github.com/metaneutrons/ami-rust/issues/175)) ([4c6cc6f](https://github.com/metaneutrons/ami-rust/commit/4c6cc6f92c3b22ff12a1dc9cb885da31799e9150))
+* **std:** raise the allocation limit to 64 GiB ([#178](https://github.com/metaneutrons/ami-rust/issues/178)) ([68841f2](https://github.com/metaneutrons/ami-rust/commit/68841f22b96f4417a1d13f23f7de53bd936462a3))
+
 ## [0.3.0](https://github.com/metaneutrons/ami-rust/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
