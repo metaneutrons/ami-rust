@@ -62,7 +62,7 @@ The wrapper is recognised by the name of its executable. That is consistent with
 
 ## Programs that use `std`
 
-A toolchain that ships `std` has the compiled standard library for both targets in the same directory as `core` and `alloc`: `std`, `panic_abort` and the crates `std` depends on, each as a library and its metadata. `prepare` checks that whole directory against the release, so a program is built against exactly the libraries that the release was qualified with, and a toolchain whose directory was changed is refused with one of the messages above. A `std` program has the same `build.rs`, the same `.cargo/config.toml` and the same refusals as any other; it needs no `build-std` setting. The source differs in having a `fn main` and, with toolchain 0.3.0, in `#![feature(restricted_std)]`; see [Rust std](/std/).
+A toolchain that ships `std` has the compiled standard library for both targets in the same directory as `core` and `alloc`: `std`, `panic_abort` and the crates `std` depends on, each as a library and its metadata. `prepare` checks that whole directory against the release, so a program is built against exactly the libraries that the release was qualified with, and a toolchain whose directory was changed is refused with one of the messages above. A `std` program has the same `build.rs`, the same `.cargo/config.toml` and the same refusals as any other; it needs no `build-std` setting. The source differs in having a `fn main`; see [Rust std](/std/).
 
 ## `aros-link`
 

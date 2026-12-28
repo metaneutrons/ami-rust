@@ -40,11 +40,11 @@ The crates are not on crates.io yet; that publication is planned once their name
 
 ```toml
 [dependencies]
-aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0", features = ["alloc"] }
-aros-mui = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
+aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0", features = ["alloc"] }
+aros-mui = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0" }
 
 [build-dependencies]
-aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
+aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0" }
 ```
 
 Alternatively, `crates.metaneutrons.cc` is a read-only Cargo registry that holds the `aros-*` library crates and the build tooling (`aros-native-build`, `aros-elf`) of each release, starting with 0.2.0. Add it once to `.cargo/config.toml` and depend on the crates by version:
@@ -61,7 +61,7 @@ index = "sparse+https://crates.metaneutrons.cc/"
 aros = { version = "0.3", registry = "metaneutrons" }
 
 [build-dependencies]
-aros-native-build = { version = "=0.3.0", registry = "metaneutrons" }
+aros-native-build = { version = "=0.4.0", registry = "metaneutrons" }
 ```
 
 `aros-native-build` is pinned to the toolchain release it was packaged with, so depend on it with `=` and the version of the toolchain you installed. Registry and Git dependencies mix freely.
@@ -79,10 +79,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0", features = ["alloc"] }
+aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0", features = ["alloc"] }
 
 [build-dependencies]
-aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
+aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0" }
 ```
 
 `build.rs` compiles the native bridge that the SDK needs, inside Cargo's own output directory:
@@ -115,7 +115,7 @@ aros::entry!(application);
 
 `entry!` defines the native entry symbol and a panic handler, so use it exactly once in the final application crate. Use `entry!(application, alloc)` when your program needs the global allocator.
 
-Add the [Cargo configuration](/quickstart-toolchain/#configure-cargo), build with `cargo +0.3.0 build --target x86_64-unknown-aros-abi11 --release`, and [run it on AROS](/run-on-aros/).
+Add the [Cargo configuration](/quickstart-toolchain/#configure-cargo), build with `cargo +0.4.0 build --target x86_64-unknown-aros-abi11 --release`, and [run it on AROS](/run-on-aros/).
 
 ## A graphical program
 

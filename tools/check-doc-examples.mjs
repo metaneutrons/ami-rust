@@ -12,8 +12,8 @@
 // Rust blocks in the guides are checked too. A block that invokes `entry!` is
 // built as a complete program (`#![no_main]` and `#![no_std]` are added when
 // the block omits them), and a block that starts with `use aros` and defines
-// functions is built as a module. A block that declares `restricted_std` is a
-// complete `std` program and is built as its own crate in `std` mode, with the
+// functions is built as a module. A block with a `fn main` and neither `entry!` nor
+// `#![no_std]` is a complete `std` program and is built as its own crate in `std` mode, with the
 // profile and configuration of the `std` examples (no `build-std`); that needs a
 // toolchain that ships `std`. With one that does not, those blocks are reported as
 // skipped, and `--require-std` turns the skip into a failure. The `build.rs`
@@ -26,14 +26,14 @@
 // setup, as in Rustdoc. Blocks that contain `entry!` are whole programs and
 // are covered by the example crates instead.
 //
-// usage: check-doc-examples.mjs [--require-std] WORK_DIR [TOOLCHAIN]    (default toolchain: 0.3.0)
+// usage: check-doc-examples.mjs [--require-std] WORK_DIR [TOOLCHAIN]    (default toolchain: 0.4.0)
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const requireStd = process.argv.includes('--require-std');
-const [workArgument, toolchain = '0.3.0'] = process.argv.slice(2).filter((argument) => argument !== '--require-std');
+const [workArgument, toolchain = '0.4.0'] = process.argv.slice(2).filter((argument) => argument !== '--require-std');
 if (!workArgument) {
   console.error('usage: check-doc-examples.mjs [--require-std] WORK_DIR [TOOLCHAIN]');
   process.exit(2);
@@ -101,7 +101,7 @@ for (const guide of guides) {
     const line = text.slice(0, match.index).split('\n').length + 1;
     const label = `${guide}:${line}`;
     if (code.includes('aros_native_build::prepare') && /fn main\(\)/.test(code)) buildScript = { label, code };
-    else if (code.includes('restricted_std') && /fn main\(/.test(code)) stdPrograms.push({ label, code });
+    else if (/^fn main\(/m.test(code) && !/entry!|#!\[no_(?:main|std)\]/.test(code)) stdPrograms.push({ label, code });
     else if (code.includes('entry!')) programs.push({ label, code: withAttributes(code) });
     else if (/^use aros/m.test(code) && /\bfn \w+/.test(code) && !code.includes('entry!')) modules.push({ label, code });
     else fragments.push(label);
