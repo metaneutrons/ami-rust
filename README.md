@@ -117,8 +117,8 @@ and depend on the crates by version:
 
 ```toml
 [dependencies]
-aros = { version = "0.3", registry = "metaneutrons" }
-aros-mui = { version = "0.3", registry = "metaneutrons" }
+aros = { version = "0.4", registry = "metaneutrons" }
+aros-mui = { version = "0.4", registry = "metaneutrons" }
 
 [build-dependencies]
 aros-native-build = { version = "=0.4.0", registry = "metaneutrons" }

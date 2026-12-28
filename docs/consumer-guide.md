@@ -58,7 +58,7 @@ index = "sparse+https://crates.metaneutrons.cc/"
 ```toml
 # Cargo.toml
 [dependencies]
-aros = { version = "0.3", registry = "metaneutrons" }
+aros = { version = "0.4", registry = "metaneutrons" }
 
 [build-dependencies]
 aros-native-build = { version = "=0.4.0", registry = "metaneutrons" }
