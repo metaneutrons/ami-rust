@@ -997,6 +997,95 @@ mod tests {
             .expect("repository root must resolve")
     }
 
+    /// Third-party inputs of the contract as (role, digest): everything that is downloaded, and the
+    /// repository files that hold or name third-party code.
+    fn third_party_inputs(contract: &serde_json::Value) -> Vec<(String, String)> {
+        const IN_REPOSITORY: [&str; 4] = [
+            "abi11-portable-csdk-archive",
+            "aros-toolchains-inputs",
+            "producer-vendor-archive",
+            "target-vendor-archive",
+        ];
+        let mut inputs: Vec<_> = contract["inputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|input| {
+                input["source"]["url"].is_string()
+                    || IN_REPOSITORY.contains(&input["role"].as_str().unwrap())
+            })
+            .map(role_and_digest)
+            .collect();
+        inputs.sort();
+        inputs
+    }
+
+    fn role_and_digest(row: &serde_json::Value) -> (String, String) {
+        let text = |key: &str| row[key].as_str().unwrap().to_owned();
+        (text("role"), text("sha256"))
+    }
+
+    /// The licence decision applies until the composition changes. When this test fails, the
+    /// decision in `licence-review.json` has to be made again; do not only update the digests.
+    #[test]
+    fn licence_decision_covers_the_third_party_inputs_of_the_contract() {
+        let read = |path: &str| -> serde_json::Value {
+            serde_json::from_slice(&fs::read(repository_root().join(path)).unwrap()).unwrap()
+        };
+        let review = read("release/bundle-assets/licence-review.json");
+        let contract = read("release/rust-production-contract.json");
+        assert_eq!(review["status"], "APPROVED");
+        let mut covered: Vec<_> = review["composition"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(role_and_digest)
+            .collect();
+        covered.sort();
+        assert_eq!(covered, third_party_inputs(&contract));
+
+        let changed = |edit: &dyn Fn(&mut Vec<serde_json::Value>)| {
+            let mut contract = contract.clone();
+            edit(contract["inputs"].as_array_mut().unwrap());
+            third_party_inputs(&contract)
+        };
+        let of = |inputs: &[serde_json::Value], role: &str| {
+            inputs
+                .iter()
+                .position(|input| input["role"] == role)
+                .unwrap()
+        };
+        assert_ne!(
+            covered,
+            changed(&|inputs| {
+                let at = of(inputs, "aros-toolchains-inputs");
+                inputs[at]["sha256"] = "0".repeat(64).into();
+            })
+        );
+        assert_ne!(
+            covered,
+            changed(&|inputs| {
+                let at = of(inputs, "rust-src");
+                inputs.remove(at);
+            })
+        );
+        assert_ne!(
+            covered,
+            changed(&|inputs| {
+                let mut added = inputs[of(inputs, "rust-src")].clone();
+                added["role"] = "another-download".into();
+                inputs.push(added);
+            })
+        );
+        assert_eq!(
+            covered,
+            changed(&|inputs| {
+                let at = of(inputs, "std-aros-patch");
+                inputs[at]["sha256"] = "0".repeat(64).into();
+            })
+        );
+    }
+
     #[test]
     #[ignore = "requires the complete M7 repository input closure"]
     fn accepts_the_real_m7_contract() {
@@ -1007,7 +1096,7 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "2e3640254b7d2926ff22de00eac0a59265fd82318c4fa34b275ad090c840e15a"
+            "03367138660ccce9c4aefccccb686d405632ed224a5449b6b640516fe1a41d63"
         );
         assert_eq!(summary.inputs, 41);
         assert_eq!(summary.outputs, 19);
