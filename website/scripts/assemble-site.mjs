@@ -65,7 +65,7 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), 'ami-docs-assemble-'));
 const builds = [];
 
 /** Builds one checkout once per base path, validates each result and keeps it outside the checkout. */
-function buildCheckout({ name, directory, channel, version, targets }) {
+function buildCheckout({ name, directory, channel, version, commit, targets }) {
   const checkout = realpathSync(directory);
   const site = path.join(checkout, 'website');
   log(`${name}: install`);
@@ -82,7 +82,8 @@ function buildCheckout({ name, directory, channel, version, targets }) {
     const built = path.join(site, `.assembled-${folder || 'root'}`);
     rmSync(built, { recursive: true, force: true });
     run('pnpm', ['--dir', site, 'exec', 'astro', 'build', '--base', base || '/', '--outDir', built], {
-      env: { ...process.env, DOCS_CHANNEL: channel },
+      // The footer names the commit in GITHUB_SHA, which on GitHub is that of the workflow, not of this checkout.
+      env: { ...process.env, DOCS_CHANNEL: channel, GITHUB_SHA: commit },
     });
     const { pages, rewritten } = rebaseSite({ dist: built, base, version, channel, latest });
     log(`${name}: ${base || '/'}: ${pages} pages, ${rewritten} markdown links rebased`);
@@ -97,7 +98,7 @@ function buildCheckout({ name, directory, channel, version, targets }) {
 try {
   if (!only || only === 'next') {
     builds.push(...buildCheckout({
-      name: 'next', directory: repository, channel: 'next', version: 'next',
+      name: 'next', directory: repository, channel: 'next', version: 'next', commit: run('git', ['rev-parse', 'HEAD'], { cwd: repository }).trim(),
       targets: [{ base: '/next', folder: 'next', latest: false }],
     }));
   }
@@ -109,7 +110,7 @@ try {
     try {
       const isLatest = entry.version === discovered.latest;
       builds.push(...buildCheckout({
-        name: entry.version, directory: worktree, channel: 'release', version: entry.version,
+        name: entry.version, directory: worktree, channel: 'release', version: entry.version, commit: entry.commit,
         targets: [
           { base: `/v${entry.version}`, folder: `v${entry.version}`, latest: isLatest },
           ...(isLatest ? [{ base: '', folder: '', latest: true }] : []),

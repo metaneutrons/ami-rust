@@ -12,9 +12,9 @@ both.
 Build it from this checkout after installing the matching ami-rust toolchain:
 
 ```sh
-cargo +0.1.0 build -p mui-hello \
+cargo +0.4.0 build -p mui-hello \
   --target x86_64-unknown-aros-abi1 --release
-cargo +0.1.0 build -p mui-hello \
+cargo +0.4.0 build -p mui-hello \
   --target x86_64-unknown-aros-abi11 --release
 ```
 
