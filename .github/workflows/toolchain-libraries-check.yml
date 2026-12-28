@@ -141,19 +141,8 @@ jobs:
           "$RUNNER_TEMP/lib-maintainer/target/release/ami-rust-xtask" \
             toolchain-producer --request "$RUNNER_TEMP/lib-producer-request.json" > /dev/null
 
-      - name: Install the produced toolchain and build std programs with plain cargo
-        env:
-          HOST_KEY: ${{ matrix.host.key }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="$(<version.txt)"
-          prefix="$RUNNER_TEMP/lib-installed"
-          mkdir -m 700 "$prefix"
-          tar -xJf "$RUNNER_TEMP/lib-producer-output/artifacts/ami-rust-$version-$HOST_KEY.tar.xz" -C "$prefix"
-          bash tools/build-std-examples.sh "$prefix/libexec/ami-rust/$version" \
-            "$RUNNER_TEMP/lib-std-work" "$RUNNER_TEMP/lib-std-out"
-
+      # Before the std programs: their build script refuses libraries that differ from the pins, so
+      # after a change of std it would stop the job before the new pin files are written.
       - name: Compare the built libraries with the pins of this host
         id: compare
         env:
@@ -170,6 +159,19 @@ jobs:
               --write "$RUNNER_TEMP/proposed-pins/x86_64-unknown-aros-$abi-libraries.json" || status=1
           done
           exit "$status"
+
+      - name: Install the produced toolchain and build std programs with plain cargo
+        env:
+          HOST_KEY: ${{ matrix.host.key }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(<version.txt)"
+          prefix="$RUNNER_TEMP/lib-installed"
+          mkdir -m 700 "$prefix"
+          tar -xJf "$RUNNER_TEMP/lib-producer-output/artifacts/ami-rust-$version-$HOST_KEY.tar.xz" -C "$prefix"
+          bash tools/build-std-examples.sh "$prefix/libexec/ami-rust/$version" \
+            "$RUNNER_TEMP/lib-std-work" "$RUNNER_TEMP/lib-std-out"
 
       - name: Gather the rlibs for the cross-host comparison
         if: always()

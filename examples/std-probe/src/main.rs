@@ -128,6 +128,8 @@ fn application(_context: &Context) -> AppStatus {
 
     let refused = [
         (1usize << 32) + 1,
+        (1 << 36) + 1,
+        (1 << 37) - (1 << 30),
         (1 << 37) + 16,
         (1 << 38) + 16,
         isize::MAX as usize - 7,

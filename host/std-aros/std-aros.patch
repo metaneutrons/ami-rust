@@ -110,7 +110,7 @@ index fe72ad4..8d9e190 100644
      #[inline]
 diff --git a/library/std/src/sys/alloc/aros.rs b/library/std/src/sys/alloc/aros.rs
 new file mode 100644
-index 0000000..f83b37b
+index 0000000..8431b98
 --- /dev/null
 +++ b/library/std/src/sys/alloc/aros.rs
 @@ -0,0 +1,78 @@
@@ -138,9 +138,9 @@ index 0000000..f83b37b
 +}
 +
 +// The Exec allocator under `malloc` does not refuse huge requests reliably: on
-+// ABI1 a request of 2^37 bytes corrupts the TLSF free lists and on ABI11 sizes
-+// from 2^38 bytes return a small block. Larger requests are refused here.
-+const MAX_REQUEST: usize = 1 << 32;
++// ABI1 a request of 2^37 - 2^30 bytes corrupts the TLSF free lists and on ABI11
++// sizes from 2^38 bytes return a small block. Up to 2^36 bytes both are correct.
++const MAX_REQUEST: usize = 1 << 36;
 +
 +// The AROS C library allocates from an Exec pool with a 16 byte header, so
 +// `malloc` returns blocks aligned to `MIN_ALIGN`. Larger alignments go through

@@ -45,7 +45,7 @@ set -eu
 repo=$(pwd -P)
 work=$(mktemp -d)
 cp -R "$(rustc +0.2.0 --print sysroot)/lib/rustlib/src/rust" "$work/rust"
-echo "5abc3192873cf991872573485dfe94a2139431d7f16dad175557ea3c48296593  host/std-aros/std-aros.patch" | shasum -a 256 -c
+echo "85d99e2a199c34bebce4134f0fec663483795ef6712c700c68f0c47a680ddf73  host/std-aros/std-aros.patch" | shasum -a 256 -c
 patch -p1 -d "$work/rust" < host/std-aros/std-aros.patch
 ```
 
