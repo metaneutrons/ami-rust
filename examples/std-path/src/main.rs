@@ -2,8 +2,10 @@
 //! `path::absolute`, the temporary directory and path lists. One behaviour per run; the expected
 //! results are in README.md. The `cwd` mode makes files in `RAM:ami-rust-m1/`, which the run must create,
 //! and must start there (`CD RAM:ami-rust-m1`).
+//!
+//! This program declares no `restricted_std` on purpose: it shows that an ordinary program builds.
+//! Toolchain 0.3.0 still requires the attribute.
 
-#![feature(restricted_std)]
 use std::env;
 use std::ffi::OsStr;
 use std::fs;

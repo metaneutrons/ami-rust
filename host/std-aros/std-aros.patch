@@ -1,3 +1,15 @@
+diff --git a/library/std/build.rs b/library/std/build.rs
+index 98856b58d..01ee6a63d 100644
+--- a/library/std/build.rs
++++ b/library/std/build.rs
+@@ -58,6 +58,7 @@ fn main() {
+         || target_os == "nuttx"
+         || target_os == "cygwin"
+         || target_os == "vexos"
++        || target_os == "aros"
+ 
+         // See src/bootstrap/src/core/build_steps/synthetic_targets.rs
+         || env::var("RUSTC_BOOTSTRAP_SYNTHETIC_TARGET").is_ok()
 diff --git a/library/std/src/os/aros/fs.rs b/library/std/src/os/aros/fs.rs
 new file mode 100644
 index 0000000..1bab84d

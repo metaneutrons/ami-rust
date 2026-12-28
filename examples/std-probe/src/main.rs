@@ -1,5 +1,4 @@
-// std on AROS is experimental: the patched std does not mark AROS as a supported platform,
-// so every program that uses it opts in to restricted_std.
+// Toolchain 0.3.0 requires restricted_std. Later ones do not need it.
 #![feature(restricted_std)]
 
 use aros::{AppStatus, Context};

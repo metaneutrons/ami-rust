@@ -3,7 +3,7 @@ title: Rust std on AROS
 description: What the Rust standard library does on AROS, how to build a std program, what is not supported and how it differs from no_std.
 ---
 
-ami-rust has two ways to write a program. The `no_std` way, with the `aros` crates and `entry!`, is the supported baseline and what the rest of this documentation describes. The `std` way lets you write an ordinary `fn main` with `std::fs`, `std::thread` and the rest of the standard library. It is **experimental**: it works on both ABIs and is tested, but it is marked as unstable on purpose, and the [known issues](#known-issues) below are real.
+ami-rust has two ways to write a program. The `no_std` way, with the `aros` crates and `entry!`, is the supported baseline and what the rest of this documentation describes. The `std` way lets you write an ordinary `fn main` with `std::fs`, `std::thread` and the rest of the standard library. It is **experimental**: it works on both ABIs and is tested, but its surface can still change, and the [known issues](#known-issues) below are real.
 
 Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
 
@@ -21,7 +21,7 @@ A program is one or the other. `aros::entry!` installs a panic handler, `std` al
 
 Install the toolchain, 0.3.0 or later, as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
 
-- the crate declares `#![feature(restricted_std)]`: the standard library on AROS is deliberately marked unstable, and without the attribute the build fails with a message that names it;
+- with toolchain 0.3.0, the crate declares `#![feature(restricted_std)]`, and so must every dependency that uses `std`. Later toolchains do not need the attribute, so ordinary programs and crates from crates.io build without a change to their source. They accept it, so the examples below build with both;
 - the program does not use `#![no_std]` or `#![no_main]`, and has an ordinary `fn main`;
 - the release profile sets `panic = "abort"`, because AROS has no unwinding.
 
@@ -133,6 +133,6 @@ Not tested, so not promised: traffic beyond the loopback interface, IPv6 traffic
 | Entry | `aros::entry!` | `fn main` |
 | Errors | The typed errors of the `aros` crates | `std::io::Error` and the standard types |
 | Large files | 64-bit sizes through `dos64.library` on ABI-v1; the `Limit` error on ABI-v11 beyond the 32-bit calls | 64-bit offsets of the C library on both ABIs; files above 2 GiB were not tested |
-| Stability | Supported | Experimental, behind `restricted_std` |
+| Stability | Supported | Experimental |
 
 See [targets and ABIs](/targets-and-abis/) for what the two ABIs share, [compatibility](/compatibility/) for the boundary, and [troubleshooting](/troubleshooting/) for the build errors that `std` programs meet.

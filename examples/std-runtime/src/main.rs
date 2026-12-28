@@ -7,7 +7,7 @@
 //! generates (the target option `entry-name`), so it does not clash with the native
 //! `main` that owns the task.
 
-// std on AROS is experimental: every program that uses it opts in to restricted_std.
+// Toolchain 0.3.0 requires restricted_std. Later ones do not need it.
 #![feature(restricted_std)]
 
 use aros::{AppStatus, Context};
