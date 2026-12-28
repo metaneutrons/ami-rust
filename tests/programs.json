@@ -1034,7 +1034,7 @@
             "name": "concurrent",
             "expected_return_code": 0,
             "expect": [
-              "RESULT process summary 4 of 4 checks passed"
+              "RESULT process summary 5 of 5 checks passed"
             ]
           },
           {
