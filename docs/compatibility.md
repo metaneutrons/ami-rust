@@ -38,4 +38,4 @@ The safe APIs keep native registries that grow on demand (release 0.1.0 used fix
 
 ## Which release this describes
 
-The boundary above describes release 0.3.0, and this documentation is built from its tag; see [releases and versions](/releases/).
+The boundary above describes release 0.4.0, and this documentation is built from its tag; see [releases and versions](/releases/).

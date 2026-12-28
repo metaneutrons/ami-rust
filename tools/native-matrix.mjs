@@ -11,7 +11,7 @@
 //   `run` block in the manifest runs every mode in a boot of its own: with its set-up
 //   (stack, working directory, clock), its expected return code and the lines that
 //   its output must contain (see runModes).
-// - Each compile-fail fixture is built; the one that must build does, and each
+// - Each compile-fail fixture is built; those that must build do, and each
 //   of the others must be refused with the error the manifest names.
 // - The host checks run (see tools/check-mui-layout.mjs).
 //

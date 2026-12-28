@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/metaneutrons/ami-rust/actions/workflows/ci.yml"><img src="https://github.com/metaneutrons/ami-rust/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/metaneutrons/ami-rust/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/version-0.3.0-ff825e?style=flat-square" alt="Version 0.3.0"></a>
+  <a href="https://github.com/metaneutrons/ami-rust/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/version-0.4.0-ff825e?style=flat-square" alt="Version 0.4.0"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-7c8cf8?style=flat-square" alt="License: MIT OR Apache-2.0"></a>
   <a href="docs/compatibility.md"><img src="https://img.shields.io/badge/target-AROS%20x86--64%20ABI--v1%20%2B%20ABI--v11-398f4f?style=flat-square" alt="Target: AROS x86-64 ABI-v1 and ABI-v11"></a>
   <a href="docs/api.md"><img src="https://img.shields.io/badge/Rust-no__std%20%2B%20alloc-91b8d6?style=flat-square" alt="Rust: no_std plus alloc"></a>
@@ -40,13 +40,13 @@ selects the ABI; application source does not select it through a Cargo feature.
 
 ## Status
 
-ami-rust 0.3.0 is a qualified release. The exact candidate passed the
+ami-rust 0.4.0 is a qualified release. The exact candidate passed the
 protected three-host, dual-target and native AROS qualification. Authenticated
 GitHub Release archives and the immutable rustup catalog are the supported
 installation routes. The libraries are also published to the ami-rust Cargo
-registry (see below). APT, Homebrew, AUR and crates.io are not 0.3.0 channels.
+registry (see below). APT, Homebrew, AUR and crates.io are not 0.4.0 channels.
 
-0.3.0 is the first release that ships Rust `std`, and it is experimental: a
+The toolchain also ships Rust `std`, which is experimental: a
 program with an ordinary `fn main` can use standard streams, arguments, the
 environment, time, random numbers, files, directories, threads, child processes
 and networking on both ABIs. The
@@ -83,7 +83,7 @@ Resolve and commit a project's `Cargo.lock` once. Thereafter both targets build
 offline with ordinary Cargo:
 
 ```sh
-toolchain=0.3.0
+toolchain=0.4.0
 cargo +"$toolchain" fetch --locked
 cargo +"$toolchain" build --target x86_64-unknown-aros-abi1 --release --locked --offline
 cargo +"$toolchain" build --target x86_64-unknown-aros-abi11 --release --locked --offline
@@ -97,10 +97,10 @@ Until then there are two ways to get them.
 
 ```toml
 [dependencies]
-aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
+aros = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0" }
 
 [build-dependencies]
-aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.3.0" }
+aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v0.4.0" }
 ```
 
 **From the ami-rust registry**, `crates.metaneutrons.cc`, a read-only Cargo
@@ -121,7 +121,7 @@ aros = { version = "0.3", registry = "metaneutrons" }
 aros-mui = { version = "0.3", registry = "metaneutrons" }
 
 [build-dependencies]
-aros-native-build = { version = "=0.3.0", registry = "metaneutrons" }
+aros-native-build = { version = "=0.4.0", registry = "metaneutrons" }
 ```
 
 `aros-native-build`, the build dependency of every application, is pinned to the

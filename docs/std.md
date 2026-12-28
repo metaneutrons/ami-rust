@@ -19,15 +19,14 @@ A program is one or the other. `aros::entry!` installs a panic handler, `std` al
 
 ## Build a std program
 
-Install the toolchain, 0.3.0 or later, as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
+Install the toolchain, 0.4.0 or later, as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
 
-- with toolchain 0.3.0, the crate declares `#![feature(restricted_std)]`, and so must every dependency that uses `std`. Later toolchains do not need the attribute, so ordinary programs and crates from crates.io build without a change to their source. They accept it, so the examples below build with both;
 - the program does not use `#![no_std]` or `#![no_main]`, and has an ordinary `fn main`;
 - the release profile sets `panic = "abort"`, because AROS has no unwinding.
 
-```rust
-#![feature(restricted_std)]
+Crates from crates.io that use `std` build without a change to their source, as long as they need only what `std` supports on AROS. Toolchain 0.3.0 required `#![feature(restricted_std)]` in the program and in every such dependency. Later toolchains still accept the attribute, so programs that declare it build as before.
 
+```rust
 use std::io::Write;
 use std::process::ExitCode;
 use std::{env, fs, path::Path};
@@ -51,8 +50,6 @@ Build it with `cargo build --release --locked --offline --target x86_64-unknown-
 Threads work as in any `std` program:
 
 ```rust
-#![feature(restricted_std)]
-
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -121,7 +118,7 @@ Not tested, so not promised: traffic beyond the loopback interface, IPv6 traffic
 
 ## Known issues
 
-- **Release 0.3.0 loses 272 bytes with every run.** Each run of a `std` program leaves 272 bytes unreleased until the system restarts, on both ABIs. This is fixed in the source after 0.3.0. The loss of about 168 KB per run on ABI-v1 that this page described before did not occur on the vanilla AROS images of December 2026. Threads leave no memory behind on either ABI. See [#131](https://github.com/metaneutrons/ami-rust/issues/131).
+- **Programs built with 0.3.0 lose 272 bytes with every run.** Each run of such a `std` program leaves 272 bytes unreleased until the system restarts, on both ABIs. This is fixed in 0.4.0; build the program again to get the fix. The loss of about 168 KB per run on ABI-v1 that this page described before did not occur on the vanilla AROS images of December 2026. Threads leave no memory behind on either ABI. See [#131](https://github.com/metaneutrons/ami-rust/issues/131).
 - **ABI-v1 can crash while Workbench is still starting.** When programs run and `Avail FLUSH` frees unused libraries during the start of Workbench, AROS can fault in `posixc.library`. It happened in 7 of 48 boots in tests, also with C programs, so it is not specific to Rust. The cause is a defect in AROS; a fix is submitted as [AROS #2904](https://github.com/aros-development-team/AROS/pull/2904). After Workbench had started, 30 boots with repeated runs showed no fault. See [#132](https://github.com/metaneutrons/ami-rust/issues/132).
 - **ABI-v1 could report an existing program as not found.** On earlier AROS images `Command::spawn` could fail with `ErrorKind::NotFound` for a program that does exist, for about a second after another child process had ended. The cause was not found. On the vanilla AROS images of December 2026 it did not occur in 840 runs of the test. See [#140](https://github.com/metaneutrons/ami-rust/issues/140).
 - **Deep recursion in the main task.** The main task runs on the stack of the shell, which is fixed at 128 KiB on ABI-v1. A program that needs more should do its work in a thread, where `thread::Builder::stack_size` sets the stack.

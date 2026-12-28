@@ -1206,7 +1206,7 @@
       },
       {
         "bin": "target-std",
-        "expected": "E0658"
+        "expected": null
       }
     ]
   },
