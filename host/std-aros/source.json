@@ -13,11 +13,16 @@
   },
   "patch": {
     "repository_path": "host/std-aros/std-aros.patch",
-    "sha256": "85d99e2a199c34bebce4134f0fec663483795ef6712c700c68f0c47a680ddf73",
+    "sha256": "08a07dc58b8face6b190ba90d2c8ebc0656a55b2ca14bb5c31aee1352f441dac",
     "strip": 1,
     "apply_in": "lib/rustlib/src/rust"
   },
   "changed_files": [
+    {
+      "path": "library/std/build.rs",
+      "before_sha256": "f5510c905e126f1de772d73c02cacb7a5ed0a485a22fb99f395593b16a9de8b2",
+      "after_sha256": "0428a49aa93ae9505871bab5ce2d6f6329c068201f1e60add9aa5b58392eee1b"
+    },
     {
       "path": "library/std/src/os/aros/fs.rs",
       "before_sha256": null,

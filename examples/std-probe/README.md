@@ -23,6 +23,6 @@ for target in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11; do
 done
 ```
 
-The program starts with `#![feature(restricted_std)]`, as every crate that uses this `std` must: the patch does not mark AROS as a supported platform, which keeps `std` on AROS visibly experimental. Without the attribute the build fails with a message that names it.
+The program starts with `#![feature(restricted_std)]`, which toolchain 0.3.0 requires. Later toolchains do not need it and accept it. Without the attribute the build fails with a message that names it.
 
 A passing run writes `std-probe: all checks passed` and returns status 0.

@@ -190,13 +190,13 @@ fn read_source(source_json: &[u8]) -> Result<(String, BTreeMap<String, Expected>
             .get("path")
             .and_then(Value::as_str)
             .ok_or_else(|| Refusal::new("std source record has a row without a path"))?;
-        if !path.starts_with("library/std/src/")
+        if !(path.starts_with("library/std/src/") || path == "library/std/build.rs")
             || path.contains("..")
             || path.contains("//")
             || path.starts_with('/')
         {
             return Err(Refusal::new(
-                "std source record names a path outside library/std/src",
+                "std source record names a path outside library/std/src and library/std/build.rs",
             ));
         }
         let before = digest(row.get("before_sha256"))?;
@@ -531,6 +531,15 @@ mod tests {
         assert!(apply(rename, &src, &root, "").is_err());
         let outside = source(PATCH, &[("library/core/src/a.rs", None, b"x")]);
         assert!(apply(PATCH, &outside, &root, "").is_err());
+        for (path, admitted) in [
+            ("library/std/build.rs", true),
+            ("library/std/Cargo.toml", false),
+            ("library/std/build.rs/a", false),
+            ("library/core/build.rs", false),
+        ] {
+            let record = source(PATCH, &[(path, None, b"x")]);
+            assert_eq!(read_source(&record).is_ok(), admitted, "{path}");
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

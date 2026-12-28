@@ -8,7 +8,7 @@ a unified diff against the `rust-src` component, applied from
 the patch digest and the before and after digest of every changed file. Apply
 the patch to a copy of `rust-src`; never edit the installed component.
 
-The patch touches only `library/std`. It implements the subsystems that have no
+The patch touches only `library/std` (its sources and its `build.rs`). It implements the subsystems that have no
 fallback for an unknown OS on the AROS C library, and the ones that STD-M2
 needs for a program to start, stop and talk to its user, and leaves every other
 subsystem on the `unsupported` fallback:
@@ -34,7 +34,7 @@ subsystem on the `unsupported` fallback:
 | `sys/thread_local` | Key-based thread-locals (`os`) on a new `key/aros.rs` over task storage slots; destructors run when a thread ends, as on Xous |
 | `sys/process` | New `aros.rs`: `Command` over the bridge function `sdk_proc_run`, which loads the program with `LoadSeg` and starts it with `CreateNewProc` (the arguments in `NP_Arguments`, no shell), waits until the process has gone and returns its return code through `NP_ExitCode`. Each child is run by a thread of `std`, which sets the child's current directory and DOS variables first. `Stdio::piped()` is a file in `T:`; `kill` and `env_clear` are `Unsupported` |
 | `sys/net` | New `connection/aros.rs`: `TcpStream`, `TcpListener`, `UdpSocket` and name lookup on `bsdsocket.library` through the bridge functions `sdk_net_*`. The bridge opens a library base for each task that uses sockets, on first use, and closes it when the task ends, so a socket can be used only by the thread that made it (another thread gets `Unsupported`). Timeouts and `connect_timeout` are waits with `WaitSelect`. Without a running stack the first call returns `Unsupported` and nothing waits. `try_clone`, `set_linger`, `set_only_v6` and the multicast options are `Unsupported` |
-| `build.rs` | Unchanged on purpose: AROS stays an unknown platform, so every crate that uses `std` declares `#![feature(restricted_std)]` |
+| `build.rs` | AROS is on the list of known platforms, so a crate that uses `std` needs no `#![feature(restricted_std)]`; a crate that declares it still builds |
 
 ## Reproduce
 
@@ -45,7 +45,7 @@ set -eu
 repo=$(pwd -P)
 work=$(mktemp -d)
 cp -R "$(rustc +0.2.0 --print sysroot)/lib/rustlib/src/rust" "$work/rust"
-echo "85d99e2a199c34bebce4134f0fec663483795ef6712c700c68f0c47a680ddf73  host/std-aros/std-aros.patch" | shasum -a 256 -c
+echo "08a07dc58b8face6b190ba90d2c8ebc0656a55b2ca14bb5c31aee1352f441dac  host/std-aros/std-aros.patch" | shasum -a 256 -c
 patch -p1 -d "$work/rust" < host/std-aros/std-aros.patch
 ```
 
@@ -60,7 +60,7 @@ printf '[source.crates-io]\nreplace-with = "vendor"\n[source.vendor]\ndirectory 
 cd "$work/probe"
 mkdir src .cargo
 printf '[package]\nname = "std-probe"\nversion = "0.0.0"\nedition = "2024"\n[workspace]\n' > Cargo.toml
-printf '#![feature(restricted_std)]\npub fn hello(n: u32) -> String {\n    let mut map = std::collections::HashMap::new();\n    map.insert("answer", n);\n    format!("{map:?}")\n}\n' > src/lib.rs
+printf 'pub fn hello(n: u32) -> String {\n    let mut map = std::collections::HashMap::new();\n    map.insert("answer", n);\n    format!("{map:?}")\n}\n' > src/lib.rs
 printf '[unstable]\nbuild-std = ["std", "panic_abort"]\nbuild-std-features = ["compiler-builtins-mem"]\n' > .cargo/config.toml
 CARGO_HOME="$work/cargo-home" cargo +0.2.0 generate-lockfile --offline
 for target in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11; do
@@ -91,5 +91,4 @@ Whenever the patch changes, the digests in the contract, the target library pins
 
 `std` on this patch supports threads, time, the file system, paths, random numbers, the environment and arguments, and
 stdio; networking and processes are the `unsupported` fallback. The supported surface and its limits per ABI are in
-`docs/plans/std-m3-findings.md`, `docs/plans/std-m4-findings.md` and the test programs' READMEs. A crate that uses
-`std` still declares `#![feature(restricted_std)]`.
+`docs/plans/std-m3-findings.md`, `docs/plans/std-m4-findings.md` and the test programs' READMEs.
