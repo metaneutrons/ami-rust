@@ -6,7 +6,7 @@
   "sha256": "dea3c4d945f31406cdfe824581592a9253f1afcffe8423e8a1bc9f528b2267b0",
   "component_root": "vendor",
   "source_locks": {
-    "Cargo.lock": "b477f350989f7279c95f4c58e79b6ff62fe7da4420a1bf24730a1786afcf950d",
+    "Cargo.lock": "1e491274fd2009fefa439ad1241d0e3259c2adb86f230edb0e2ec5fc9253253e",
     "tooling/Cargo.lock": "8b9f2d1f8390eaa7c5b48c67029422074579428bcae12a86eadea94839fa175f"
   },
   "packages": [
