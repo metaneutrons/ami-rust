@@ -502,17 +502,27 @@ uintptr_t sdk_task_id(void) {return (uintptr_t)FindTask(NULL);}
 
 /* Sockets: bsdsocket.library (AmiTCP-style). The ABI-v11 C SDK has no headers for it, so the calls are
    declared here with the register assignments of the library (as in the ABI-v1 SDK) and the BSD values it
-   uses. A library base belongs to the task that opened it and so does every socket made through it, so
-   each task that uses sockets opens its own base on first use, and a socket can be used only by the task
-   that made it (sdk_net_* returns NET_FOREIGN otherwise). A task's base is closed when the task ends,
-   which closes its sockets. */
+   uses. A library base belongs to the task that opened it, unless the stack lets the tasks of a program
+   share one (SBTC_CAN_SHARE_LIBRARY_BASES, AROSTCP of ABI-v1 since November 2026):
+   - shared: the program has one base, any thread can use any socket, and the main task closes the base
+     after the last thread. Errors reach the calling task through SBTC_ERROR_HOOK.
+   - otherwise each task that uses sockets opens its own base on first use, and a socket can be used only
+     by the task that made it (sdk_net_* returns NET_FOREIGN). The base is closed when the task ends,
+     which closes its sockets.
+   A stack without fd.library numbers the sockets of a base itself, from 0. On 64-bit systems its search
+   for a free number does not see that a group of 32 is full: it gives out the first number again, and the
+   new socket silently takes the place of the old one. So a base with such numbers gets at most 32 sockets
+   here, and the next one fails with EMFILE. */
 #define NET_NO_STACK 1000
 #define NET_FOREIGN 1001
+#define NET_TAKEN 1002       /* the wait succeeded, but another thread was faster: try again */
 #define NET_AF_INET 2
 #define NET_SOCK_STREAM 1
 #define NET_FIONBIO 0x8008667eUL
 #define NET_SOL_SOCKET 0xffff
 #define NET_SO_ERROR 0x1007
+#define NET_EINTR 4
+#define NET_EIO 5
 #define NET_EAGAIN 35
 #define NET_EINPROGRESS 36
 #define NET_EBADF 9
@@ -520,12 +530,26 @@ uintptr_t sdk_task_id(void) {return (uintptr_t)FindTask(NULL);}
 #define NET_ENOMEM 12
 #define NET_ETIMEDOUT 60
 #define NET_EINVAL 22
-typedef struct {uint32_t bits[8];} net_fdset;
+#define NET_MSG_DONTWAIT 0x80
+#define NET_TAG_SET(code) (TAG_USER|((code)<<1)|1)
+#define NET_BREAKMASK 1
+#define NET_CAN_SHARE_LIBRARY_BASES 51
+#define NET_ERROR_HOOK 68
+#define NET_NUMBERS 32
+#define NET_MAX_FD 1024
+typedef struct {uint32_t bits[NET_MAX_FD/32];} net_fdset;
 struct net_timeval {int32_t sec;int32_t usec;};
 struct net_hostent {char *name;char **aliases;int type;int length;char **addrs;};
-struct net_base {struct MinNode node;struct Task *task;struct Library *base;};
-struct net_sock {struct MinNode node;int64_t handle;struct Task *task;int fd;int closing;};
-static struct MinList net_bases,net_socks;
+/* A library base. `low`: it numbers its sockets from 0. `making`: calls that may add a socket to it. */
+struct net_table {struct Library *base;int low;int making;};
+/* A task that uses sockets: its last error on the shared base, and its own base when none is shared. */
+struct net_task {struct MinNode node;struct Task *task;LONG error;struct net_table own;};
+/* A socket. `task` is the task that alone can use it, or NULL on the shared base. */
+struct net_sock {struct MinNode node;int64_t handle;struct Task *task;struct net_table *table;int fd;int closing;};
+struct net_error_msg {ULONG size;ULONG action;LONG code;};
+static struct MinList net_tasks,net_socks;
+static struct net_table net_shared;
+static struct Hook net_error_hook;
 static int net_ready;
 static int64_t net_next_handle=1;
 static int bs_socket(struct Library *b,int d,int t,int p) {
@@ -585,10 +609,13 @@ static LONG bs_errno(struct Library *b) {
 static struct net_hostent *bs_gethostbyname(struct Library *b,const char *name) {
  return ({AROS_LC1(struct net_hostent *,gethostbyname,AROS_LCA(const char *,name,A0),struct Library *,b,35,BSDSocket);});
 }
+static ULONG bs_tags(struct Library *b,struct TagItem *tags) {
+ return ({AROS_LC1(ULONG,SocketBaseTagList,AROS_LCA(struct TagItem *,tags,A0),struct Library *,b,49,BSDSocket);});
+}
 /* Under Forbid(). */
 static void net_init(void) {
  if(net_ready)return;
- init_min_list(&net_bases);
+ init_min_list(&net_tasks);
  init_min_list(&net_socks);
  net_ready=1;
 }
@@ -605,48 +632,116 @@ static void net_sweep(struct Library *b) {
   bs_close(b,s->fd);FreeVec(s);
  }
 }
-/* The calling task's base, opened on first use. *err is 0, or NET_NO_STACK when the library cannot be opened. */
-static struct Library *net_base(int *err) {
+/* Under Forbid(). */
+static struct net_task *net_task_self(void) {
  struct Task *me=FindTask(NULL);
- Forbid();net_init();
- for(struct MinNode *n=net_bases.mlh_Head;n->mln_Succ;n=n->mln_Succ)
-  if(((struct net_base *)n)->task==me){struct Library *b=((struct net_base *)n)->base;Permit();net_sweep(b);*err=0;return b;}
- Permit();
- struct net_base *rec=(struct net_base *)AllocVec(sizeof(*rec),MEMF_PUBLIC|MEMF_CLEAR);
- if(!rec){*err=NET_ENOMEM;return NULL;}
- struct Library *b=OpenLibrary((CONST_STRPTR)"bsdsocket.library",3);
- if(!b){FreeVec(rec);*err=NET_NO_STACK;return NULL;}
- rec->task=me;rec->base=b;
- Forbid();AddTail((struct List *)&net_bases,(struct Node *)&rec->node);Permit();
- *err=0;return b;
+ if(net_ready)for(struct MinNode *n=net_tasks.mlh_Head;n->mln_Succ;n=n->mln_Succ)
+  if(((struct net_task *)n)->task==me)return (struct net_task *)n;
+ return NULL;
 }
-/* Called by the ending task: closes its sockets and its base. */
+/* The stack calls this on the task whose call failed. Action 1 sets errno, 2 h_errno. */
+AROS_UFH3(static void,net_error_entry,AROS_UFHA(struct Hook *,hook,A0),AROS_UFHA(APTR,object,A2),AROS_UFHA(struct net_error_msg *,msg,A1)) {
+ AROS_USERFUNC_INIT
+ (void)hook;(void)object;
+ if(msg->action==1){Forbid();struct net_task *t=net_task_self();if(t)t->error=msg->code;Permit();}
+ AROS_USERFUNC_EXIT
+}
+/* The error of the calling task's last call, which failed. */
+static int net_errno(struct Library *b) {
+ LONG code;
+ Forbid();
+ if(b==net_shared.base){struct net_task *t=net_task_self();code=t?t->error:0;if(t)t->error=0;Permit();}
+ else{Permit();code=bs_errno(b);}
+ return code>0?(int)code:NET_EIO;
+}
+/* A new base, whose waits end with THREAD_KICK too, so that a thread that waits for the network does not
+   hold up the end of the program. */
+static struct Library *net_open(void) {
+ struct Library *b=OpenLibrary((CONST_STRPTR)"bsdsocket.library",3);
+ if(b){struct TagItem tags[]={{NET_TAG_SET(NET_BREAKMASK),SIGBREAKF_CTRL_C|THREAD_KICK},{TAG_DONE,0}};(void)bs_tags(b,tags);}
+ return b;
+}
+/* The base for the calling task, opened on first use. *err is 0, NET_EINTR when the program is ending, or
+   NET_NO_STACK when the library cannot be opened. */
+static struct net_table *net_base(int *err) {
+ *err=0;
+ if(exit_requested){*err=NET_EINTR;return NULL;}
+ Forbid();net_init();
+ struct net_task *t=net_task_self();
+ if(t&&net_shared.base){Permit();return &net_shared;}
+ if(t&&t->own.base){Permit();net_sweep(t->own.base);return &t->own;}
+ Permit();
+ if(!t){
+  t=(struct net_task *)AllocVec(sizeof(*t),MEMF_PUBLIC|MEMF_CLEAR);
+  if(!t){*err=NET_ENOMEM;return NULL;}
+  t->task=FindTask(NULL);
+  Forbid();AddTail((struct List *)&net_tasks,(struct Node *)&t->node);
+  int shared=net_shared.base!=NULL;Permit();
+  if(shared)return &net_shared;
+ }
+ struct Library *b=net_open();
+ if(!b){*err=NET_NO_STACK;return NULL;}
+ /* The hook comes first: from the moment the base is shared, any task can fail on it. */
+ net_error_hook.h_Entry=(APTR)net_error_entry;
+ struct TagItem share[]={{NET_TAG_SET(NET_ERROR_HOOK),(IPTR)&net_error_hook},{NET_TAG_SET(NET_CAN_SHARE_LIBRARY_BASES),1},{TAG_DONE,0}};
+ if(bs_tags(b,share)==0){
+  /* Two threads can get here at once: the first base is the program's. */
+  Forbid();
+  struct Library *spare=net_shared.base?b:NULL;
+  if(!spare)net_shared.base=b;
+  Permit();
+  if(spare)CloseLibrary(spare);
+  return &net_shared;
+ }
+ t->own.base=b;
+ return &t->own;
+}
+/* Called by the ending task: closes its sockets and its base. The main task ends last and closes the
+   shared base, with every socket on it. */
 static void net_task_end(void) {
  struct Task *me=FindTask(NULL);
- struct Library *b=NULL;struct net_base *rec=NULL;
+ struct Library *b=NULL,*shared=NULL;
  Forbid();
- if(net_ready){
-  for(struct MinNode *n=net_bases.mlh_Head;n->mln_Succ;n=n->mln_Succ)
-   if(((struct net_base *)n)->task==me){rec=(struct net_base *)n;break;}
-  if(rec){b=rec->base;Remove((struct Node *)&rec->node);}
-  for(struct MinNode *n=net_socks.mlh_Head,*next;n->mln_Succ;n=next){
-   next=n->mln_Succ;
-   if(((struct net_sock *)n)->task==me){Remove((struct Node *)n);FreeVec(n);}
-  }
+ struct net_task *t=net_task_self();
+ if(t){b=t->own.base;Remove((struct Node *)&t->node);}
+ int last=owner_is_current();
+ if(last){shared=net_shared.base;net_shared.base=NULL;net_shared.low=0;net_shared.making=0;}
+ if(net_ready)for(struct MinNode *n=net_socks.mlh_Head,*next;n->mln_Succ;n=next){
+  struct Task *of=((struct net_sock *)n)->task;
+  next=n->mln_Succ;
+  if(of==me||(last&&!of)){Remove((struct Node *)n);FreeVec(n);}
  }
  Permit();
  if(b)CloseLibrary(b);
- if(rec)FreeVec(rec);
+ if(shared)CloseLibrary(shared);
+ if(t)FreeVec(t);
 }
-static struct net_sock *net_sock_new(int fd) {
+/* Reserves a number for a new socket. Returns 0 when the base has none left (see above). */
+static int net_reserve(struct net_table *t) {
+ Forbid();
+ int used=t->making;
+ if(t->low)for(struct MinNode *n=net_socks.mlh_Head;n->mln_Succ;n=n->mln_Succ)
+  if(((struct net_sock *)n)->table==t)used++;
+ int ok=!t->low||used<NET_NUMBERS;
+ if(ok)t->making++;
+ Permit();
+ return ok;
+}
+static void net_unreserve(struct net_table *t) {Forbid();t->making--;Permit();}
+/* The record of a new socket, in the place of its reservation. Returns its handle, or a negative errno. */
+static int64_t net_sock_new(struct net_table *t,int fd) {
  struct net_sock *s=(struct net_sock *)AllocVec(sizeof(*s),MEMF_PUBLIC|MEMF_CLEAR);
- if(!s)return NULL;
- s->task=FindTask(NULL);s->fd=fd;
- Forbid();net_init();s->handle=net_next_handle++;AddTail((struct List *)&net_socks,(struct Node *)&s->node);Permit();
- return s;
+ if(!s){bs_close(t->base,fd);net_unreserve(t);return -NET_ENOMEM;}
+ s->task=t==&net_shared?NULL:FindTask(NULL);s->table=t;s->fd=fd;
+ Forbid();
+ if(fd<3)t->low=1;   /* fd.library keeps 0 to 2 for the standard streams */
+ int64_t handle=s->handle=net_next_handle++;
+ AddTail((struct List *)&net_socks,(struct Node *)&s->node);t->making--;
+ Permit();
+ return handle;
 }
 /* The socket of a handle for the calling task. Returns NULL with *err set: NET_EBADF, or NET_FOREIGN when
-   another task made it. */
+   only another task can use it. */
 static struct net_sock *net_sock_find(int64_t h,int *err) {
  struct Task *me=FindTask(NULL);
  struct net_sock *found=NULL;
@@ -655,63 +750,70 @@ static struct net_sock *net_sock_find(int64_t h,int *err) {
   if(((struct net_sock *)n)->handle==h){found=(struct net_sock *)n;break;}
  Permit();
  if(!found||found->closing){*err=NET_EBADF;return NULL;}
- if(found->task!=me){*err=NET_FOREIGN;return NULL;}
+ if(found->task&&found->task!=me){*err=NET_FOREIGN;return NULL;}
  *err=0;return found;
 }
 /* Waits until the socket can be read or written. Returns 1 when ready, 0 on timeout, a negative errno on
    failure. A negative timeout waits without end. */
 static int net_wait(struct Library *b,int fd,int for_write,int64_t timeout_ms) {
- if(fd<0||fd>=256)return -NET_EMFILE;
- net_fdset set;for(int i=0;i<8;i++)set.bits[i]=0;
+ if(fd<0||fd>=NET_MAX_FD)return -NET_EMFILE;
+ net_fdset set;for(int i=0;i<NET_MAX_FD/32;i++)set.bits[i]=0;
  set.bits[fd>>5]|=1UL<<(fd&31);
  struct net_timeval tv;struct net_timeval *tp=NULL;
  if(timeout_ms>=0){tv.sec=(int32_t)(timeout_ms/1000);tv.usec=(int32_t)((timeout_ms%1000)*1000);tp=&tv;}
  int r=bs_select(b,fd+1,for_write?NULL:&set,for_write?&set:NULL,NULL,tp,NULL);
- if(r<0)return -(int)bs_errno(b);
+ if(r<0)return -net_errno(b);
  return r>0?1:0;
 }
 #define NET_ENTER(h,s,b) int e_=0;struct net_sock *s=net_sock_find((h),&e_);if(!s)return -e_;\
- struct Library *b=net_base(&e_);if(!b)return -e_;
+struct net_table *t_=net_base(&e_);if(!t_)return -e_;\
+ struct Library *b=t_->base;
+/* A wait before a call shows only that the call would not have waited: on the shared base another thread can
+   be faster. So the call itself must not wait after it, and NET_TAKEN asks the caller to start again. */
+#define NET_AFTER_WAIT(flags) (timeout_ms>=0&&t_==&net_shared?(flags)|NET_MSG_DONTWAIT:(flags))
+#define NET_COUNT(r) do{if((r)>=0)return (r);int c_=net_errno(b);return -(int64_t)(c_==NET_EAGAIN&&NET_AFTER_WAIT(0)?NET_TAKEN:c_);}while(0)
 /* 0 when sockets can be used (a stack is running), else NET_NO_STACK. */
 int sdk_net_probe(void) {int e=0;return net_base(&e)?0:e;}
 /* A new socket: its handle (greater than 0), or a negative errno. */
 int64_t sdk_net_socket(int domain,int type) {
- int e=0;struct Library *b=net_base(&e);if(!b)return -e;
- int fd=bs_socket(b,domain,type,0);if(fd<0)return -(int64_t)bs_errno(b);
- struct net_sock *s=net_sock_new(fd);if(!s){bs_close(b,fd);return -NET_ENOMEM;}
- return s->handle;
+ int e=0;struct net_table *t=net_base(&e);if(!t)return -e;
+ if(!net_reserve(t))return -NET_EMFILE;
+ int fd=bs_socket(t->base,domain,type,0);
+ if(fd<0){e=net_errno(t->base);net_unreserve(t);return -e;}
+ return net_sock_new(t,fd);
 }
 int sdk_net_close(int64_t h) {
- struct Task *me=FindTask(NULL);struct net_sock *s=NULL;
+ struct Task *me=FindTask(NULL);struct net_sock *s=NULL;struct Library *b=NULL;
  Forbid();
  if(net_ready)for(struct MinNode *n=net_socks.mlh_Head;n->mln_Succ;n=n->mln_Succ)
   if(((struct net_sock *)n)->handle==h){s=(struct net_sock *)n;break;}
- if(s&&s->task!=me){s->closing=1;s=NULL;}   /* made by another task: its base closes it when that task ends */
- if(s)Remove((struct Node *)&s->node);
+ if(s&&s->task&&s->task!=me){s->closing=1;s=NULL;}   /* its base closes it, at the latest when that task ends */
+ if(s)b=s->table->base;
  Permit();
  if(!s)return 0;
- int e=0;struct Library *b=net_base(&e);
- if(b)bs_close(b,s->fd);
+ bs_close(b,s->fd);
+ Forbid();Remove((struct Node *)&s->node);Permit();   /* only now is its number free */
  FreeVec(s);return 0;
 }
-int sdk_net_bind(int64_t h,const void *addr,int len) {NET_ENTER(h,s,b) return bs_bind(b,s->fd,addr,len)<0?-(int)bs_errno(b):0;}
-int sdk_net_listen(int64_t h,int backlog) {NET_ENTER(h,s,b) return bs_listen(b,s->fd,backlog)<0?-(int)bs_errno(b):0;}
+int sdk_net_bind(int64_t h,const void *addr,int len) {NET_ENTER(h,s,b) return bs_bind(b,s->fd,addr,len)<0?-net_errno(b):0;}
+int sdk_net_listen(int64_t h,int backlog) {NET_ENTER(h,s,b) return bs_listen(b,s->fd,backlog)<0?-net_errno(b):0;}
 /* Accepts a connection: the new socket's handle, or a negative errno. */
 int64_t sdk_net_accept(int64_t h,void *addr,int *len,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,0,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int fd=bs_accept(b,s->fd,addr,len);if(fd<0)return -(int64_t)bs_errno(b);
- struct net_sock *n=net_sock_new(fd);if(!n){bs_close(b,fd);return -NET_ENOMEM;}
- return n->handle;
+ if(!net_reserve(t_))return -NET_EMFILE;
+ int fd=bs_accept(b,s->fd,addr,len);
+ if(fd<0){int e=net_errno(b);net_unreserve(t_);return -e;}
+ return net_sock_new(t_,fd);
 }
 int sdk_net_connect(int64_t h,const void *addr,int len,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
- if(timeout_ms<0)return bs_connect(b,s->fd,addr,len)<0?-(int)bs_errno(b):0;
+ if(timeout_ms<0)return bs_connect(b,s->fd,addr,len)<0?-net_errno(b):0;
  long on=1,off=0;
  bs_ioctl(b,s->fd,NET_FIONBIO,&on);
  int r=bs_connect(b,s->fd,addr,len);int result=0;
  if(r<0){
-  int err=(int)bs_errno(b);
+  int err=net_errno(b);
   if(err!=NET_EINPROGRESS)result=-err;
   else{
    int w=net_wait(b,s->fd,1,timeout_ms);
@@ -726,51 +828,59 @@ int sdk_net_connect(int64_t h,const void *addr,int len,int64_t timeout_ms) {
 int64_t sdk_net_send(int64_t h,const void *data,size_t n,int flags,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,1,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int r=bs_send(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),flags);
- return r<0?-(int64_t)bs_errno(b):r;
+ int r=bs_send(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags));
+ NET_COUNT(r);
 }
 int64_t sdk_net_recv(int64_t h,void *data,size_t n,int flags,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,0,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int r=bs_recv(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),flags);
- return r<0?-(int64_t)bs_errno(b):r;
+ int r=bs_recv(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags));
+ NET_COUNT(r);
 }
 int64_t sdk_net_sendto(int64_t h,const void *data,size_t n,int flags,const void *addr,int len,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,1,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int r=bs_sendto(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),flags,addr,len);
- return r<0?-(int64_t)bs_errno(b):r;
+ int r=bs_sendto(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags),addr,len);
+ NET_COUNT(r);
 }
 int64_t sdk_net_recvfrom(int64_t h,void *data,size_t n,int flags,void *addr,int *len,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,0,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int r=bs_recvfrom(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),flags,addr,len);
- return r<0?-(int64_t)bs_errno(b):r;
+ int r=bs_recvfrom(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags),addr,len);
+ NET_COUNT(r);
 }
 int sdk_net_sockname(int64_t h,int peer,void *addr,int *len) {
  NET_ENTER(h,s,b)
  int r=peer?bs_getpeername(b,s->fd,addr,len):bs_getsockname(b,s->fd,addr,len);
- return r<0?-(int)bs_errno(b):0;
+ return r<0?-net_errno(b):0;
 }
-int sdk_net_shutdown(int64_t h,int how) {NET_ENTER(h,s,b) return bs_shutdown(b,s->fd,how)<0?-(int)bs_errno(b):0;}
+int sdk_net_shutdown(int64_t h,int how) {NET_ENTER(h,s,b) return bs_shutdown(b,s->fd,how)<0?-net_errno(b):0;}
 int sdk_net_setsockopt(int64_t h,int level,int option,const void *value,int len) {
- NET_ENTER(h,s,b) return bs_setsockopt(b,s->fd,level,option,(void *)value,len)<0?-(int)bs_errno(b):0;
+ NET_ENTER(h,s,b) return bs_setsockopt(b,s->fd,level,option,(void *)value,len)<0?-net_errno(b):0;
 }
 int sdk_net_getsockopt(int64_t h,int level,int option,void *value,int *len) {
- NET_ENTER(h,s,b) return bs_getsockopt(b,s->fd,level,option,value,len)<0?-(int)bs_errno(b):0;
+ NET_ENTER(h,s,b) return bs_getsockopt(b,s->fd,level,option,value,len)<0?-net_errno(b):0;
 }
 int sdk_net_nonblocking(int64_t h,int on) {
- NET_ENTER(h,s,b) long v=on?1:0;return bs_ioctl(b,s->fd,NET_FIONBIO,&v)<0?-(int)bs_errno(b):0;
+ NET_ENTER(h,s,b) long v=on?1:0;return bs_ioctl(b,s->fd,NET_FIONBIO,&v)<0?-net_errno(b):0;
 }
 /* Looks a host name up: stores up to `max` IPv4 addresses (4 bytes each, network order) and returns their
    count, 0 when the name is unknown, or a negative errno. */
 int sdk_net_resolve(const char *name,uint8_t *out,int max) {
- int e=0;struct Library *b=net_base(&e);if(!b)return -e;
- struct net_hostent *h=bs_gethostbyname(b,name);
- if(!h||h->type!=NET_AF_INET||h->length!=4||!h->addrs)return 0;
+ int e=0;struct net_table *t=net_base(&e);if(!t)return -e;
+ /* The stack asks name servers through a socket of the same base: with none left, through a base of its own. */
+ int reserved=net_reserve(t);
+ struct Library *b=reserved?t->base:net_open();if(!b)return -NET_EMFILE;
  int n=0;
- for(char **a=h->addrs;*a&&n<max;a++,n++){for(int i=0;i<4;i++)out[n*4+i]=(uint8_t)(*a)[i];}
- return n;
+ static struct SignalSemaphore lock;static int lock_ready;
+ int locked=b==net_shared.base;   /* the answer lies in the base until its next lookup */
+ if(locked){Forbid();if(!lock_ready){InitSemaphore(&lock);lock_ready=1;}Permit();ObtainSemaphore(&lock);}
+ struct net_hostent *h=bs_gethostbyname(b,name);
+ if(h&&h->type==NET_AF_INET&&h->length==4&&h->addrs)
+  for(char **a=h->addrs;*a&&n<max;a++,n++){for(int i=0;i<4;i++)out[n*4+i]=(uint8_t)(*a)[i];}
+ if(locked)ReleaseSemaphore(&lock);
+ if(reserved)net_unreserve(t);else CloseLibrary(b);
+ return n==0&&exit_requested?-NET_EINTR:n;
 }
 
 /* The C library keeps one errno for all tasks of a program, and a call can set it and then wait

@@ -33,7 +33,7 @@ subsystem on the `unsupported` fallback:
 | `sys/sync` | AROS uses the futex implementations of `Mutex`, `Condvar`, `RwLock`, `Once` and the thread parker, on a new `futex/aros.rs` that calls the bridge's futex on Exec signals |
 | `sys/thread_local` | Key-based thread-locals (`os`) on a new `key/aros.rs` over task storage slots; destructors run when a thread ends, as on Xous |
 | `sys/process` | New `aros.rs`: `Command` over the bridge function `sdk_proc_run`, which loads the program with `LoadSeg` and starts it with `CreateNewProc` (the arguments in `NP_Arguments`, no shell), waits until the process has gone and returns its return code through `NP_ExitCode`. Each child is run by a thread of `std`, which sets the child's current directory and DOS variables first. `Stdio::piped()` is a file in `T:`; `kill` and `env_clear` are `Unsupported` |
-| `sys/net` | New `connection/aros.rs`: `TcpStream`, `TcpListener`, `UdpSocket` and name lookup on `bsdsocket.library` through the bridge functions `sdk_net_*`. The bridge opens a library base for each task that uses sockets, on first use, and closes it when the task ends, so a socket can be used only by the thread that made it (another thread gets `Unsupported`). Timeouts and `connect_timeout` are waits with `WaitSelect`. Without a running stack the first call returns `Unsupported` and nothing waits. `try_clone`, `set_linger`, `set_only_v6` and the multicast options are `Unsupported` |
+| `sys/net` | New `connection/aros.rs`: `TcpStream`, `TcpListener`, `UdpSocket` and name lookup on `bsdsocket.library` through the bridge functions `sdk_net_*`. Where the stack can share a library base among the tasks of a program (`SBTC_CAN_SHARE_LIBRARY_BASES`), the bridge opens one base and every thread can use every socket. Otherwise it opens a base for each task that uses sockets, on first use, and closes it when the task ends, and another thread gets `Unsupported`. A base that numbers its sockets from 0 gets at most 32 of them, because the stack would give out a number twice. A wait ends when the program ends. Timeouts and `connect_timeout` are waits with `WaitSelect`. Without a running stack the first call returns `Unsupported` and nothing waits. `try_clone` makes a second handle to the same socket. `set_linger`, `set_only_v6` and the multicast options are `Unsupported` |
 | `build.rs` | AROS is on the list of known platforms, so a crate that uses `std` needs no `#![feature(restricted_std)]`; a crate that declares it still builds |
 
 ## Reproduce
@@ -45,7 +45,7 @@ set -eu
 repo=$(pwd -P)
 work=$(mktemp -d)
 cp -R "$(rustc +0.2.0 --print sysroot)/lib/rustlib/src/rust" "$work/rust"
-echo "bf06a183353d2fb594ccd0aef1df3481adcb4683ca5f8293b5ced7e5ef6f4c63  host/std-aros/std-aros.patch" | shasum -a 256 -c
+echo "1502073835c586361b70a108a9aa91a4c0ca3c184d1f8b71ff378e18b34c56c7  host/std-aros/std-aros.patch" | shasum -a 256 -c
 patch -p1 -d "$work/rust" < host/std-aros/std-aros.patch
 ```
 
