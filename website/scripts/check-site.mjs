@@ -18,6 +18,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 
 const websiteRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -47,19 +48,36 @@ if (!existsSync(dist)) {
 
 /* ---------- load pages ---------- */
 
+// A parsed document takes several megabytes, and the site has about a thousand pages. So each
+// page is parsed, checked and dropped, and only what the link check needs is kept: its ids and
+// the targets of its links.
 const pages = new Map();
-for (const file of walk(dist, (candidate) => candidate.endsWith('.html'))) {
-  const relative = path.relative(dist, file).split(path.sep).join('/');
-  const url = relative === 'index.html' ? '/' : `/${relative.replace(/index\.html$/, '')}`;
-  pages.set(url, new JSDOM(readFileSync(file, 'utf8')).window.document);
-}
-const redirects = new Set([...pages].filter(([, document]) => document.querySelector('meta[http-equiv="refresh"]')).map(([url]) => url));
+const redirects = new Set();
+const titles = new Map();
+const load = (url, document) => {
+  if (document.querySelector('meta[http-equiv="refresh"]')) redirects.add(url);
+  checkStructure(url, document);
+  pages.set(url, {
+    ids: new Set([...document.querySelectorAll('[id]')].map((element) => element.id)),
+    links: [...document.querySelectorAll('a[href]')].map((anchor) => anchor.getAttribute('href').trim()),
+  });
+};
+const loadPages = async () => {
+  for (const file of walk(dist, (candidate) => candidate.endsWith('.html'))) {
+    const relative = path.relative(dist, file).split(path.sep).join('/');
+    const url = relative === 'index.html' ? '/' : `/${relative.replace(/index\.html$/, '')}`;
+    const { window } = new JSDOM(readFileSync(file, 'utf8'));
+    load(url, window.document);
+    window.close();
+    // jsdom holds nodes through weak references, which keep them alive until the current turn ends.
+    await nextTurn();
+  }
+};
 
 /* ---------- page structure and metadata ---------- */
 
-const titles = new Map();
-for (const [url, document] of pages) {
-  if (url === '/404.html' || redirects.has(url)) continue;
+const checkStructure = (url, document) => {
+  if (url === '/404.html' || redirects.has(url)) return;
   const label = url;
   const title = document.title?.trim();
   if (!title) fail('metadata', `${label}: empty <title>`);
@@ -90,22 +108,21 @@ for (const [url, document] of pages) {
       fail('accessibility', `${label}: link with no accessible name (${link.getAttribute('href')})`);
     }
   }
-}
+};
+await loadPages();
 for (const [title, urls] of titles) {
   if (urls.length > 1) fail('metadata', `duplicate title "${title}" on ${urls.slice(0, 3).join(', ')}${urls.length > 3 ? ` and ${urls.length - 3} more` : ''}`);
 }
 
 /* ---------- links and anchors ---------- */
 
-const idsOf = new Map([...pages].map(([url, document]) => [url, new Set([...document.querySelectorAll('[id]')].map((element) => element.id))]));
 const brokenTargets = new Map();
 const brokenAnchors = new Map();
 const external = new Set();
 let linkCount = 0;
-for (const [url, document] of pages) {
+for (const [url, { links }] of pages) {
   if (redirects.has(url)) continue;
-  for (const anchor of document.querySelectorAll('a[href]')) {
-    const href = anchor.getAttribute('href').trim();
+  for (const href of links) {
     linkCount += 1;
     if (!href || /^(mailto:|tel:|javascript:)/.test(href)) continue;
     if (href.startsWith(SITE)) { fail('links', `${url}: absolute link to this site (${href}); use a root-relative path`); continue; }
@@ -132,7 +149,7 @@ for (const [url, document] of pages) {
       continue;
     }
     if (fragment && isPage) {
-      const ids = idsOf.get(pages.has(target) ? target : withSlash);
+      const { ids } = pages.get(pages.has(target) ? target : withSlash);
       if (!ids.has(decodeURIComponent(fragment))) brokenAnchors.set(`${target}#${fragment}`, [...(brokenAnchors.get(`${target}#${fragment}`) || []), url]);
     }
   }
