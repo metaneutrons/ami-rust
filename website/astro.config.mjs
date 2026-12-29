@@ -78,6 +78,8 @@ export default defineConfig({
                 { label: 'aros-clipboard', link: '/api/aros-clipboard/' },
                 { label: 'aros-cybergraphics', link: '/api/aros-cybergraphics/' },
                 { label: 'aros-font', link: '/api/aros-font/' },
+                { label: 'aros-rexx', link: '/api/aros-rexx/' },
+                { label: 'aros-commodities', link: '/api/aros-commodities/' },
                 { label: 'aros-sys', link: '/api/aros-sys/' },
                 { label: 'aros-mui-sys', link: '/api/aros-mui-sys/' },
                 { label: 'aros-native-build', link: '/api/aros-native-build/' },

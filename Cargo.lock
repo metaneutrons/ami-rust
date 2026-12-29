@@ -30,6 +30,7 @@ dependencies = [
  "aros",
  "aros-asl",
  "aros-clipboard",
+ "aros-commodities",
  "aros-cybergraphics",
  "aros-font",
  "aros-graphics",
@@ -37,6 +38,7 @@ dependencies = [
  "aros-intuition",
  "aros-locale",
  "aros-native-build",
+ "aros-rexx",
  "aros-sys",
  "aros-timer",
  "aros-workbench",
@@ -72,6 +74,14 @@ name = "aros-clipboard"
 version = "0.4.0"
 dependencies = [
  "aros",
+]
+
+[[package]]
+name = "aros-commodities"
+version = "0.4.0"
+dependencies = [
+ "aros",
+ "aros-sys",
 ]
 
 [[package]]
@@ -159,6 +169,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+]
+
+[[package]]
+name = "aros-rexx"
+version = "0.4.0"
+dependencies = [
+ "aros",
+ "aros-sys",
 ]
 
 [[package]]

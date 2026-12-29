@@ -13,6 +13,9 @@
 #include <intuition/screens.h>
 #include <dos/dosextens.h>
 #include <intuition/classes.h>
+#include <rexx/storage.h>
+#include <libraries/commodities.h>
+#include <devices/inputevent.h>
 #include <proto/exec.h>
 #include <proto/dos.h>
 #ifndef AMI_RUST_ABI11
@@ -49,6 +52,9 @@
 #define KIND_WBPORT 16UL
 #define KIND_WBOBJ 17UL
 #define KIND_OBJECT 18UL
+#define KIND_REXX_HOST 19UL
+#define KIND_REXX_CALL 20UL
+#define KIND_BROKER 21UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -95,6 +101,12 @@ struct LocaleSlot { uint64_t token;int kind;void *base;void *object; };
 /* An object of a library that one call with the object as its only argument
    gives back; the kind selects the call. */
 struct ObjectSlot { uint64_t token;int kind;void *base;void *object; };
+/* A public ARexx port with the message the program is working on. */
+struct RexxHostSlot { uint64_t token;void *base;struct MsgPort *port;struct RexxMsg *current;char name[SDK_REXX_NAME_MAX+1]; };
+/* A message sent to an ARexx host, with the port for its reply. */
+struct RexxCallSlot { uint64_t token;void *base;struct MsgPort *port;struct RexxMsg *message;int done; };
+/* A broker of commodities.library with the port for its messages. */
+struct BrokerSlot { uint64_t token;void *base;struct MsgPort *port;CxObj *broker; };
 /* A disk object from icon.library. The bridge can replace its default tool and
    tool types with copies it owns; it puts the originals back before the
    library frees the object. */
@@ -114,7 +126,7 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -1850,26 +1862,326 @@ int sdk_gfx_font_info(const void *font,SdkFontInfo *out) {
  return 0;
 }
 
+/* A record that needs a library after the program may have closed it opens the
+   library once more. */
+static void *library_hold(void *base) {return base?OpenLibrary((CONST_STRPTR)((struct Library *)base)->lib_Node.ln_Name,0):NULL;}
+static void library_let(void *base) {CloseLibrary((struct Library *)base);}
+
 /* Library objects that a single one-argument call gives back. */
 static const unsigned object_vectors[]={[SDK_OBJECT_FONT]=GFX_CLOSE_FONT_VECTOR};
 uint64_t sdk_object_register(uint64_t key,int32_t kind,void *base,void *object,SdkError *e) {
  if(own(key,e))return 0;
  if(!base || !object || kind<0 || (size_t)kind>=sizeof(object_vectors)/sizeof(*object_vectors)){refuse(e,2,0);return 0;}
  struct ObjectSlot *slot=(struct ObjectSlot *)record_new(&objects,KIND_OBJECT,sizeof(*slot),e);if(!slot)return 0;
- slot->kind=kind;slot->base=base;slot->object=object;++object_count;return slot->token;
+ slot->base=library_hold(base);
+ if(!slot->base){record_release(&objects,slot,sizeof(*slot));refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ slot->kind=kind;slot->object=object;++object_count;return slot->token;
 }
 /* Forgets the object; the caller gives it back. */
 int sdk_object_release(uint64_t key,uint64_t token,SdkError *e) {
  if(own(key,e))return -1;
  struct ObjectSlot *slot=(struct ObjectSlot *)record_find(&objects,token,KIND_OBJECT);
  if(!slot)return refuse(e,5,0);
- record_release(&objects,slot,sizeof(*slot));--object_count;return 0;
+ library_let(slot->base);record_release(&objects,slot,sizeof(*slot));--object_count;return 0;
 }
 size_t sdk_object_count(void) {return object_count;}
 static void object_free_registered(struct ObjectSlot *slot) {
  int kind=slot->kind;void *base=slot->base,*object=slot->object;
  record_release(&objects,slot,sizeof(*slot));--object_count;
- lib_call1(base,object_vectors[kind],object);
+ lib_call1(base,object_vectors[kind],object);library_let(base);
+}
+
+/* A library call with up to three register arguments and a result. */
+static void *lib_calln(void *base,unsigned vector,unsigned count,void *a,void *b,void *c) {
+ void *function=((void **)base)[-(long)vector];
+#ifdef AMI_RUST_ABI11
+ register void *r10 __asm__("r10")=base;
+ (void)count;
+ __asm__ volatile(
+  "pushq %%r12\n\t"
+  "subq $136,%%rsp\n\t"
+  "movq %%r10,%%r12\n\t"
+  "callq *%%rax\n\t"
+  "addq $136,%%rsp\n\t"
+  "popq %%r12\n\t"
+  : "+a"(function),"+D"(a),"+S"(b),"+d"(c),"+r"(r10)
+  :
+  : "rcx","r8","r9","r11","memory","cc");
+ return function;
+#else
+ if(count==1)return ((void *(*)(void *,void *))function)(a,base);
+ if(count==2)return ((void *(*)(void *,void *,void *))function)(a,b,base);
+ return ((void *(*)(void *,void *,void *,void *))function)(a,b,c,base);
+#endif
+}
+
+/* ARexx messages. A message belongs to its sender, and so does every argument
+   string in it; the string a host puts into the reply goes to the sender. */
+#define REXX_CREATE_ARGSTRING_VECTOR 21
+#define REXX_DELETE_ARGSTRING_VECTOR 22
+#define REXX_LENGTH_ARGSTRING_VECTOR 23
+#define REXX_CREATE_MESSAGE_VECTOR 24
+#define REXX_DELETE_MESSAGE_VECTOR 25
+#define REXX_IS_MESSAGE_VECTOR 28
+#define REXX_ARGUMENTS 16
+_Static_assert(sizeof(((struct RexxMsg *)0)->rm_Args)/sizeof(IPTR)==REXX_ARGUMENTS,"ARexx argument count");
+_Static_assert(SDK_REXX_ARGUMENTS==REXX_ARGUMENTS,"ARexx argument count of the bridge");
+static void *rexx_string(void *base,const uint8_t *text,size_t length) {
+ return lib_calln(base,REXX_CREATE_ARGSTRING_VECTOR,2,(void *)(length?text:(const uint8_t *)""),(void *)(uintptr_t)length,NULL);
+}
+static size_t rexx_length(void *base,void *string) {
+ return string?(uint32_t)(uintptr_t)lib_calln(base,REXX_LENGTH_ARGSTRING_VECTOR,1,string,NULL,NULL):0;
+}
+static void rexx_string_free(void *base,void *string) {if(string)lib_call1(base,REXX_DELETE_ARGSTRING_VECTOR,string);}
+static struct RexxHostSlot *rexx_host_find(uint64_t token) {return (struct RexxHostSlot *)record_find(&rexxhosts,token,KIND_REXX_HOST);}
+static struct RexxCallSlot *rexx_call_find(uint64_t token) {return (struct RexxCallSlot *)record_find(&rexxcalls,token,KIND_REXX_CALL);}
+uint64_t sdk_rexx_host_new(uint64_t key,void *base,const uint8_t *name,size_t length,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!base || !name || !length || length>SDK_REXX_NAME_MAX){refuse(e,2,0);return 0;}
+ struct RexxHostSlot *slot=(struct RexxHostSlot *)record_new(&rexxhosts,KIND_REXX_HOST,sizeof(*slot),e);if(!slot)return 0;
+ memcpy(slot->name,name,length);slot->base=library_hold(base);
+ slot->port=slot->base?CreateMsgPort():NULL;
+ if(!slot->port){if(slot->base)library_let(slot->base);record_release(&rexxhosts,slot,sizeof(*slot));refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ Forbid();
+ int taken=FindPort((CONST_STRPTR)slot->name)!=NULL;
+ if(!taken){slot->port->mp_Node.ln_Name=(char *)slot->name;AddPort(slot->port);}
+ Permit();
+ if(taken){DeleteMsgPort(slot->port);library_let(slot->base);record_release(&rexxhosts,slot,sizeof(*slot));refuse(e,1,ERROR_OBJECT_EXISTS);return 0;}
+ ++object_count;return slot->token;
+}
+uint32_t sdk_rexx_host_mask(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct RexxHostSlot *slot=rexx_host_find(token);return slot?(1UL<<slot->port->mp_SigBit):0;
+}
+/* Answers the current message. The result string is only made when the sender
+   asked for one and the return code is 0; otherwise the second result is the
+   secondary code. Without memory for the string the sender gets an error. */
+static int rexx_answer(struct RexxHostSlot *slot,int32_t code,int64_t secondary,const uint8_t *result,size_t length) {
+ struct RexxMsg *message=slot->current;int status=0;
+ slot->current=NULL;
+ message->rm_Result1=code;message->rm_Result2=code?(IPTR)secondary:0;
+ if(!code && result && (message->rm_Action&RXFF_RESULT)){
+  void *string=rexx_string(slot->base,result,length);
+  if(string)message->rm_Result2=(IPTR)string;
+  else{message->rm_Result1=RETURN_FAIL;message->rm_Result2=ERROR_NO_FREE_STORE;status=-1;}
+ }
+ ReplyMsg(&message->rm_Node);return status;
+}
+/* Returns 1 and fills the command, which stays valid until it is answered, or
+   0 if none is waiting. A command that was never answered fails first. */
+int sdk_rexx_host_next(uint64_t key,uint64_t token,SdkRexxCommand *out,SdkError *e) {
+ if(own(key,e))return -1;
+ struct RexxHostSlot *slot=rexx_host_find(token);if(!slot || !out)return refuse(e,5,0);
+ if(slot->current)rexx_answer(slot,RETURN_FAIL,0,NULL,0);
+ struct Message *received;
+ while((received=GetMsg(slot->port))){
+  struct RexxMsg *message=(struct RexxMsg *)received;
+  if(!(uint16_t)(uintptr_t)lib_calln(slot->base,REXX_IS_MESSAGE_VECTOR,1,message,NULL,NULL)){ReplyMsg(received);continue;}
+  slot->current=message;
+  ULONG action=(ULONG)message->rm_Action,code=action&RXCODEMASK;
+  if((code!=RXCOMM && code!=RXFUNC) || !message->rm_Args[0]){rexx_answer(slot,RETURN_ERROR,0,NULL,0);continue;}
+  memset(out,0,sizeof(*out));
+  out->function=code==RXFUNC;out->wants_result=(action&RXFF_RESULT)!=0;
+  out->count=out->function?(action&RXARGMASK)+1:1;
+  for(uint32_t i=0;i<out->count;i++){
+   out->arguments[i]=(const uint8_t *)message->rm_Args[i];
+   out->lengths[i]=rexx_length(slot->base,(void *)message->rm_Args[i]);
+  }
+  return 1;
+ }
+ return 0;
+}
+int sdk_rexx_host_reply(uint64_t key,uint64_t token,int32_t code,int64_t secondary,const uint8_t *result,size_t length,SdkError *e) {
+ if(own(key,e))return -1;
+ struct RexxHostSlot *slot=rexx_host_find(token);if(!slot || !slot->current)return refuse(e,5,0);
+ if(length>SDK_REXX_STRING_MAX){rexx_answer(slot,RETURN_FAIL,0,NULL,0);return refuse(e,2,0);}
+ return rexx_answer(slot,code,secondary,result,length)?refuse(e,1,ERROR_NO_FREE_STORE):0;
+}
+static void rexx_host_release(struct RexxHostSlot *slot) {
+ struct MsgPort *port=slot->port;struct Message *received;
+ RemPort(port);
+ if(slot->current)rexx_answer(slot,RETURN_FAIL,0,NULL,0);
+ while((received=GetMsg(port))){
+  if((uint16_t)(uintptr_t)lib_calln(slot->base,REXX_IS_MESSAGE_VECTOR,1,received,NULL,NULL)){slot->current=(struct RexxMsg *)received;rexx_answer(slot,RETURN_FAIL,0,NULL,0);}
+  else ReplyMsg(received);
+ }
+ DeleteMsgPort(port);library_let(slot->base);
+ record_release(&rexxhosts,slot,sizeof(*slot));--object_count;
+}
+int sdk_rexx_host_drop(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct RexxHostSlot *slot=rexx_host_find(token);if(!slot)return refuse(e,5,0);
+ rexx_host_release(slot);return 0;
+}
+static void rexx_message_free(void *base,struct RexxMsg *message) {
+ rexx_string_free(base,(void *)message->rm_Args[0]);rexx_string_free(base,message->rm_CommAddr);
+ lib_call1(base,REXX_DELETE_MESSAGE_VECTOR,message);
+}
+uint64_t sdk_rexx_call_start(uint64_t key,void *base,const uint8_t *host,const uint8_t *text,size_t length,const uint8_t *address,size_t address_length,uint32_t flags,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!base || !byte_name(host) || !text || length>SDK_REXX_STRING_MAX || address_length>SDK_REXX_NAME_MAX || (flags&~SDK_REXX_PROGRAM_TEXT)){refuse(e,2,0);return 0;}
+ struct RexxCallSlot *slot=(struct RexxCallSlot *)record_new(&rexxcalls,KIND_REXX_CALL,sizeof(*slot),e);if(!slot)return 0;
+ struct RexxMsg *message=NULL;int64_t code=ERROR_NO_FREE_STORE;
+ base=slot->base=library_hold(base);slot->port=base?CreateMsgPort():NULL;
+ if(slot->port)message=(struct RexxMsg *)lib_calln(base,REXX_CREATE_MESSAGE_VECTOR,3,slot->port,NULL,NULL);
+ if(message){
+  void *command=rexx_string(base,text,length),*start=address?rexx_string(base,address,address_length):NULL;
+  message->rm_Args[0]=(IPTR)command;message->rm_CommAddr=(STRPTR)start;
+  message->rm_Action=(LONG)(RXCOMM|RXFF_RESULT|((flags&SDK_REXX_PROGRAM_TEXT)?RXFF_STRING:0));
+  if(command && (start || !address)){
+   Forbid();
+   struct MsgPort *target=FindPort((CONST_STRPTR)host);
+   if(target)PutMsg(target,&message->rm_Node);
+   Permit();
+   if(target){slot->message=message;++object_count;return slot->token;}
+   code=ERROR_OBJECT_NOT_FOUND;
+  }
+  rexx_message_free(base,message);
+ }
+ if(slot->port)DeleteMsgPort(slot->port);
+ if(base)library_let(base);
+ record_release(&rexxcalls,slot,sizeof(*slot));refuse(e,1,code);return 0;
+}
+uint32_t sdk_rexx_call_mask(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct RexxCallSlot *slot=rexx_call_find(token);return slot?(1UL<<slot->port->mp_SigBit):0;
+}
+/* Returns 1 and fills the answer once the host has replied, else 0. The result
+   stays valid until the call is dropped. */
+int sdk_rexx_call_poll(uint64_t key,uint64_t token,SdkRexxAnswer *out,SdkError *e) {
+ if(own(key,e))return -1;
+ struct RexxCallSlot *slot=rexx_call_find(token);if(!slot || !out)return refuse(e,5,0);
+ if(!slot->done && GetMsg(slot->port))slot->done=1;
+ if(!slot->done)return 0;
+ struct RexxMsg *message=slot->message;
+ memset(out,0,sizeof(*out));out->code=message->rm_Result1;
+ if(message->rm_Result1)out->secondary=(int64_t)message->rm_Result2;
+ else if(message->rm_Result2){out->result=(const uint8_t *)message->rm_Result2;out->length=rexx_length(slot->base,(void *)message->rm_Result2);}
+ return 1;
+}
+/* A call that is still running cannot be taken back, and waiting for it could
+   last forever. Its message is then left to the host without a reply port, so
+   the reply goes nowhere and the few bytes are never freed. */
+static void rexx_call_release(struct RexxCallSlot *slot) {
+ struct RexxMsg *message=slot->message;struct MsgPort *port=slot->port;void *base=slot->base;
+ Forbid();
+ if(!slot->done && GetMsg(port))slot->done=1;
+ if(!slot->done)message->rm_Node.mn_ReplyPort=NULL;
+ Permit();
+ int done=slot->done;
+ record_release(&rexxcalls,slot,sizeof(*slot));--object_count;
+ if(done){
+  if(!message->rm_Result1)rexx_string_free(base,(void *)message->rm_Result2);
+  rexx_message_free(base,message);
+ }
+ DeleteMsgPort(port);library_let(base);
+}
+int sdk_rexx_call_drop(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct RexxCallSlot *slot=rexx_call_find(token);if(!slot)return refuse(e,5,0);
+ rexx_call_release(slot);return 0;
+}
+
+/* Brokers of commodities.library. */
+#define CX_CREATE_OBJECT_VECTOR 5
+#define CX_BROKER_VECTOR 6
+#define CX_ACTIVATE_VECTOR 7
+#define CX_DELETE_ALL_VECTOR 9
+#define CX_ERROR_VECTOR 11
+#define CX_ATTACH_VECTOR 14
+#define CX_PARSE_VECTOR 22
+#define CX_MESSAGE_TYPE_VECTOR 23
+#define CX_MESSAGE_ID_VECTOR 25
+#define CX_ADD_EVENTS_VECTOR 30
+#define CX_BROKER_COMMAND_VECTOR 33
+static struct BrokerSlot *broker_find(uint64_t token) {return (struct BrokerSlot *)record_find(&brokers,token,KIND_BROKER);}
+uint64_t sdk_cx_broker_new(uint64_t key,void *base,const uint8_t *name,const uint8_t *title,const uint8_t *description,int32_t priority,uint32_t flags,int32_t *reason,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!base || !byte_name(name) || !byte_name(title) || !byte_name(description) || !reason || priority<-128 || priority>127 || (flags&~SDK_CX_SHOW_HIDE)){refuse(e,2,0);return 0;}
+ *reason=0;
+ struct BrokerSlot *slot=(struct BrokerSlot *)record_new(&brokers,KIND_BROKER,sizeof(*slot),e);if(!slot)return 0;
+ base=slot->base=library_hold(base);slot->port=base?CreateMsgPort():NULL;
+ if(!slot->port){if(base)library_let(base);record_release(&brokers,slot,sizeof(*slot));refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ struct NewBroker broker={0};LONG error=0;
+ broker.nb_Version=NB_VERSION;broker.nb_Name=(CONST_STRPTR)name;broker.nb_Title=(CONST_STRPTR)title;broker.nb_Descr=(CONST_STRPTR)description;
+ broker.nb_Unique=NBU_UNIQUE|NBU_NOTIFY;broker.nb_Flags=(flags&SDK_CX_SHOW_HIDE)?COF_SHOW_HIDE:0;broker.nb_Pri=(BYTE)priority;broker.nb_Port=slot->port;
+ slot->broker=(CxObj *)lib_calln(base,CX_BROKER_VECTOR,2,&broker,&error,NULL);
+ if(!slot->broker){*reason=error;DeleteMsgPort(slot->port);library_let(base);record_release(&brokers,slot,sizeof(*slot));refuse(e,1,0);return 0;}
+ ++object_count;return slot->token;
+}
+uint32_t sdk_cx_broker_mask(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct BrokerSlot *slot=broker_find(token);return slot?(1UL<<slot->port->mp_SigBit):0;
+}
+int sdk_cx_broker_activate(uint64_t key,uint64_t token,int32_t active_,SdkError *e) {
+ if(own(key,e))return -1;
+ struct BrokerSlot *slot=broker_find(token);if(!slot)return refuse(e,5,0);
+ lib_calln(slot->base,CX_ACTIVATE_VECTOR,2,slot->broker,(void *)(uintptr_t)(active_?1:0),NULL);return 0;
+}
+static CxObj *cx_object(void *base,uintptr_t type,void *a,uintptr_t b) {
+ return (CxObj *)lib_calln(base,CX_CREATE_OBJECT_VECTOR,3,(void *)type,a,(void *)b);
+}
+/* A filter that sends id to the port of the broker, and with swallow keeps the
+   event from everybody after it. Returns NULL on failure. */
+void *sdk_cx_hotkey_new(uint64_t key,uint64_t token,const uint8_t *description,int32_t id,int32_t swallow,SdkError *e) {
+ if(own(key,e))return NULL;
+ struct BrokerSlot *slot=broker_find(token);if(!slot){refuse(e,5,0);return NULL;}
+ if(!byte_name(description)){refuse(e,2,0);return NULL;}
+ void *base=slot->base;CxObj *filter=cx_object(base,CX_FILTER,(void *)description,0);
+ if(!filter){refuse(e,1,ERROR_NO_FREE_STORE);return NULL;}
+ int bad=(LONG)(uintptr_t)lib_calln(base,CX_ERROR_VECTOR,1,filter,NULL,NULL)!=0;
+ CxObj *sender=bad?NULL:cx_object(base,CX_SEND,slot->port,(uintptr_t)(intptr_t)id),*eater=bad || !swallow?NULL:cx_object(base,CX_TRANSLATE,NULL,0);
+ if(sender)lib_calln(base,CX_ATTACH_VECTOR,2,filter,sender,NULL);
+ if(eater)lib_calln(base,CX_ATTACH_VECTOR,2,filter,eater,NULL);
+ if(bad || !sender || (swallow && !eater)){
+  lib_call1(base,CX_DELETE_ALL_VECTOR,filter);
+  if(bad)refuse(e,2,0);else refuse(e,1,ERROR_NO_FREE_STORE);
+  return NULL;
+ }
+ lib_calln(base,CX_ATTACH_VECTOR,2,slot->broker,filter,NULL);return filter;
+}
+int sdk_cx_hotkey_drop(uint64_t key,uint64_t token,void *hotkey,SdkError *e) {
+ if(own(key,e))return -1;
+ struct BrokerSlot *slot=broker_find(token);if(!slot || !hotkey)return refuse(e,5,0);
+ lib_call1(slot->base,CX_DELETE_ALL_VECTOR,hotkey);return 0;
+}
+/* Returns 1 and fills type and id of the next message, or 0. */
+int sdk_cx_broker_next(uint64_t key,uint64_t token,uint32_t *type,int32_t *id,SdkError *e) {
+ if(own(key,e))return -1;
+ struct BrokerSlot *slot=broker_find(token);if(!slot || !type || !id)return refuse(e,5,0);
+ struct Message *message=GetMsg(slot->port);if(!message)return 0;
+ *type=(uint32_t)(uintptr_t)lib_calln(slot->base,CX_MESSAGE_TYPE_VECTOR,1,message,NULL,NULL);
+ *id=(int32_t)(uintptr_t)lib_calln(slot->base,CX_MESSAGE_ID_VECTOR,1,message,NULL,NULL);
+ ReplyMsg(message);return 1;
+}
+/* Feeds the press and the release of the described key into the brokers. */
+int sdk_cx_post_key(uint64_t key,uint64_t token,const uint8_t *description,SdkError *e) {
+ if(own(key,e))return -1;
+ struct BrokerSlot *slot=broker_find(token);if(!slot)return refuse(e,5,0);
+ IX ix={0};ix.ix_Version=IX_VERSION;
+ if(!byte_name(description) || (LONG)(uintptr_t)lib_calln(slot->base,CX_PARSE_VECTOR,2,(void *)description,&ix,NULL) || ix.ix_Class!=IECLASS_RAWKEY)return refuse(e,2,0);
+ struct InputEvent up={0},down={0};
+ down.ie_Class=up.ie_Class=IECLASS_RAWKEY;down.ie_Qualifier=up.ie_Qualifier=ix.ix_Qualifier;
+ down.ie_Code=ix.ix_Code&(UWORD)~IECODE_UP_PREFIX;up.ie_Code=down.ie_Code|IECODE_UP_PREFIX;down.ie_NextEvent=&up;
+ lib_call1(slot->base,CX_ADD_EVENTS_VECTOR,&down);return 0;
+}
+/* Sends a command to the broker with this name; the code is that of the library. */
+int32_t sdk_cx_command(uint64_t key,void *base,const uint8_t *name,uint32_t command,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!base || !byte_name(name)){refuse(e,2,0);return -1;}
+ return (int32_t)(uintptr_t)lib_calln(base,CX_BROKER_COMMAND_VECTOR,2,(void *)name,(void *)(uintptr_t)command,NULL);
+}
+static void broker_release(struct BrokerSlot *slot) {
+ struct MsgPort *port=slot->port;struct Message *message;
+ lib_call1(slot->base,CX_DELETE_ALL_VECTOR,slot->broker);
+ while((message=GetMsg(port)))ReplyMsg(message);
+ DeleteMsgPort(port);library_let(slot->base);
+ record_release(&brokers,slot,sizeof(*slot));--object_count;
+}
+int sdk_cx_broker_drop(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct BrokerSlot *slot=broker_find(token);if(!slot)return refuse(e,5,0);
+ broker_release(slot);return 0;
 }
 
 /* Intuition windows and public screens. Window structure access and message
@@ -2313,6 +2625,9 @@ static int cleanup_remaining(void) {
  if(setjmp(cleanup_resume)){cleanup_error=20;ami_sdk_diagnostic_depth=0;}
  for(size_t i=0;i<directories.capacity;i++){struct DirSlot *slot=(struct DirSlot *)directories.items[i];if(slot)dir_release(slot);}
  cwd_restore();
+ for(size_t i=0;i<brokers.capacity;i++){struct BrokerSlot *slot=(struct BrokerSlot *)brokers.items[i];if(slot)broker_release(slot);}
+ for(size_t i=0;i<rexxhosts.capacity;i++){struct RexxHostSlot *slot=(struct RexxHostSlot *)rexxhosts.items[i];if(slot)rexx_host_release(slot);}
+ for(size_t i=0;i<rexxcalls.capacity;i++){struct RexxCallSlot *slot=(struct RexxCallSlot *)rexxcalls.items[i];if(slot)rexx_call_release(slot);}
  for(size_t i=0;i<objects.capacity;i++){struct ObjectSlot *slot=(struct ObjectSlot *)objects.items[i];if(slot)object_free_registered(slot);}
  for(size_t i=0;i<wbobjects.capacity;i++){struct WbObjectSlot *slot=(struct WbObjectSlot *)wbobjects.items[i];if(slot)wbobject_remove(slot);}
  for(size_t i=0;i<wbports.capacity;i++){struct WbPortSlot *slot=(struct WbPortSlot *)wbports.items[i];if(slot)wbport_release(slot);}
@@ -2336,7 +2651,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING
