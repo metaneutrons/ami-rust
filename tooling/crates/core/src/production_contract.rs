@@ -1096,7 +1096,7 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "a73195f15f09d98a0c6bb606eac26341bfbacce209170656c0e2244fd0a85802"
+            "e5b75f4edb479a3f1fd1193335ccf81cf779404e3c3cdb342a4416b0aaa9ade5"
         );
         assert_eq!(summary.inputs, 41);
         assert_eq!(summary.outputs, 19);

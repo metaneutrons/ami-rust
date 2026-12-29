@@ -1753,15 +1753,16 @@ index b9c48e3..19abee6 100644
  pub use error::{decode_error_kind, errno, format_error, is_interrupted};
 diff --git a/library/std/src/sys/net/connection/aros.rs b/library/std/src/sys/net/connection/aros.rs
 new file mode 100644
-index 0000000..9662215
+index 000000000..426d43b21
 --- /dev/null
 +++ b/library/std/src/sys/net/connection/aros.rs
-@@ -0,0 +1,621 @@
+@@ -0,0 +1,670 @@
 +//! Sockets on AROS: `bsdsocket.library`, through the functions `sdk_net_*` of the native bridge.
 +//!
-+//! The library is not part of the C library, and a socket belongs to the task (DOS process) whose library base
-+//! made it. The bridge opens a base for each task that uses sockets, on first use, and closes it when the task
-+//! ends, so a socket can be used only by the thread that made it: another thread gets an `Unsupported` error.
++//! The library is not part of the C library. Where the stack lets the threads of a program share a library
++//! base (AROSTCP of ABI-v1), the bridge opens one base for the program and every thread can use every socket.
++//! Otherwise a socket belongs to the task (DOS process) that made it: the bridge opens a base for each task that
++//! uses sockets, on first use, and closes it when the task ends, and another thread gets an `Unsupported` error.
 +//! When no network stack is running, the first call returns an `Unsupported` error and nothing waits.
 +
 +use super::each_addr;
@@ -1769,8 +1770,10 @@ index 0000000..9662215
 +use crate::fmt;
 +use crate::io::{self, BorrowedCursor, IoSlice, IoSliceMut};
 +use crate::net::{Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, SocketAddrV4, SocketAddrV6, ToSocketAddrs};
++use crate::sync::Arc;
 +use crate::sync::atomic::{AtomicI64, Ordering};
-+use crate::time::Duration;
++use crate::sys::pal::safe_point;
++use crate::time::{Duration, Instant};
 +
 +unsafe extern "C" {
 +    fn sdk_net_socket(domain: c_int, kind: c_int) -> i64;
@@ -1793,6 +1796,9 @@ index 0000000..9662215
 +
 +const NO_STACK: i64 = 1000;
 +const FOREIGN: i64 = 1001;
++const TAKEN: i64 = 1002;
++const EINTR: i64 = 4;
++const EAGAIN: i64 = 35;
 +const AF_INET: c_int = 2;
 +const AF_INET6: c_int = 28;
 +const SOCK_STREAM: c_int = 1;
@@ -1817,14 +1823,38 @@ index 0000000..9662215
 +        ),
 +        FOREIGN => io::const_error!(
 +            io::ErrorKind::Unsupported,
-+            "a socket can be used only by the thread that made it"
++            "this network stack lets only the thread that made a socket use it"
 +        ),
 +        code => io::Error::from_raw_os_error(code as i32),
 +    }
 +}
 +
++/// A wait also ends with `EINTR` when the program is ending; the thread then ends here.
 +fn cvt(result: i64) -> io::Result<i64> {
++    if result == -EINTR {
++        safe_point();
++    }
 +    if result >= 0 { Ok(result) } else { Err(error(-result)) }
++}
++
++/// A transfer with a timeout in milliseconds (below 0: none). `TAKEN` means that the wait succeeded and another
++/// thread was faster, so the call is made again with the time that is left.
++fn transfer(timeout: &AtomicI64, mut call: impl FnMut(i64) -> i64) -> io::Result<usize> {
++    let timeout = timeout.load(Ordering::Relaxed);
++    let deadline = u64::try_from(timeout).ok().and_then(|ms| Instant::now().checked_add(Duration::from_millis(ms)));
++    let mut left = timeout;
++    loop {
++        let result = call(left);
++        if result != -TAKEN {
++            return cvt(result).map(|n| n as usize);
++        }
++        if let Some(deadline) = deadline {
++            left = deadline.saturating_duration_since(Instant::now()).as_millis() as i64;
++            if left == 0 {
++                return Err(error(EAGAIN));
++            }
++        }
++    }
 +}
 +
 +fn cvt_unit(result: c_int) -> io::Result<()> {
@@ -1876,10 +1906,6 @@ index 0000000..9662215
 +    }
 +}
 +
-+fn timeout_ms(timeout: &AtomicI64) -> i64 {
-+    timeout.load(Ordering::Relaxed)
-+}
-+
 +fn to_ms(timeout: Option<Duration>) -> i64 {
 +    match timeout {
 +        None => -1,
@@ -1891,39 +1917,82 @@ index 0000000..9662215
 +    if ms < 0 { None } else { Some(Duration::from_millis(ms as u64)) }
 +}
 +
-+struct Socket(i64);
++/// A socket of the bridge, closed with the last handle to it.
++struct Handle {
++    raw: i64,
++    read_timeout: AtomicI64,
++    write_timeout: AtomicI64,
++}
++
++impl Drop for Handle {
++    fn drop(&mut self) {
++        // SAFETY: a plain integer; a socket that only another task can use is closed by that task.
++        let _ = unsafe { sdk_net_close(self.raw) };
++    }
++}
++
++/// The library can duplicate a socket only under a new number, of which a base has few on ABI-v11. So the
++/// handles that `try_clone` makes share one, and with it the timeouts, as duplicated descriptors do on Unix.
++#[derive(Clone)]
++struct Socket(Arc<Handle>);
 +
 +impl Socket {
++    fn from_raw(raw: i64) -> Socket {
++        Socket(Arc::new(Handle { raw, read_timeout: AtomicI64::new(-1), write_timeout: AtomicI64::new(-1) }))
++    }
++
++    fn raw(&self) -> i64 {
++        self.0.raw
++    }
++
++    fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
++        self.0.read_timeout.store(to_ms(timeout), Ordering::Relaxed);
++        Ok(())
++    }
++
++    fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
++        self.0.write_timeout.store(to_ms(timeout), Ordering::Relaxed);
++        Ok(())
++    }
++
++    fn read_timeout(&self) -> io::Result<Option<Duration>> {
++        Ok(from_ms(self.0.read_timeout.load(Ordering::Relaxed)))
++    }
++
++    fn write_timeout(&self) -> io::Result<Option<Duration>> {
++        Ok(from_ms(self.0.write_timeout.load(Ordering::Relaxed)))
++    }
++
 +    fn new(addr: &SocketAddr, kind: c_int) -> io::Result<Socket> {
 +        let domain = if addr.is_ipv4() { AF_INET } else { AF_INET6 };
 +        // SAFETY: plain integers.
-+        cvt(unsafe { sdk_net_socket(domain, kind) }).map(Socket)
++        cvt(unsafe { sdk_net_socket(domain, kind) }).map(Socket::from_raw)
 +    }
 +
 +    fn bind(&self, addr: &SocketAddr) -> io::Result<()> {
 +        let raw = encode(addr);
 +        // SAFETY: `raw` holds `len` valid bytes.
-+        cvt_unit(unsafe { sdk_net_bind(self.0, raw.bytes.as_ptr().cast(), raw.len) })
++        cvt_unit(unsafe { sdk_net_bind(self.raw(), raw.bytes.as_ptr().cast(), raw.len) })
 +    }
 +
 +    fn name(&self, peer: bool) -> io::Result<SocketAddr> {
 +        let mut bytes = [0u8; 28];
 +        let mut len = 28 as c_int;
 +        // SAFETY: the buffer has the length that is passed.
-+        cvt_unit(unsafe { sdk_net_sockname(self.0, peer as c_int, bytes.as_mut_ptr().cast(), &mut len) })?;
++        cvt_unit(unsafe { sdk_net_sockname(self.raw(), peer as c_int, bytes.as_mut_ptr().cast(), &mut len) })?;
 +        decode(&bytes, len)
 +    }
 +
 +    fn set_option<T>(&self, level: c_int, option: c_int, value: T) -> io::Result<()> {
 +        // SAFETY: `value` is a plain integer of the size that is passed.
-+        cvt_unit(unsafe { sdk_net_setsockopt(self.0, level, option, (&raw const value).cast(), size_of::<T>() as c_int) })
++        cvt_unit(unsafe { sdk_net_setsockopt(self.raw(), level, option, (&raw const value).cast(), size_of::<T>() as c_int) })
 +    }
 +
 +    fn option<T: Copy + Default>(&self, level: c_int, option: c_int) -> io::Result<T> {
 +        let mut value = T::default();
 +        let mut len = size_of::<T>() as c_int;
 +        // SAFETY: `value` has the length that is passed.
-+        cvt_unit(unsafe { sdk_net_getsockopt(self.0, level, option, (&raw mut value).cast(), &mut len) })?;
++        cvt_unit(unsafe { sdk_net_getsockopt(self.raw(), level, option, (&raw mut value).cast(), &mut len) })?;
 +        Ok(value)
 +    }
 +
@@ -1934,7 +2003,7 @@ index 0000000..9662215
 +
 +    fn set_nonblocking(&self, on: bool) -> io::Result<()> {
 +        // SAFETY: plain integers.
-+        cvt_unit(unsafe { sdk_net_nonblocking(self.0, on as c_int) })
++        cvt_unit(unsafe { sdk_net_nonblocking(self.raw(), on as c_int) })
 +    }
 +
 +    fn shutdown(&self, how: Shutdown) -> io::Result<()> {
@@ -1944,44 +2013,31 @@ index 0000000..9662215
 +            Shutdown::Both => 2,
 +        };
 +        // SAFETY: plain integers.
-+        cvt_unit(unsafe { sdk_net_shutdown(self.0, how) })
++        cvt_unit(unsafe { sdk_net_shutdown(self.raw(), how) })
 +    }
 +
-+    fn recv(&self, buf: &mut [u8], flags: c_int, timeout: &AtomicI64) -> io::Result<usize> {
++    fn recv(&self, buf: &mut [u8], flags: c_int) -> io::Result<usize> {
 +        // SAFETY: the buffer is valid for its length.
-+        cvt(unsafe { sdk_net_recv(self.0, buf.as_mut_ptr(), buf.len(), flags, timeout_ms(timeout)) }).map(|n| n as usize)
++        transfer(&self.0.read_timeout, |ms| unsafe { sdk_net_recv(self.raw(), buf.as_mut_ptr(), buf.len(), flags, ms) })
 +    }
 +
-+    fn send(&self, buf: &[u8], timeout: &AtomicI64) -> io::Result<usize> {
++    fn send(&self, buf: &[u8]) -> io::Result<usize> {
 +        // SAFETY: the buffer is valid for its length.
-+        cvt(unsafe { sdk_net_send(self.0, buf.as_ptr(), buf.len(), 0, timeout_ms(timeout)) }).map(|n| n as usize)
-+    }
-+}
-+
-+impl Drop for Socket {
-+    fn drop(&mut self) {
-+        // SAFETY: a plain integer; a socket of another task is closed when that task ends.
-+        let _ = unsafe { sdk_net_close(self.0) };
++        transfer(&self.0.write_timeout, |ms| unsafe { sdk_net_send(self.raw(), buf.as_ptr(), buf.len(), 0, ms) })
 +    }
 +}
 +
 +pub struct TcpStream {
 +    socket: Socket,
-+    read_timeout: AtomicI64,
-+    write_timeout: AtomicI64,
 +}
 +
 +impl TcpStream {
-+    fn from_socket(socket: Socket) -> TcpStream {
-+        TcpStream { socket, read_timeout: AtomicI64::new(-1), write_timeout: AtomicI64::new(-1) }
-+    }
-+
 +    fn open(addr: &SocketAddr, timeout: i64) -> io::Result<TcpStream> {
 +        let socket = Socket::new(addr, SOCK_STREAM)?;
 +        let raw = encode(addr);
 +        // SAFETY: `raw` holds `len` valid bytes.
-+        cvt_unit(unsafe { sdk_net_connect(socket.0, raw.bytes.as_ptr().cast(), raw.len, timeout) })?;
-+        Ok(TcpStream::from_socket(socket))
++        cvt_unit(unsafe { sdk_net_connect(socket.raw(), raw.bytes.as_ptr().cast(), raw.len, timeout) })?;
++        Ok(TcpStream { socket })
 +    }
 +
 +    pub fn connect<A: ToSocketAddrs>(addr: A) -> io::Result<TcpStream> {
@@ -1993,29 +2049,27 @@ index 0000000..9662215
 +    }
 +
 +    pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-+        self.read_timeout.store(to_ms(timeout), Ordering::Relaxed);
-+        Ok(())
++        self.socket.set_read_timeout(timeout)
 +    }
 +
 +    pub fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-+        self.write_timeout.store(to_ms(timeout), Ordering::Relaxed);
-+        Ok(())
++        self.socket.set_write_timeout(timeout)
 +    }
 +
 +    pub fn read_timeout(&self) -> io::Result<Option<Duration>> {
-+        Ok(from_ms(self.read_timeout.load(Ordering::Relaxed)))
++        self.socket.read_timeout()
 +    }
 +
 +    pub fn write_timeout(&self) -> io::Result<Option<Duration>> {
-+        Ok(from_ms(self.write_timeout.load(Ordering::Relaxed)))
++        self.socket.write_timeout()
 +    }
 +
 +    pub fn peek(&self, buf: &mut [u8]) -> io::Result<usize> {
-+        self.socket.recv(buf, MSG_PEEK, &self.read_timeout)
++        self.socket.recv(buf, MSG_PEEK)
 +    }
 +
 +    pub fn read(&self, buf: &mut [u8]) -> io::Result<usize> {
-+        self.socket.recv(buf, 0, &self.read_timeout)
++        self.socket.recv(buf, 0)
 +    }
 +
 +    pub fn read_buf(&self, cursor: BorrowedCursor<'_, u8>) -> io::Result<()> {
@@ -2031,7 +2085,7 @@ index 0000000..9662215
 +    }
 +
 +    pub fn write(&self, buf: &[u8]) -> io::Result<usize> {
-+        self.socket.send(buf, &self.write_timeout)
++        self.socket.send(buf)
 +    }
 +
 +    pub fn write_vectored(&self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
@@ -2055,7 +2109,7 @@ index 0000000..9662215
 +    }
 +
 +    pub fn duplicate(&self) -> io::Result<TcpStream> {
-+        Err(io::const_error!(io::ErrorKind::Unsupported, "a socket cannot be duplicated on this platform"))
++        Ok(TcpStream { socket: self.socket.clone() })
 +    }
 +
 +    pub fn set_linger(&self, _: Option<Duration>) -> io::Result<()> {
@@ -2123,7 +2177,7 @@ index 0000000..9662215
 +            socket.set_option(SOL_SOCKET, SO_REUSEADDR, 1 as c_int)?;
 +            socket.bind(a)?;
 +            // SAFETY: plain integers.
-+            cvt_unit(unsafe { sdk_net_listen(socket.0, 128) })?;
++            cvt_unit(unsafe { sdk_net_listen(socket.raw(), 128) })?;
 +            Ok(TcpListener { socket })
 +        })
 +    }
@@ -2136,14 +2190,14 @@ index 0000000..9662215
 +        let mut bytes = [0u8; 28];
 +        let mut len = 28 as c_int;
 +        // SAFETY: the buffer has the length that is passed.
-+        let handle = cvt(unsafe { sdk_net_accept(self.socket.0, bytes.as_mut_ptr().cast(), &mut len, -1) })?;
-+        let stream = TcpStream::from_socket(Socket(handle));
++        let handle = cvt(unsafe { sdk_net_accept(self.socket.raw(), bytes.as_mut_ptr().cast(), &mut len, -1) })?;
++        let stream = TcpStream { socket: Socket::from_raw(handle) };
 +        let addr = decode(&bytes, len)?;
 +        Ok((stream, addr))
 +    }
 +
 +    pub fn duplicate(&self) -> io::Result<TcpListener> {
-+        Err(io::const_error!(io::ErrorKind::Unsupported, "a socket cannot be duplicated on this platform"))
++        Ok(TcpListener { socket: self.socket.clone() })
 +    }
 +
 +    pub fn set_ttl(&self, ttl: u32) -> io::Result<()> {
@@ -2183,8 +2237,6 @@ index 0000000..9662215
 +
 +pub struct UdpSocket {
 +    socket: Socket,
-+    read_timeout: AtomicI64,
-+    write_timeout: AtomicI64,
 +}
 +
 +fn unsupported_option<T>() -> io::Result<T> {
@@ -2196,7 +2248,7 @@ index 0000000..9662215
 +        each_addr(addr, |a| {
 +            let socket = Socket::new(a, SOCK_DGRAM)?;
 +            socket.bind(a)?;
-+            Ok(UdpSocket { socket, read_timeout: AtomicI64::new(-1), write_timeout: AtomicI64::new(-1) })
++            Ok(UdpSocket { socket })
 +        })
 +    }
 +
@@ -2212,9 +2264,9 @@ index 0000000..9662215
 +        let mut bytes = [0u8; 28];
 +        let mut len = 28 as c_int;
 +        // SAFETY: the buffers are valid for the lengths that are passed.
-+        let n = cvt(unsafe {
-+            sdk_net_recvfrom(self.socket.0, buf.as_mut_ptr(), buf.len(), flags, bytes.as_mut_ptr().cast(), &mut len, timeout_ms(&self.read_timeout))
-+        })? as usize;
++        let n = transfer(&self.socket.0.read_timeout, |ms| unsafe {
++            sdk_net_recvfrom(self.socket.raw(), buf.as_mut_ptr(), buf.len(), flags, bytes.as_mut_ptr().cast(), &mut len, ms)
++        })?;
 +        Ok((n, decode(&bytes, len)?))
 +    }
 +
@@ -2229,32 +2281,29 @@ index 0000000..9662215
 +    pub fn send_to(&self, buf: &[u8], addr: &SocketAddr) -> io::Result<usize> {
 +        let raw = encode(addr);
 +        // SAFETY: the buffers are valid for the lengths that are passed.
-+        cvt(unsafe {
-+            sdk_net_sendto(self.socket.0, buf.as_ptr(), buf.len(), 0, raw.bytes.as_ptr().cast(), raw.len, timeout_ms(&self.write_timeout))
++        transfer(&self.socket.0.write_timeout, |ms| unsafe {
++            sdk_net_sendto(self.socket.raw(), buf.as_ptr(), buf.len(), 0, raw.bytes.as_ptr().cast(), raw.len, ms)
 +        })
-+        .map(|n| n as usize)
 +    }
 +
 +    pub fn duplicate(&self) -> io::Result<UdpSocket> {
-+        Err(io::const_error!(io::ErrorKind::Unsupported, "a socket cannot be duplicated on this platform"))
++        Ok(UdpSocket { socket: self.socket.clone() })
 +    }
 +
 +    pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-+        self.read_timeout.store(to_ms(timeout), Ordering::Relaxed);
-+        Ok(())
++        self.socket.set_read_timeout(timeout)
 +    }
 +
 +    pub fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-+        self.write_timeout.store(to_ms(timeout), Ordering::Relaxed);
-+        Ok(())
++        self.socket.set_write_timeout(timeout)
 +    }
 +
 +    pub fn read_timeout(&self) -> io::Result<Option<Duration>> {
-+        Ok(from_ms(self.read_timeout.load(Ordering::Relaxed)))
++        self.socket.read_timeout()
 +    }
 +
 +    pub fn write_timeout(&self) -> io::Result<Option<Duration>> {
-+        Ok(from_ms(self.write_timeout.load(Ordering::Relaxed)))
++        self.socket.write_timeout()
 +    }
 +
 +    pub fn set_broadcast(&self, on: bool) -> io::Result<()> {
@@ -2322,22 +2371,22 @@ index 0000000..9662215
 +    }
 +
 +    pub fn recv(&self, buf: &mut [u8]) -> io::Result<usize> {
-+        self.socket.recv(buf, 0, &self.read_timeout)
++        self.socket.recv(buf, 0)
 +    }
 +
 +    pub fn peek(&self, buf: &mut [u8]) -> io::Result<usize> {
-+        self.socket.recv(buf, MSG_PEEK, &self.read_timeout)
++        self.socket.recv(buf, MSG_PEEK)
 +    }
 +
 +    pub fn send(&self, buf: &[u8]) -> io::Result<usize> {
-+        self.socket.send(buf, &self.write_timeout)
++        self.socket.send(buf)
 +    }
 +
 +    pub fn connect<A: ToSocketAddrs>(&self, addr: A) -> io::Result<()> {
 +        each_addr(addr, |a| {
 +            let raw = encode(a);
 +            // SAFETY: `raw` holds `len` valid bytes.
-+            cvt_unit(unsafe { sdk_net_connect(self.socket.0, raw.bytes.as_ptr().cast(), raw.len, -1) })
++            cvt_unit(unsafe { sdk_net_connect(self.socket.raw(), raw.bytes.as_ptr().cast(), raw.len, -1) })
 +        })
 +    }
 +}
