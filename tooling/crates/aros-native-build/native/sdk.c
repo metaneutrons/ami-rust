@@ -12,6 +12,7 @@
 #include <intuition/intuition.h>
 #include <intuition/screens.h>
 #include <dos/dosextens.h>
+#include <dos/notify.h>
 #include <intuition/classes.h>
 #include <rexx/storage.h>
 #include <libraries/commodities.h>
@@ -56,6 +57,7 @@
 #define KIND_REXX_CALL 20UL
 #define KIND_BROKER 21UL
 #define KIND_AUDIO 22UL
+#define KIND_WATCH 23UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -102,6 +104,7 @@ struct LocaleSlot { uint64_t token;int kind;void *base;void *object; };
 /* An object of a library that one call with the object as its only argument
    gives back; the kind selects the call. */
 struct ObjectSlot { uint64_t token;int kind;void *base;void *object; };
+struct WatchSlot { uint64_t token;int signal_slot;struct NotifyRequest request;char name[128]; };
 /* A public ARexx port with the message the program is working on. */
 struct RexxHostSlot { uint64_t token;void *base;struct MsgPort *port;struct RexxMsg *current;char name[SDK_REXX_NAME_MAX+1]; };
 /* A message sent to an ARexx host, with the port for its reply. */
@@ -135,7 +138,7 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -1725,6 +1728,131 @@ int sdk_rename(uint64_t key,const uint8_t *from,const uint8_t *to,SdkError *e) {
  if(!Rename((CONST_STRPTR)from,(CONST_STRPTR)to))return refuse(e,1,IoErr());
  return 0;
 }
+/* File notification. The file system sets a signal of the owner task; no message is
+   involved, so nothing is left to answer when a watch ends. */
+static void watch_release(struct WatchSlot *slot) {
+ int s=slot->signal_slot,bit=signals[s].bit;
+ EndNotify(&slot->request);
+ record_release(&watches,slot,sizeof(*slot));signals[s]=(struct SignalSlot){0};--stats.signals;
+ SetSignal(0,1UL<<bit);FreeSignal(bit);
+}
+uint64_t sdk_watch_new(uint64_t key,const uint8_t *path,uint32_t *mask,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!byte_name(path) || !mask){refuse(e,2,0);return 0;}
+ size_t s=0;while(s<SIGNAL_SLOTS && signals[s].token)++s;
+ if(s==SIGNAL_SLOTS){refuse(e,3,SIGNAL_SLOTS);return 0;}
+ struct WatchSlot *slot=(struct WatchSlot *)record_new(&watches,KIND_WATCH,sizeof(*slot),e);if(!slot)return 0;
+ uint64_t sig=next_token(KIND_SIGNAL,s);
+ BYTE bit=sig?AllocSignal(-1):-1;
+ if(bit<0){record_release(&watches,slot,sizeof(*slot));refuse(e,sig?1:3,0);return 0;}
+ /* The file system keeps the request and its name until the watch ends. */
+ strcpy(slot->name,(const char *)path);
+ slot->signal_slot=(int)s;
+ slot->request.nr_Name=(STRPTR)slot->name;
+ slot->request.nr_Flags=NRF_SEND_SIGNAL;
+ slot->request.nr_stuff.nr_Signal.nr_Task=owner;
+ slot->request.nr_stuff.nr_Signal.nr_SignalNum=(UBYTE)bit;
+ if(!StartNotify(&slot->request)){
+  SIPTR error=IoErr();
+  record_release(&watches,slot,sizeof(*slot));FreeSignal(bit);refuse(e,1,error);return 0;
+ }
+ signals[s]=(struct SignalSlot){sig,bit,1};++stats.signals;
+ *mask=1UL<<bit;return slot->token;
+}
+/* 1 if the object changed since the last call, 0 if not. */
+int sdk_watch_changed(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WatchSlot *slot=(struct WatchSlot *)record_find(&watches,token,KIND_WATCH);
+ if(!slot)return refuse(e,5,0);
+ ULONG mask=1UL<<signals[slot->signal_slot].bit;
+ return (SetSignal(0,mask)&mask)!=0;
+}
+int sdk_watch_end(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WatchSlot *slot=(struct WatchSlot *)record_find(&watches,token,KIND_WATCH);
+ if(!slot)return refuse(e,5,0);
+ watch_release(slot);return 0;
+}
+
+/* Assigns. AssignLock() and AssignAdd() keep the lock if they succeed. */
+static struct DosList *assign_find(const uint8_t *name) {
+ return FindDosEntry(LockDosList(LDF_ASSIGNS|LDF_READ),(CONST_STRPTR)name,LDF_ASSIGNS);
+}
+static void assign_unlock(void) {UnLockDosList(LDF_ASSIGNS|LDF_READ);}
+int sdk_assign_change(uint64_t key,int32_t action,const uint8_t *name,const uint8_t *target,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(name) || !*name)return refuse(e,2,0);
+ if(action==SDK_ASSIGN_REMOVE){
+  /* AssignLock() without a lock succeeds for a name that does not exist. */
+  int found=assign_find(name)!=NULL;assign_unlock();
+  if(!found)return refuse(e,1,ERROR_OBJECT_NOT_FOUND);
+  return AssignLock((CONST_STRPTR)name,BNULL)?0:refuse(e,1,IoErr());
+ }
+ if(!byte_name(target))return refuse(e,2,0);
+ if(action==SDK_ASSIGN_LATE || action==SDK_ASSIGN_PATH){
+  /* AROS copies one byte more than the string has. */
+  char path[130]={0};strcpy(path,(const char *)target);
+  BOOL done=action==SDK_ASSIGN_LATE?AssignLate((CONST_STRPTR)name,(CONST_STRPTR)path):AssignPath((CONST_STRPTR)name,(CONST_STRPTR)path);
+  return done?0:refuse(e,1,IoErr());
+ }
+ if(action!=SDK_ASSIGN_SET && action!=SDK_ASSIGN_ADD && action!=SDK_ASSIGN_REMOVE_ONE)return refuse(e,2,0);
+ BPTR lock=Lock((CONST_STRPTR)target,SHARED_LOCK);
+ if(!lock)return refuse(e,1,IoErr());
+ if(action==SDK_ASSIGN_REMOVE_ONE){
+  BOOL done=RemAssignList((CONST_STRPTR)name,lock);
+  UnLock(lock);return done?0:refuse(e,1,ERROR_OBJECT_NOT_FOUND);
+ }
+ BOOL done=action==SDK_ASSIGN_SET?AssignLock((CONST_STRPTR)name,lock):AssignAdd((CONST_STRPTR)name,lock);
+ if(done){
+#ifdef AMI_SDK_TESTING
+  test_lock_given(lock);
+#endif
+  return 0;
+ }
+ SIPTR error=IoErr();UnLock(lock);return refuse(e,1,error);
+}
+/* 1 and the assign with this number, or 0 after the last one. */
+int sdk_assign_at(uint64_t key,size_t index,SdkAssign *out,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!out)return refuse(e,2,0);
+ struct DosList *entry=LockDosList(LDF_ASSIGNS|LDF_READ);
+ do entry=NextDosEntry(entry,LDF_ASSIGNS);while(entry && index--);
+ if(entry){
+  size_t length=strlen((const char *)AROS_BSTR_ADDR(entry->dol_Name));if(length>sizeof(out->name))length=sizeof(out->name);
+  memset(out,0,sizeof(*out));
+  memcpy(out->name,AROS_BSTR_ADDR(entry->dol_Name),length);out->name_length=(uint32_t)length;
+  out->kind=entry->dol_Type==DLT_LATE?SDK_ASSIGN_LATE:entry->dol_Type==DLT_NONBINDING?SDK_ASSIGN_PATH:SDK_ASSIGN_SET;
+ }
+ assign_unlock();return entry!=NULL;
+}
+/* Length of the path that directory `index` of the assign has, or 0 after the last one. */
+int64_t sdk_assign_target(uint64_t key,const uint8_t *name,size_t index,uint8_t *out,size_t cap,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(name) || !*name || !out || cap>0x7fffffff)return refuse(e,2,0);
+ struct DosList *entry=assign_find(name);
+ if(!entry){assign_unlock();return refuse(e,1,ERROR_OBJECT_NOT_FOUND);}
+ if(entry->dol_Type!=DLT_DIRECTORY){
+  /* Looking up a late assign would bind it. */
+  const char *path=(const char *)entry->dol_misc.dol_assign.dol_AssignName;
+  size_t length=path?strlen(path):0;int fits=length<cap;
+  if(!index && fits)memcpy(out,path?path:"",length+1);
+  assign_unlock();
+  if(index)return 0;
+  return fits?(int64_t)length:refuse(e,1,ERROR_LINE_TOO_LONG);
+ }
+ assign_unlock();
+ /* The locks are read without the list locked, because a file system may need it. */
+ char full[130];size_t end=strlen((const char *)name);
+ memcpy(full,name,end);full[end]=':';full[end+1]=0;
+ struct DevProc *place=GetDeviceProc((CONST_STRPTR)full,NULL);
+ while(place && index--)place=GetDeviceProc((CONST_STRPTR)full,place);
+ if(!place){SIPTR error=IoErr();return error==ERROR_NO_MORE_ENTRIES?0:refuse(e,1,error);}
+ BOOL done=NameFromLock(place->dvp_Lock,(STRPTR)out,(LONG)cap);SIPTR error=IoErr();
+ if(!error)error=ERROR_LINE_TOO_LONG; /* ABI-v11 loses the code. */
+ FreeDeviceProc(place);
+ return done?(int64_t)strlen((const char *)out):refuse(e,1,error);
+}
+
 int64_t sdk_cwd_get(uint64_t key,uint8_t *out,size_t cap,SdkError *e) {
  if(own(key,e))return -1;
  if(!out || cap<2 || cap>4096)return refuse(e,2,0);
@@ -2854,6 +2982,7 @@ static int cleanup_remaining(void) {
  if(setjmp(cleanup_resume)){cleanup_error=20;ami_sdk_diagnostic_depth=0;}
  for(size_t i=0;i<directories.capacity;i++){struct DirSlot *slot=(struct DirSlot *)directories.items[i];if(slot)dir_release(slot);}
  cwd_restore();
+ for(size_t i=0;i<watches.capacity;i++){struct WatchSlot *slot=(struct WatchSlot *)watches.items[i];if(slot)watch_release(slot);}
  for(size_t i=0;i<audios.capacity;i++){struct AudioSlot *slot=(struct AudioSlot *)audios.items[i];if(slot)audio_release(slot);}
  for(size_t i=0;i<brokers.capacity;i++){struct BrokerSlot *slot=(struct BrokerSlot *)brokers.items[i];if(slot)broker_release(slot);}
  for(size_t i=0;i<rexxhosts.capacity;i++){struct RexxHostSlot *slot=(struct RexxHostSlot *)rexxhosts.items[i];if(slot)rexx_host_release(slot);}
@@ -2881,7 +3010,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING
