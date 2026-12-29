@@ -1,39 +1,9 @@
 name: Documentation
 
+# Publishes the documentation from main. The check of a pull request runs in ci.yml, where
+# tools/ci-scope.mjs selects it for the same paths as below.
+
 on:
-  pull_request:
-    paths:
-      - 'website/**'
-      - 'docs/**'
-      - '!docs/evidence/**'
-      - '!docs/m1-qualification.md'
-      - '!docs/m2-mui-api-model.md'
-      - '!docs/m3-qualification.md'
-      - '!docs/m4-qualification.md'
-      - '!docs/m5-qualification.md'
-      - '!docs/m6-qualification.md'
-      - '!docs/m7-qualification.md'
-      - '!docs/mui-hello-qualification.md'
-      - '!docs/mui-safe-api.md'
-      - '!docs/plans/**'
-      - 'assets/**'
-      - 'README.md'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'crates/aros/**'
-      - 'crates/aros-mui/**'
-      - 'crates/aros-sys/**'
-      - 'crates/aros-mui-sys/**'
-      - 'release/maintainer-rust-bootstrap-inputs.json'
-      - 'tools/bootstrap-host-rust.sh'
-      - 'tools/generate-astro-api.sh'
-      - 'tools/check-doc-examples.mjs'
-      - 'tooling/crates/xtask/src/mui_safe_codegen.rs'
-      - 'bindings/mui/**'
-      - 'version.txt'
-      - 'CHANGELOG.md'
-      - '_typos.toml'
-      - '.github/workflows/docs.yml'
   push:
     branches: [main]
     paths:
@@ -54,10 +24,7 @@ on:
       - 'README.md'
       - 'Cargo.toml'
       - 'Cargo.lock'
-      - 'crates/aros/**'
-      - 'crates/aros-mui/**'
-      - 'crates/aros-sys/**'
-      - 'crates/aros-mui-sys/**'
+      - 'crates/**'
       - 'release/maintainer-rust-bootstrap-inputs.json'
       - 'tools/bootstrap-host-rust.sh'
       - 'tools/generate-astro-api.sh'
@@ -67,6 +34,7 @@ on:
       - 'version.txt'
       - 'CHANGELOG.md'
       - '_typos.toml'
+      - '.github/workflows/docs-check.yml'
       - '.github/workflows/docs.yml'
   # A release's documentation is built from its tag, which the protected release
   # workflow creates. Publish once that workflow has finished. This runs on the
@@ -85,111 +53,15 @@ concurrency:
 
 jobs:
   check:
-    name: Check documentation site
+    name: Documentation
     # After a release workflow, only a successful one publishes documentation.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Tags are needed to verify the pinned release revision in the docs.
-          fetch-depth: 0
-
-      - name: Check spelling
-        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
-        with:
-          files: docs website/scripts website/src website/astro.config.mjs tools crates/aros/src crates/aros-mui/src
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.26.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: website/pnpm-lock.yaml
-
-      - name: Install locked dependencies
-        run: pnpm --dir website install --frozen-lockfile
-
-      - name: Test version discovery
-        run: pnpm --dir website run test
-
-      - name: Generate Rust API reference
-        run: >-
-          bash tools/generate-astro-api.sh
-          "$RUNNER_TEMP/ami-rust-astro-api-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          "$GITHUB_WORKSPACE/docs/reference"
-          x86_64-unknown-linux-gnu
-
-      - name: Build site
-        run: pnpm --dir website run build
-
-      - name: Check links, headings, metadata and content rules
-        run: pnpm --dir website run check
-
-      - name: Check accessibility
-        run: pnpm --dir website run a11y
-
-      - name: Check mobile layout
-        run: pnpm --dir website run mobile
-
-  assemble:
-    name: Assemble all documentation versions
-    needs: check
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Every version is built from its own git ref.
-          fetch-depth: 0
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.26.1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-          cache-dependency-path: website/pnpm-lock.yaml
-
-      - name: Build every version
-        run: >-
-          node website/scripts/assemble-site.mjs
-          --out "$RUNNER_TEMP/site"
-          --host x86_64-unknown-linux-gnu
-
-      - name: Check the assembled site
-        run: node website/scripts/check-assembled.mjs "$RUNNER_TEMP/site"
-
-      - name: Upload site for review
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: documentation-site
-          path: ${{ runner.temp }}/site
-          retention-days: 7
-
-      - name: Upload Pages artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: ${{ runner.temp }}/site
+    uses: ./.github/workflows/docs-check.yml
 
   deploy:
     name: Deploy GitHub Pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: assemble
+    needs: check
     # One deployment at a time; never cancel one that is running.
     concurrency:
       group: documentation-pages-deploy
