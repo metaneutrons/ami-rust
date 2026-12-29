@@ -51,6 +51,7 @@ const crates = [
   { directory: 'crates/aros-locale/src', error: 'aros_locale::Error' },
   { directory: 'crates/aros-icon/src', error: 'aros_icon::Error' },
   { directory: 'crates/aros-workbench/src', error: 'aros_workbench::Error' },
+  { directory: 'crates/aros-clipboard/src', error: 'aros_clipboard::Error' },
 ];
 
 const sourceFiles = (directory) => readdirSync(directory, { withFileTypes: true })
@@ -87,7 +88,7 @@ for (const { directory, error } of crates) {
   }
 }
 
-const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md'];
+const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md'];
 const withAttributes = (code) => (code.includes('#![no_main]') ? code : `#![no_main]\n#![no_std]\n${code}`);
 const programs = sourcePrograms.map(({ label, code }) => ({ label, code: withAttributes(code) }));
 let buildScript = null;
@@ -127,6 +128,7 @@ aros-asl = { path = "${repository}/crates/aros-asl" }
 aros-locale = { path = "${repository}/crates/aros-locale" }
 aros-icon = { path = "${repository}/crates/aros-icon" }
 aros-workbench = { path = "${repository}/crates/aros-workbench" }
+aros-clipboard = { path = "${repository}/crates/aros-clipboard" }
 
 [build-dependencies]
 aros-native-build = { path = "${repository}/tooling/crates/aros-native-build" }

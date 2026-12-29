@@ -172,6 +172,7 @@ int64_t sdk_io_read(uint64_t,uint64_t,uint8_t *,size_t,SdkError *);
 int sdk_io_set_time(uint64_t,uint64_t,uint32_t,uint32_t,SdkError *);
 int sdk_io_time(uint64_t,uint64_t,uint32_t *,uint32_t *,SdkError *);
 int sdk_io_result(uint64_t,uint64_t,int32_t *,uint32_t *,SdkError *);
+int sdk_io_clip_id(uint64_t,uint64_t,int32_t *,SdkError *);
 int sdk_io_do(uint64_t,uint64_t,int32_t *,SdkError *);
 int sdk_io_send(uint64_t,uint64_t,SdkError *);
 int sdk_io_check(uint64_t,uint64_t,SdkError *);

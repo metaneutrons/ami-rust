@@ -29,6 +29,7 @@ version = "0.4.0"
 dependencies = [
  "aros",
  "aros-asl",
+ "aros-clipboard",
  "aros-graphics",
  "aros-icon",
  "aros-intuition",
@@ -62,6 +63,13 @@ dependencies = [
  "aros",
  "aros-intuition",
  "aros-sys",
+]
+
+[[package]]
+name = "aros-clipboard"
+version = "0.4.0"
+dependencies = [
+ "aros",
 ]
 
 [[package]]

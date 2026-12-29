@@ -14,6 +14,7 @@
 
 extern crate alloc;
 
+mod m10;
 mod m2;
 mod m3;
 mod m4;
@@ -2677,6 +2678,20 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-locale-forgotten", 3)
             } else {
                 fatal(context, 51)
+            }
+        }
+        Some("clipboard") => {
+            if m10::cases(context) {
+                success(context, b"qualification-clipboard", 7)
+            } else {
+                fatal(context, 113)
+            }
+        }
+        Some("clipboard-forgotten") => {
+            if m10::forgotten(context) {
+                success(context, b"qualification-clipboard-forgotten", 2)
+            } else {
+                fatal(context, 114)
             }
         }
         Some("icon") => {

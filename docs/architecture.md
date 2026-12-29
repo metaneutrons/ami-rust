@@ -35,6 +35,7 @@ ami-rust has four layers. Applications use the top one; the lower layers exist s
 | [`aros-locale`](/api/aros-locale/) | Message catalogs with built-in default strings and date formatting on `locale.library`. Built on `aros` and the raw locale calls in `aros-sys`. |
 | [`aros-icon`](/api/aros-icon/) | Disk objects, tool types and tool value matching on `icon.library`. Built on `aros` and the raw icon calls in `aros-sys`. |
 | [`aros-workbench`](/api/aros-workbench/) | Application windows, icons and menu items with message receipt on `workbench.library`. Built on `aros`, `aros-icon`, `aros-intuition` and the raw Workbench calls in `aros-sys`. |
+| [`aros-clipboard`](/api/aros-clipboard/) | The clipboard on `clipboard.device`, and the IFF forms clips are made of. Built on `aros`. |
 | [`aros-sys`](/api/aros-sys/) | Raw, allocation-free declarations and calls for the exec, dos, utility, intuition, timer, graphics, asl, locale, icon and workbench libraries, plus the bridge's C interface. |
 | [`aros-mui-sys`](/api/aros-mui-sys/) | Raw MUI: every public class ID, attribute, method, value, enum value and `MUIP_*` message in the pinned headers, and the reviewed muimaster vector calls. |
 

@@ -75,6 +75,7 @@ export default defineConfig({
                 { label: 'aros-locale', link: '/api/aros-locale/' },
                 { label: 'aros-icon', link: '/api/aros-icon/' },
                 { label: 'aros-workbench', link: '/api/aros-workbench/' },
+                { label: 'aros-clipboard', link: '/api/aros-clipboard/' },
                 { label: 'aros-sys', link: '/api/aros-sys/' },
                 { label: 'aros-mui-sys', link: '/api/aros-mui-sys/' },
                 { label: 'aros-native-build', link: '/api/aros-native-build/' },
