@@ -1,7 +1,7 @@
 {
   "schema": "ami-rust-aros-api-provenance-v1",
   "generator": "0.1.0",
-  "manifest_sha256": "6b802157b0b29ffe963cd5c4e18900e1e06d64bd7f184f8140789a04bba3d4e1",
+  "manifest_sha256": "2f0df64d0460d8482d9cd1c591f3564e432d43736378be98c6e2a0c4b17c2e39",
   "inputs": [
     {
       "abi": "abi1",
@@ -22,6 +22,16 @@
       "abi": "abi1",
       "path": "defines/cybergraphics.h",
       "sha256": "f5dc97e369ebd2876cd7826d75c810cf7787a2207df39ea087ea1c0ce583cfd0"
+    },
+    {
+      "abi": "abi1",
+      "path": "clib/datatypes_protos.h",
+      "sha256": "d9564d6e13f0e1c84aad23edf110536d37bb4104e19694278b9a7344821931a9"
+    },
+    {
+      "abi": "abi1",
+      "path": "defines/datatypes.h",
+      "sha256": "1d826ab2979c97940db13abf153dcb1bb975747bb919d7c1a67b2a48db27ef5f"
     },
     {
       "abi": "abi1",
@@ -152,6 +162,16 @@
       "abi": "abi11",
       "path": "defines/cybergraphics.h",
       "sha256": "dbe9dfc5d09e044fb44a4cb963d1ab63d9c7fdc1f73e18e31b055971d349b3b5"
+    },
+    {
+      "abi": "abi11",
+      "path": "clib/datatypes_protos.h",
+      "sha256": "be4f40665e21b8eddeaa9400da4e44653e0cf8376240d575137ef1a2e1ae2506"
+    },
+    {
+      "abi": "abi11",
+      "path": "defines/datatypes.h",
+      "sha256": "9a0ddfab293712c9f7c38b180ae8d742b56e9e1b41c002aa33a591b67ff3e9e3"
     },
     {
       "abi": "abi11",

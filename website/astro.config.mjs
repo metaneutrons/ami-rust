@@ -81,6 +81,7 @@ export default defineConfig({
                 { label: 'aros-rexx', link: '/api/aros-rexx/' },
                 { label: 'aros-commodities', link: '/api/aros-commodities/' },
                 { label: 'aros-audio', link: '/api/aros-audio/' },
+                { label: 'aros-datatypes', link: '/api/aros-datatypes/' },
                 { label: 'aros-sys', link: '/api/aros-sys/' },
                 { label: 'aros-mui-sys', link: '/api/aros-mui-sys/' },
                 { label: 'aros-native-build', link: '/api/aros-native-build/' },

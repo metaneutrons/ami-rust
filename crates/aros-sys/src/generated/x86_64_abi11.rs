@@ -374,6 +374,128 @@ pub mod cybergraphics {
     }
 }
 
+/// Raw calls through the DataTypes vector table: 5 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod datatypes {
+    use super::*;
+
+    /// Raw `ObtainDataTypeA` call through DataTypes vector 6 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn obtain_data_type_a(
+        base: *mut Library,
+        kind: u32,
+        handle: *mut c_void,
+        attributes: *const TagItem,
+    ) -> *mut c_void {
+        let function = unsafe { vector(base, 6) };
+        let result: usize;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") kind as usize,
+                in("rsi") handle as usize,
+                in("rdx") attributes as usize,
+                lateout("rax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as *mut c_void
+    }
+
+    /// Raw `ReleaseDataType` call through DataTypes vector 7 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn release_data_type(base: *mut Library, data_type: *mut c_void) {
+        let function = unsafe { vector(base, 7) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") data_type as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `NewDTObjectA` call through DataTypes vector 8 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn new_dt_object_a(
+        base: *mut Library,
+        name: *mut c_void,
+        attributes: *const TagItem,
+    ) -> *mut c_void {
+        let function = unsafe { vector(base, 8) };
+        let result: usize;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") name as usize,
+                in("rsi") attributes as usize,
+                lateout("rax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as *mut c_void
+    }
+
+    /// Raw `DisposeDTObject` call through DataTypes vector 9 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn dispose_dt_object(base: *mut Library, object: *mut c_void) {
+        let function = unsafe { vector(base, 9) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") object as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `GetDTAttrsA` call through DataTypes vector 11 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn get_dt_attrs_a(
+        base: *mut Library,
+        object: *mut c_void,
+        attributes: *const TagItem,
+    ) -> u32 {
+        let function = unsafe { vector(base, 11) };
+        let result: u32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") object as usize,
+                in("rsi") attributes as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+}
+
 /// Raw calls through the Diskfont vector table: 2 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod diskfont {

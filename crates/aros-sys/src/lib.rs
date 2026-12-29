@@ -290,8 +290,8 @@ compile_error!("aros-sys requires AROS ABI-v1 or ABI-v11");
 
 mod generated;
 pub use generated::{
-    asl, cybergraphics, diskfont, dos, exec, graphics, icon, intuition, locale, timer, utility,
-    workbench,
+    asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale, timer,
+    utility, workbench,
 };
 
 /// The C bridge's error record (`native` holds the immediately captured
@@ -682,6 +682,9 @@ pub const IO_KIND_CLIP: i32 = 2;
 /// Object kind of a font from `OpenFont` or `OpenDiskFont`, given back with `CloseFont`; its library is
 /// `graphics.library`.
 pub const OBJECT_FONT: i32 = 0;
+/// Object kind of a datatype object from `NewDTObjectA`, given back with `DisposeDTObject`; its library
+/// is `datatypes.library`.
+pub const OBJECT_DATATYPE: i32 = 1;
 
 /// The longest name of an ARexx port, in bytes.
 pub const REXX_NAME_MAX: usize = 63;

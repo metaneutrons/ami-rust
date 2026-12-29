@@ -1987,7 +1987,8 @@ static void *library_hold(void *base) {return base?OpenLibrary((CONST_STRPTR)((s
 static void library_let(void *base) {CloseLibrary((struct Library *)base);}
 
 /* Library objects that a single one-argument call gives back. */
-static const unsigned object_vectors[]={[SDK_OBJECT_FONT]=GFX_CLOSE_FONT_VECTOR};
+#define DATATYPES_DISPOSE_OBJECT_VECTOR 9
+static const unsigned object_vectors[]={[SDK_OBJECT_FONT]=GFX_CLOSE_FONT_VECTOR,[SDK_OBJECT_DATATYPE]=DATATYPES_DISPOSE_OBJECT_VECTOR};
 uint64_t sdk_object_register(uint64_t key,int32_t kind,void *base,void *object,SdkError *e) {
  if(own(key,e))return 0;
  if(!base || !object || kind<0 || (size_t)kind>=sizeof(object_vectors)/sizeof(*object_vectors)){refuse(e,2,0);return 0;}

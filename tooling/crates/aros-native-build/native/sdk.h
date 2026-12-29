@@ -209,6 +209,7 @@ uint32_t sdk_gfx_rastport_style(const void *);
 typedef struct { const char *name;uint32_t height,width,baseline;uint8_t style,flags,first,last; } SdkFontInfo;
 int sdk_gfx_font_info(const void *,SdkFontInfo *);
 #define SDK_OBJECT_FONT 0
+#define SDK_OBJECT_DATATYPE 1
 uint64_t sdk_object_register(uint64_t,int32_t,void *,void *,SdkError *);
 int sdk_object_release(uint64_t,uint64_t,SdkError *);
 size_t sdk_object_count(void);

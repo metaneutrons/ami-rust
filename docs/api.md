@@ -3,7 +3,7 @@ title: Programming model
 description: The ownership, lifetime and failure rules shared by the safe crates.
 ---
 
-The safe crates (`aros`, `aros-mui`, `aros-timer`, `aros-graphics`, `aros-intuition`, `aros-asl`, `aros-locale`, `aros-icon`, `aros-workbench`, `aros-clipboard`, `aros-cybergraphics`, `aros-font`, `aros-rexx`, `aros-commodities` and `aros-audio`) are `no_std` libraries built around one idea: **an AROS resource belongs to the task that created it, and Rust's types make that visible.** This page explains the rules that apply to every handle. The per-crate guides, listed in the [crates guide](/consumer-guide/#select-a-crate), cover each type, and the [API reference](/reference/) lists every item.
+The safe crates (`aros`, `aros-mui`, `aros-timer`, `aros-graphics`, `aros-intuition`, `aros-asl`, `aros-locale`, `aros-icon`, `aros-workbench`, `aros-clipboard`, `aros-cybergraphics`, `aros-font`, `aros-rexx`, `aros-commodities`, `aros-audio` and `aros-datatypes`) are `no_std` libraries built around one idea: **an AROS resource belongs to the task that created it, and Rust's types make that visible.** This page explains the rules that apply to every handle. The per-crate guides, listed in the [crates guide](/consumer-guide/#select-a-crate), cover each type, and the [API reference](/reference/) lists every item.
 
 ## The `Context` proves you are on the owner task
 

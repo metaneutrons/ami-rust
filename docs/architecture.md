@@ -41,6 +41,7 @@ ami-rust has four layers. Applications use the top one; the lower layers exist s
 | [`aros-rexx`](/api/aros-rexx/) | ARexx ports, commands to other programs and scripts on `rexxsyslib.library`. Built on `aros` and the bridge calls in `aros-sys`. |
 | [`aros-commodities`](/api/aros-commodities/) | Commodities brokers and hotkeys on `commodities.library`. Built on `aros` and the bridge calls in `aros-sys`. |
 | [`aros-audio`](/api/aros-audio/) | Sound output on `ahi.device`: buffers without gaps, volume and position. Built on `aros` and the bridge calls in `aros-sys`. |
+| [`aros-datatypes`](/api/aros-datatypes/) | Loads pictures, sounds and texts through `datatypes.library`. Built on `aros` and the raw calls in `aros-sys`. |
 | [`aros-sys`](/api/aros-sys/) | Raw, allocation-free declarations and calls for the exec, dos, utility, intuition, timer, graphics, asl, locale, icon and workbench libraries, plus the bridge's C interface. |
 | [`aros-mui-sys`](/api/aros-mui-sys/) | Raw MUI: every public class ID, attribute, method, value, enum value and `MUIP_*` message in the pinned headers, and the reviewed muimaster vector calls. |
 

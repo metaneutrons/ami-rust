@@ -60,6 +60,12 @@
         "name": "audio-forgotten"
       },
       {
+        "name": "datatypes"
+      },
+      {
+        "name": "datatypes-forgotten"
+      },
+      {
         "name": "churn"
       },
       {
