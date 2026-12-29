@@ -55,6 +55,7 @@
 #define GFX_MAX_AREA_VECTORS 1024
 #define IO_KIND_STANDARD 0
 #define IO_KIND_TIMER 1
+#define IO_KIND_CLIP 2
 #define IO_IDLE 0
 #define IO_PENDING 1
 #define IO_MAX_DATA 65536
@@ -1353,13 +1354,38 @@ uint32_t sdk_device_signal_mask(uint64_t key,uint64_t token) {
  struct DeviceSlot *dev=device_find(token);if(!dev)return 0;
  struct PortSlot *port=port_find(dev->port);return port && port->handle?1UL<<port->handle->mp_SigBit:0;
 }
+/* The request of clipboard.device. The pinned ABI-v11 C SDK has no header for
+   it, so it is declared here; on ABI-v1 it is checked against the SDK header.
+   The fields up to io_Offset are those of IOStdReq, and io_ClipID follows
+   directly, inside the tail padding of an IOStdReq. */
+struct AmiClipReq {
+ struct Message message;struct Device *device;struct Unit *unit;
+ UWORD command;UBYTE flags;BYTE error;ULONG actual,length;APTR data;ULONG offset;LONG clip_id;
+};
+_Static_assert(offsetof(struct AmiClipReq,data)==offsetof(struct IOStdReq,io_Data),"clip data");
+_Static_assert(offsetof(struct AmiClipReq,offset)==offsetof(struct IOStdReq,io_Offset),"clip offset");
+#ifndef AMI_RUST_ABI11
+#include <devices/clipboard.h>
+_Static_assert(sizeof(struct AmiClipReq)==sizeof(struct IOClipReq),"clip size");
+_Static_assert(offsetof(struct AmiClipReq,clip_id)==offsetof(struct IOClipReq,io_ClipID),"clip id");
+#endif
+static size_t io_request_size(int32_t kind) {
+ switch(kind){
+  case IO_KIND_STANDARD:return sizeof(struct IOStdReq);
+  case IO_KIND_TIMER:return sizeof(struct timerequest);
+  case IO_KIND_CLIP:return sizeof(struct AmiClipReq);
+  default:return 0;
+ }
+}
+/* Every kind but the timer request starts with an IOStdReq. */
+static int io_has_data(const struct IoSlot *slot) {return slot->kind!=IO_KIND_TIMER;}
 uint64_t sdk_io_new(uint64_t key,uint64_t device,int32_t kind,size_t capacity,SdkError *e) {
  if(own(key,e))return 0;
  struct DeviceSlot *dev=device_find(device);if(!dev || !dev->open){refuse(e,5,0);return 0;}
- if((kind!=IO_KIND_STANDARD && kind!=IO_KIND_TIMER) || capacity>IO_MAX_DATA || (kind==IO_KIND_TIMER && capacity)){refuse(e,2,0);return 0;}
+ size_t size=io_request_size(kind);
+ if(!size || capacity>IO_MAX_DATA || (kind==IO_KIND_TIMER && capacity)){refuse(e,2,0);return 0;}
  struct PortSlot *port=port_find(dev->port);if(!port || !port->handle){refuse(e,5,0);return 0;}
  struct IoSlot *slot=(struct IoSlot *)record_new(&requests,KIND_REQUEST,sizeof(*slot),e);if(!slot)return 0;
- size_t size=kind==IO_KIND_TIMER?sizeof(struct timerequest):sizeof(struct IOStdReq);
  struct IORequest *request=(struct IORequest *)io_alloc(size);
  uint8_t *buffer=capacity && request?(uint8_t *)io_alloc(capacity):NULL;
  if(!request || (capacity && !buffer)){
@@ -1390,7 +1416,7 @@ int sdk_io_prepare(uint64_t key,uint64_t token,uint32_t command,uint32_t flags,s
  struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE)return refuse(e,5,0);
  if(command>0xffff || flags>0xff || (slot->kind==IO_KIND_TIMER && (length || offset)) || length>slot->capacity)return refuse(e,2,0);
  slot->request->io_Command=(UWORD)command;slot->request->io_Flags=(UBYTE)flags;slot->request->io_Error=0;
- if(slot->kind==IO_KIND_STANDARD){
+ if(io_has_data(slot)){
   struct IOStdReq *standard=(struct IOStdReq *)slot->request;
   standard->io_Data=slot->buffer;standard->io_Length=(ULONG)length;standard->io_Offset=offset;standard->io_Actual=0;
  }
@@ -1398,14 +1424,14 @@ int sdk_io_prepare(uint64_t key,uint64_t token,uint32_t command,uint32_t flags,s
 }
 int sdk_io_write(uint64_t key,uint64_t token,const uint8_t *data,size_t n,SdkError *e) {
  if(own(key,e))return -1;
- struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || slot->kind!=IO_KIND_STANDARD)return refuse(e,5,0);
+ struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || !io_has_data(slot))return refuse(e,5,0);
  if(n>slot->capacity || (n && !data))return refuse(e,2,0);
  for(size_t k=0;k<n;k++)slot->buffer[k]=data[k];
  return 0;
 }
 int64_t sdk_io_read(uint64_t key,uint64_t token,uint8_t *out,size_t cap,SdkError *e) {
  if(own(key,e))return -1;
- struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || slot->kind!=IO_KIND_STANDARD)return refuse(e,5,0);
+ struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || !io_has_data(slot))return refuse(e,5,0);
  size_t n=((struct IOStdReq *)slot->request)->io_Actual;if(n>slot->capacity)n=slot->capacity;
  if(cap<n || (n && !out))return refuse(e,2,0);
  for(size_t k=0;k<n;k++)out[k]=slot->buffer[k];
@@ -1428,7 +1454,14 @@ int sdk_io_result(uint64_t key,uint64_t token,int32_t *device_error,uint32_t *ac
  struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE)return refuse(e,5,0);
  if(!device_error || !actual)return refuse(e,2,0);
  *device_error=(int32_t)(BYTE)slot->request->io_Error;
- *actual=slot->kind==IO_KIND_STANDARD?((struct IOStdReq *)slot->request)->io_Actual:0;return 0;
+ *actual=io_has_data(slot)?((struct IOStdReq *)slot->request)->io_Actual:0;return 0;
+}
+/* The clip id clipboard.device left in the request. */
+int sdk_io_clip_id(uint64_t key,uint64_t token,int32_t *id,SdkError *e) {
+ if(own(key,e))return -1;
+ struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || slot->kind!=IO_KIND_CLIP)return refuse(e,5,0);
+ if(!id)return refuse(e,2,0);
+ *id=((struct AmiClipReq *)slot->request)->clip_id;return 0;
 }
 int sdk_io_do(uint64_t key,uint64_t token,int32_t *device_error,SdkError *e) {
  if(own(key,e))return -1;

@@ -27,6 +27,12 @@
         "name": "calibrate"
       },
       {
+        "name": "clipboard"
+      },
+      {
+        "name": "clipboard-forgotten"
+      },
+      {
         "name": "churn"
       },
       {

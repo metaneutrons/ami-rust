@@ -673,6 +673,9 @@ pub const MAX_REQUEST_DATA_BYTES: usize = 64 * 1024;
 pub const IO_KIND_STANDARD: i32 = 0;
 /// Request kind for `sdk_io_new`: a `timerequest`, which carries a time value and no data buffer.
 pub const IO_KIND_TIMER: i32 = 1;
+/// Request kind for `sdk_io_new`: the `IOClipReq` of `clipboard.device`, a standard request followed by
+/// a clip identifier.
+pub const IO_KIND_CLIP: i32 = 2;
 /// Size of the buffer in which the bridge formats one diagnostic line: the label (cut to 230
 /// bytes), a space, the code in decimal and a newline.
 pub const MAX_DIAGNOSTIC_BYTES: usize = 256;
@@ -1828,8 +1831,8 @@ unsafe extern "C" {
     pub fn sdk_device_signal_mask(context: u64, device: u64) -> u32;
     /// Creates an I/O request for a device and returns a handle for it.
     ///
-    /// `kind` is `IO_KIND_STANDARD` (0, an `IOStdReq` with a data area) or `IO_KIND_TIMER` (1, a
-    /// `timerequest`); anything else is `ERROR_KIND_INPUT`. `capacity` is the size in bytes of the
+    /// `kind` is `IO_KIND_STANDARD` (0, an `IOStdReq` with a data area), `IO_KIND_TIMER` (1, a
+    /// `timerequest`) or `IO_KIND_CLIP` (2, an `IOClipReq` with a data area); anything else is `ERROR_KIND_INPUT`. `capacity` is the size in bytes of the
     /// bridge-owned data area, at most 65536; it must be 0 for a timer request. The request replies to the
     /// device's reply port. Returns 0 on failure (`ERROR_KIND_STATE` for an unknown device,
     /// `ERROR_KIND_INPUT`, `ERROR_KIND_NATIVE` with `ERROR_NO_FREE_STORE`, or `ERROR_KIND_LIMIT`).
@@ -1961,6 +1964,18 @@ unsafe extern "C" {
         actual: *mut u32,
         error: *mut SdkError,
     ) -> c_int;
+    /// Reads the clip identifier (`io_ClipID`) of an idle clipboard request into `id`.
+    ///
+    /// A fresh request holds 0, which starts a new transfer; the device then stores the identifier of
+    /// the transfer, and -1 once a read has ended. Only requests of kind `IO_KIND_CLIP` are accepted.
+    /// Returns 0 on success and -1 on failure (`ERROR_KIND_INPUT` for a null `id`, `ERROR_KIND_STATE`
+    /// for a pending request, another kind or an unknown handle).
+    ///
+    /// # Safety
+    ///
+    /// `id` must be valid for a write of an `i32`, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_io_clip_id(context: u64, request: u64, id: *mut i32, error: *mut SdkError) -> c_int;
     /// Performs an idle request synchronously (`DoIO`) and stores the device's result in `device_error`.
     ///
     /// `device_error` receives the signed byte `DoIO` returned (0 is success). The request stays idle

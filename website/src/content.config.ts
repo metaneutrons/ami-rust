@@ -26,6 +26,7 @@ export const collections = {
         'api/aros-locale.md',
         'api/aros-icon.md',
         'api/aros-workbench.md',
+        'api/aros-clipboard.md',
         'api/aros-sys.md',
         'api/aros-mui-sys.md',
         'api/aros-native-build.md',

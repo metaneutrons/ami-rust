@@ -24,6 +24,9 @@ pub enum RequestKind {
     Standard = sys::IO_KIND_STANDARD,
     /// A timer request (`timerequest`) carrying a time value and no data.
     Timer = sys::IO_KIND_TIMER,
+    /// A request of `clipboard.device` (`IOClipReq`): a standard request that
+    /// also carries a clip identifier, read with [`Request::clip_id`].
+    Clipboard = sys::IO_KIND_CLIP,
 }
 
 /// Result of a finished device request.
@@ -384,6 +387,26 @@ impl<'dev, 'ctx> Request<'dev, 'ctx> {
                 device_error: device_error as i8,
                 actual,
             })
+    }
+
+    /// Returns the clip identifier of an idle clipboard request.
+    ///
+    /// A new request holds 0, which starts a transfer. The device stores the
+    /// identifier of that transfer in the request, and `-1` when a read has
+    /// reached the end of the clip.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::State`] for a pending request or one that is not
+    /// of [`RequestKind::Clipboard`], or an ownership error.
+    pub fn clip_id(&self) -> Result<i32, Error> {
+        let mut id = 0i32;
+        let mut native_error = fresh_sys_error();
+        let result = unsafe {
+            sys::sdk_io_clip_id(self.context().key(), self.token, &mut id, &mut native_error)
+        };
+        self.checked(Operation::RequestResult, result, native_error)
+            .map(|()| id)
     }
 
     /// Runs the request synchronously with `DoIO` and returns its result.
