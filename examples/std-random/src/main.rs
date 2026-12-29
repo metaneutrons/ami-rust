@@ -5,7 +5,6 @@
 #![feature(restricted_std)]
 #![feature(random)]
 
-use std::arch::x86_64::__cpuid;
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
@@ -51,6 +50,17 @@ fn show(name: &str, r: &Report) {
     println!("RESULT {name} ones={:.4} chi2={:.1} duplicate_words={} longest_run={} {}", r.ones, r.chi2, r.duplicate_words, r.longest_run, if verdict(r) { "pass" } else { "FAIL" });
 }
 
+#[cfg(target_arch = "x86_64")]
+fn cpu_has_rdrand() -> bool {
+    std::arch::x86_64::__cpuid(1).ecx & (1 << 30) != 0
+}
+
+/// Only x86-64 has this instruction.
+#[cfg(not(target_arch = "x86_64"))]
+fn cpu_has_rdrand() -> bool {
+    false
+}
+
 fn main() -> ExitCode {
     let mode = std::env::args().nth(1).unwrap_or_default();
     let mut ok = true;
@@ -58,7 +68,7 @@ fn main() -> ExitCode {
         "source" => {
             let mut b = [0u8; 16];
             SystemRng.fill_bytes(&mut b);
-            let cpu_rdrand = __cpuid(1).ecx & (1 << 30) != 0;
+            let cpu_rdrand = cpu_has_rdrand();
             println!("RESULT source={} cpu_has_rdrand={cpu_rdrand}", source());
         }
         "stats" => {

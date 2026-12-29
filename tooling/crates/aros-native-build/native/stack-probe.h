@@ -16,7 +16,12 @@ int ami_stack_canary(void) {
  return paint_lower!=0;
 }
 static int ami_stack_prepare(struct Task *t) {
- uintptr_t sp;__asm__ volatile("movq %%rsp,%0":"=r"(sp)::"memory");
+ uintptr_t sp;
+#ifdef __aarch64__
+ __asm__ volatile("mov %0,sp":"=r"(sp)::"memory");
+#else
+ __asm__ volatile("movq %%rsp,%0":"=r"(sp)::"memory");
+#endif
  paint_lower=(uintptr_t)t->tc_SPLower;paint_upper=(uintptr_t)t->tc_SPUpper;
  if(!paint_lower || paint_upper-paint_lower!=STACK_BYTES || sp<=paint_lower+576 || sp>=paint_upper)return 20;
  paint_end=sp-512;
