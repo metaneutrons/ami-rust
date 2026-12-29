@@ -33,8 +33,8 @@ All 11 modes with checks pass on both ABIs: 62 checks on each.
 | `env` | 6 | the child sees the parent's variable, one set for it, not a removed one; the parent sees none of it; `env_clear` is `Unsupported` |
 | `stdio` | 8 | piped input reaches the child, piped output and error are separate, a null output and input, the output of one child as the input of the next, the error to the parent's output, a `File` as a stream is `Unsupported` |
 | `notfound` | 5 | a missing program, a missing path, a directory, an empty name, a nul byte in an argument |
-| `wait` | 9 | `spawn` returns at once, `try_wait` while it runs, `kill` is `Unsupported`, `wait` returns after the child, twice, `id` differs |
-| `concurrent` | 4 | three threads each run a child; three children at once (2 s each, done in under 5 s) |
+| `wait` | 9 | `spawn` returns while the child runs, `try_wait` while it runs, `kill` is `Unsupported`, `wait` returns after the child, twice, `id` differs |
+| `concurrent` | 5 | three threads each run a child; three children at once: each waits until all three have arrived, and one alone waits in vain |
 | `lookup` | 5 | a program in `C:` by its name, in another case, by its full path, in the child's directory, by a relative path |
 | `end-child-running` | | the parent returns while a child sleeps for a second; the program ends after it |
 

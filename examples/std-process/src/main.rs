@@ -52,6 +52,19 @@ fn free_memory() -> i64 {
     text.split_whitespace().last().and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("C:Avail printed {text:?}"))
 }
 
+/// Waits until every file exists, at most `limit`. The limit only ends a run that has gone wrong, so it is
+/// far longer than a busy host needs.
+fn wait_for(files: &[String], limit: Duration) -> bool {
+    let started = Instant::now();
+    while !files.iter().all(|f| Path::new(f).exists()) {
+        if started.elapsed() > limit {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    true
+}
+
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
@@ -89,6 +102,23 @@ fn main() -> ExitCode {
         "child-both" => {
             println!("to-stdout");
             eprintln!("to-stderr");
+            return ExitCode::SUCCESS;
+        }
+        // Reports its arrival and waits for the others: child-meet NUMBER COUNT SECONDS.
+        "child-meet" => {
+            let count: u32 = args[3].parse().unwrap();
+            fs::write(format!("{BASE}meet-{}", args[2]), b"").unwrap();
+            let all: Vec<String> = (0..count).map(|n| format!("{BASE}meet-{n}")).collect();
+            let met = wait_for(&all, Duration::from_secs(args[4].parse().unwrap()));
+            return ExitCode::from(if met { 0 } else { 5 });
+        }
+        // Runs until the parent makes the file `gate`, and leaves the file `passed` just before it ends.
+        "child-gate" => {
+            if !wait_for(&[format!("{BASE}gate")], Duration::from_secs(60)) {
+                return ExitCode::from(5);
+            }
+            thread::sleep(Duration::from_millis(500));
+            fs::write(format!("{BASE}passed"), b"").unwrap();
             return ExitCode::SUCCESS;
         }
         "child-sleep" => {
@@ -260,15 +290,20 @@ fn main() -> ExitCode {
             t.is("a nul byte in an argument", r.map(|_| ()).map_err(|e| e.kind()), Err(ErrorKind::InvalidInput));
         }
         "wait" => {
-            let started = Instant::now();
-            let mut p = child(&["child-sleep", "1500"]).stdout(Stdio::piped()).spawn().unwrap();
-            t.check("spawn returns at once", started.elapsed() < Duration::from_millis(1200), format!("{:?}", started.elapsed()));
+            // The child ends only after the parent has made the gate, so nothing here depends on the speed
+            // of the host: a spawn that waited for the child would find it had given up.
+            let (gate, passed) = (format!("{BASE}gate"), format!("{BASE}passed"));
+            let _ = fs::remove_file(&gate);
+            let _ = fs::remove_file(&passed);
+            let mut p = child(&["child-gate"]).stdout(Stdio::piped()).spawn().unwrap();
+            t.check("spawn returns while the child runs", !Path::new(&passed).exists(), String::new());
             t.is("try_wait while it runs", p.try_wait().map_err(|e| e.kind()), Ok(None));
             let r = p.kill();
             t.is("kill is unsupported while it runs", r.map_err(|e| e.kind()), Err(ErrorKind::Unsupported));
             let id = p.id();
+            fs::write(&gate, b"").unwrap();
             let status = p.wait().unwrap();
-            t.check("wait returns after the child", started.elapsed() >= Duration::from_millis(1400), format!("{:?}", started.elapsed()));
+            t.check("wait returns after the child", Path::new(&passed).exists(), String::new());
             t.is("the status", status.code(), Some(0));
             t.is("wait twice gives the same status", p.wait().map(|s| s.code()).ok(), Some(Some(0)));
             t.is("try_wait after the end", p.try_wait().map(|s| s.map(|s| s.code())).ok(), Some(Some(Some(0))));
@@ -295,10 +330,17 @@ fn main() -> ExitCode {
                 let (n, out, code) = h.join().unwrap();
                 t.is(&format!("thread {n} gets its own child's output"), (out, code), (format!("ARG0=\"worker-{n}\"\nCOUNT=1\n"), Some(0)));
             }
-            let mut ps: Vec<_> = (0..3).map(|n| child(&["child-sleep", "2000"]).stdout(Stdio::piped()).env("N", n.to_string()).spawn().unwrap()).collect();
-            let started = Instant::now();
-            let all = ps.iter_mut().all(|p| p.wait().map(|s| s.success()).unwrap_or(false));
-            t.check("three children at once", all && started.elapsed() < Duration::from_millis(5000), format!("{:?}", started.elapsed()));
+            // Each child waits until all three have arrived, which can only happen when they run together.
+            let clear = || (0..3).for_each(|n| drop(fs::remove_file(format!("{BASE}meet-{n}"))));
+            clear();
+            let mut ps: Vec<_> = (0..3).map(|n| child(&["child-meet", &n.to_string(), "3", "60"]).stdout(Stdio::null()).spawn().unwrap()).collect();
+            let codes: Vec<_> = ps.iter_mut().map(|p| p.wait().ok().and_then(|s| s.code())).collect();
+            t.is("three children at once", codes, vec![Some(0); 3]);
+            // The same children one after the other must not meet, or the check above would prove nothing.
+            clear();
+            let code = child(&["child-meet", "0", "3", "1"]).stdout(Stdio::null()).status().map(|s| s.code()).ok();
+            t.is("a child alone does not meet the others", code, Some(Some(5)));
+            clear();
         }
         "end-child-running" => {
             // The parent returns while a child still runs: the program ends after it.
