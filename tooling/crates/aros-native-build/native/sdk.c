@@ -55,6 +55,7 @@
 #define KIND_REXX_HOST 19UL
 #define KIND_REXX_CALL 20UL
 #define KIND_BROKER 21UL
+#define KIND_AUDIO 22UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -107,6 +108,14 @@ struct RexxHostSlot { uint64_t token;void *base;struct MsgPort *port;struct Rexx
 struct RexxCallSlot { uint64_t token;void *base;struct MsgPort *port;struct RexxMsg *message;int done; };
 /* A broker of commodities.library with the port for its messages. */
 struct BrokerSlot { uint64_t token;void *base;struct MsgPort *port;CxObj *broker; };
+/* A sound stream on a unit of ahi.device. The parts are used in turn; each is
+   linked to the one before it, so the device plays them without a gap. There
+   are two: the device only looks one linked request ahead and never plays a
+   third one. */
+#define AUDIO_PARTS 2
+struct AmiAhiRequest;
+struct AudioPart { struct AmiAhiRequest *request;uint8_t *buffer;int busy; };
+struct AudioSlot { uint64_t token;struct MsgPort *port;struct AmiAhiRequest *open;size_t bytes,next;int32_t error;struct AudioPart parts[AUDIO_PARTS]; };
 /* A disk object from icon.library. The bridge can replace its default tool and
    tool types with copies it owns; it puts the originals back before the
    library frees the object. */
@@ -126,7 +135,7 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -2184,6 +2193,115 @@ int sdk_cx_broker_drop(uint64_t key,uint64_t token,SdkError *e) {
  broker_release(slot);return 0;
 }
 
+/* Sound streams on ahi.device. No C SDK has a header for its request, which is
+   an IOStdReq with these fields after it. */
+struct AmiAhiRequest {
+ struct IOStdReq standard;UWORD version,pad;IPTR private_[2];
+ ULONG type,frequency;LONG volume,position;struct AmiAhiRequest *link;
+};
+#define AHI_REQUEST_VERSION 6
+static struct AudioSlot *audio_find(uint64_t token) {return (struct AudioSlot *)record_find(&audios,token,KIND_AUDIO);}
+/* Takes back the parts the device is done with and keeps the first error. */
+static size_t audio_reap(struct AudioSlot *slot) {
+ struct Message *message;size_t busy=0;
+ while((message=GetMsg(slot->port)))for(size_t i=0;i<AUDIO_PARTS;i++){
+  struct AudioPart *part=&slot->parts[i];
+  if((struct Message *)part->request!=message)continue;
+  int32_t error=(int32_t)(BYTE)part->request->standard.io_Error;
+  part->busy=0;if(error && !slot->error)slot->error=error;
+ }
+ for(size_t i=0;i<AUDIO_PARTS;i++)busy+=slot->parts[i].busy!=0;
+ return busy;
+}
+/* Ends all parts, the oldest first: the device then drops the ones linked to
+   it as well. A part that has not reached the device yet is not found there,
+   so the abort is repeated until every part is back. */
+static void audio_stop(struct AudioSlot *slot) {
+ int32_t error=slot->error;
+ while(audio_reap(slot)){
+  for(size_t i=0;i<AUDIO_PARTS;i++){
+   struct AudioPart *part=&slot->parts[(slot->next+i)%AUDIO_PARTS];
+   if(part->busy)AbortIO((struct IORequest *)part->request);
+  }
+  if(!audio_reap(slot))break;
+  Delay(1);
+ }
+ slot->error=error;
+}
+static void audio_free(struct AudioSlot *slot) {
+ for(size_t i=0;i<AUDIO_PARTS;i++){
+  struct AudioPart *part=&slot->parts[i];
+  if(part->buffer)FreeMem(part->buffer,slot->bytes);
+  if(part->request)FreeMem(part->request,sizeof(*part->request));
+ }
+ if(slot->open)FreeMem(slot->open,sizeof(*slot->open));
+ if(slot->port)DeleteMsgPort(slot->port);
+ record_release(&audios,slot,sizeof(*slot));
+}
+uint64_t sdk_audio_open(uint64_t key,uint32_t unit,size_t bytes,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!bytes || bytes>IO_MAX_DATA){refuse(e,2,0);return 0;}
+ struct AudioSlot *slot=(struct AudioSlot *)record_new(&audios,KIND_AUDIO,sizeof(*slot),e);if(!slot)return 0;
+ slot->bytes=bytes;slot->port=CreateMsgPort();
+ slot->open=(struct AmiAhiRequest *)io_alloc(sizeof(*slot->open));
+ int good=slot->port && slot->open;
+ for(size_t i=0;i<AUDIO_PARTS && good;i++){
+  struct AudioPart *part=&slot->parts[i];
+  part->request=(struct AmiAhiRequest *)io_alloc(sizeof(*part->request));
+  part->buffer=(uint8_t *)io_alloc(bytes);good=part->request && part->buffer;
+ }
+ if(!good){audio_free(slot);refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ struct IORequest *open=(struct IORequest *)slot->open;
+ open->io_Message.mn_Node.ln_Type=NT_REPLYMSG;open->io_Message.mn_ReplyPort=slot->port;open->io_Message.mn_Length=sizeof(*slot->open);
+ slot->open->version=AHI_REQUEST_VERSION;
+ BYTE error=OpenDevice((CONST_STRPTR)"ahi.device",unit,open,0);
+ if(error){audio_free(slot);refuse(e,1,error);return 0;}
+ for(size_t i=0;i<AUDIO_PARTS;i++)CopyMem(slot->open,slot->parts[i].request,sizeof(*slot->open));
+ ++object_count;return slot->token;
+}
+uint32_t sdk_audio_mask(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct AudioSlot *slot=audio_find(token);return slot?(1UL<<slot->port->mp_SigBit):0;
+}
+/* Hands a part to the device: 1 if it was taken, 0 if every part is busy. */
+int sdk_audio_write(uint64_t key,uint64_t token,const void *data,size_t length,const SdkAudioFormat *format,SdkError *e) {
+ if(own(key,e))return -1;
+ struct AudioSlot *slot=audio_find(token);if(!slot)return refuse(e,5,0);
+ if(!data || !length || length>slot->bytes || !format || !format->frequency)return refuse(e,2,0);
+ audio_reap(slot);
+ struct AudioPart *part=&slot->parts[slot->next],*last=&slot->parts[(slot->next+AUDIO_PARTS-1)%AUDIO_PARTS];
+ if(part->busy)return 0;
+ memcpy(part->buffer,data,length);
+ struct AmiAhiRequest *request=part->request;struct IOStdReq *standard=&request->standard;
+ standard->io_Command=CMD_WRITE;standard->io_Flags=0;standard->io_Error=0;standard->io_Actual=0;
+ standard->io_Data=part->buffer;standard->io_Length=(ULONG)length;standard->io_Offset=0;
+ request->type=format->type;request->frequency=format->frequency;request->volume=format->volume;request->position=format->position;
+ request->link=last->busy?last->request:NULL;
+ part->busy=1;slot->next=(slot->next+1)%AUDIO_PARTS;
+ SendIO((struct IORequest *)request);return 1;
+}
+/* Returns how many parts the device still has. error is the first one that
+   was reported since the last call, or 0. */
+int sdk_audio_pending(uint64_t key,uint64_t token,int32_t *error,SdkError *e) {
+ if(own(key,e))return -1;
+ struct AudioSlot *slot=audio_find(token);if(!slot || !error)return refuse(e,5,0);
+ size_t busy=audio_reap(slot);*error=slot->error;slot->error=0;return (int)busy;
+}
+int sdk_audio_stop(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct AudioSlot *slot=audio_find(token);if(!slot)return refuse(e,5,0);
+ audio_stop(slot);return 0;
+}
+static void audio_release(struct AudioSlot *slot) {
+ audio_stop(slot);CloseDevice((struct IORequest *)slot->open);
+ audio_free(slot);--object_count;
+}
+int sdk_audio_close(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct AudioSlot *slot=audio_find(token);if(!slot)return refuse(e,5,0);
+ audio_release(slot);return 0;
+}
+
 /* Intuition windows and public screens. Window structure access and message
    decoding stay here, where the SDK headers of the selected ABI are in scope. */
 static struct WindowSlot *window_find(uint64_t token) {return (struct WindowSlot *)record_find(&windows,token,KIND_WINDOW);}
@@ -2625,6 +2743,7 @@ static int cleanup_remaining(void) {
  if(setjmp(cleanup_resume)){cleanup_error=20;ami_sdk_diagnostic_depth=0;}
  for(size_t i=0;i<directories.capacity;i++){struct DirSlot *slot=(struct DirSlot *)directories.items[i];if(slot)dir_release(slot);}
  cwd_restore();
+ for(size_t i=0;i<audios.capacity;i++){struct AudioSlot *slot=(struct AudioSlot *)audios.items[i];if(slot)audio_release(slot);}
  for(size_t i=0;i<brokers.capacity;i++){struct BrokerSlot *slot=(struct BrokerSlot *)brokers.items[i];if(slot)broker_release(slot);}
  for(size_t i=0;i<rexxhosts.capacity;i++){struct RexxHostSlot *slot=(struct RexxHostSlot *)rexxhosts.items[i];if(slot)rexx_host_release(slot);}
  for(size_t i=0;i<rexxcalls.capacity;i++){struct RexxCallSlot *slot=(struct RexxCallSlot *)rexxcalls.items[i];if(slot)rexx_call_release(slot);}
@@ -2651,7 +2770,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING

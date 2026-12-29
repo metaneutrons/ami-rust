@@ -80,6 +80,7 @@ export default defineConfig({
                 { label: 'aros-font', link: '/api/aros-font/' },
                 { label: 'aros-rexx', link: '/api/aros-rexx/' },
                 { label: 'aros-commodities', link: '/api/aros-commodities/' },
+                { label: 'aros-audio', link: '/api/aros-audio/' },
                 { label: 'aros-sys', link: '/api/aros-sys/' },
                 { label: 'aros-mui-sys', link: '/api/aros-mui-sys/' },
                 { label: 'aros-native-build', link: '/api/aros-native-build/' },
