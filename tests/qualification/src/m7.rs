@@ -119,7 +119,11 @@ fn click_in_window(x: i32, y: i32, qualifier: u32) -> bool {
 /// measured from a screen dump; the upstream ABI-v1 image and the ABI-v11 image
 /// agree. The x of a name, the y of the first row and the row height, and the
 /// confirm button from the left and bottom edges.
+/// The AArch64 system image has no font preferences, so its rows are lower.
+#[cfg(not(target_arch = "aarch64"))]
 const GEOMETRY: (i32, i32, i32, i32, i32) = (40, 39, 15, 66, -35);
+#[cfg(target_arch = "aarch64")]
+const GEOMETRY: (i32, i32, i32, i32, i32) = (40, 27, 10, 66, -27);
 
 fn click_row(row: i32, qualifier: u32) -> bool {
     click_in_window(GEOMETRY.0, GEOMETRY.1 + row * GEOMETRY.2, qualifier)

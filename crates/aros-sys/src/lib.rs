@@ -272,8 +272,16 @@ pub unsafe fn coerce_method_a(class: *mut IClass, object: *mut Object, message: 
     }
 }
 
-#[cfg(all(target_os = "aros", not(target_arch = "x86_64")))]
-compile_error!("aros-sys currently implements only the x86-64 AROS vector ABI");
+// ABI-v1 calls a vector with the C calling convention and the library base as the
+// last argument on both architectures, so they share one backend.
+#[cfg(all(
+    target_os = "aros",
+    not(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", not(target_abi = "abi11"))
+    ))
+))]
+compile_error!("aros-sys implements the vector ABI of x86-64 AROS and of AArch64 AROS ABI-v1 only");
 #[cfg(all(
     target_os = "aros",
     not(any(target_abi = "", target_abi = "abi1", target_abi = "abi11"))
@@ -436,6 +444,20 @@ pub struct List {
     pub _pad: u8,
 }
 
+/// Size of the isolation bytes that complete `spinlock_t`. The x86-64 headers pad
+/// the lock to a cache line pair; other architectures define no isolation.
+#[cfg(all(
+    not(target_abi = "abi11"),
+    any(not(target_os = "aros"), target_arch = "x86_64")
+))]
+const SPINLOCK_ISOLATION: usize = 112;
+#[cfg(all(
+    not(target_abi = "abi11"),
+    target_os = "aros",
+    not(target_arch = "x86_64")
+))]
+const SPINLOCK_ISOLATION: usize = 0;
+
 /// The public spinlock_t storage included by the selected SMP-layout define.
 /// It is padding in the selected non-Exec-SMP ABI profile. It exists on ABI-v1
 /// only; ABI-v11 has no `spinlock_t`.
@@ -446,8 +468,8 @@ pub struct SpinLockPadding {
     pub lock_word: u32,
     /// The owner field of the `spinlock_t` storage.
     pub owner: *mut c_void,
-    /// Padding bytes that complete the `spinlock_t` storage.
-    pub isolation: [u8; 112],
+    /// Padding bytes that complete the `spinlock_t` storage (112 on x86-64, none elsewhere).
+    pub isolation: [u8; SPINLOCK_ISOLATION],
 }
 
 /// AROS `struct Library` (`exec/libraries.h`): the common header at the base of every library; the

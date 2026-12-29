@@ -727,7 +727,7 @@
       }
     },
     {
-      "bytes": 170194,
+      "bytes": 170649,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -738,7 +738,7 @@
         "target-libraries"
       ],
       "role": "std-aros-patch",
-      "sha256": "08a07dc58b8face6b190ba90d2c8ebc0656a55b2ca14bb5c31aee1352f441dac",
+      "sha256": "bf06a183353d2fb594ccd0aef1df3481adcb4683ca5f8293b5ced7e5ef6f4c63",
       "source": {
         "path": "host/std-aros/std-aros.patch"
       }
@@ -755,7 +755,7 @@
         "target-libraries"
       ],
       "role": "std-aros-source",
-      "sha256": "f40b661d4957906cad79719f9a37a1efdedf0f4bdb510080ed47008017b2d811",
+      "sha256": "85de31ec26790d5813ab02d9426caee4c07a55863d950f63be40b11a118dfe99",
       "source": {
         "path": "host/std-aros/source.json"
       }

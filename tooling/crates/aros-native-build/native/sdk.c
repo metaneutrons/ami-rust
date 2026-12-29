@@ -174,6 +174,19 @@ long sdk_path_name(const char *path,char *buf,size_t size) {
  UnLock(lock);
  return named?0:(error?error:ERROR_LINE_TOO_LONG);
 }
+/* Gives the object at path the date that is seconds after 1978-01-01 00:00. Returns 0, or the DOS error
+   code. std keeps the date of a file that is still open itself. utimes() of newer C libraries keeps it
+   too and sets it again at the close, even when the program wrote to the file after the call. */
+long sdk_set_file_date(const char *path,uint32_t seconds) {
+ if(!path)return ERROR_BAD_NUMBER;
+ struct DateStamp ds;
+ ds.ds_Days=(LONG)(seconds/86400);
+ ds.ds_Minute=(LONG)(seconds/60%1440);
+ ds.ds_Tick=(LONG)(seconds%60*TICKS_PER_SECOND);
+ if(SetFileDate((CONST_STRPTR)path,&ds))return 0;
+ SIPTR error=IoErr();
+ return error?error:ERROR_OBJECT_NOT_FOUND;
+}
 
 /* ---- Child programs for std::process ----
    A child is a DOS process of its own: the program is loaded with LoadSeg and started with CreateNewProc
@@ -407,6 +420,41 @@ static void threads_end_all(void) {
    - this: 4000 of 4000 at about 3 microseconds per call. It marks the time slice as over and a switch
      as pending, and Permit() then runs the scheduler, as AROS's pthread code does on classic AmigaOS.
      SysFlags and AttnResched are documented as private in exec/execbase.h of both SDKs. */
+#ifdef __aarch64__
+/* The AArch64 kernel keeps the time slice flag in private per-CPU data, so the marking below has no
+   effect there: the other thread ran before 2 of 4000 turns. The scheduler does switch at once to a
+   ready task of a higher priority. So the caller lowers its own priority by one for the switch, and
+   its tc_Switch hook, which Exec calls before it puts the task back on the ready list, restores it:
+   the caller queues behind the tasks of its own priority, as after a full time slice. */
+AROS_UFH1(static void,yield_switched,AROS_UFHA(struct ExecBase *,base,A6)) {
+ AROS_USERFUNC_INIT
+ struct Task *me=FindTask(NULL);
+ (void)base;
+ me->tc_Flags&=~TF_SWITCH;
+ me->tc_Node.ln_Pri++;
+ AROS_USERFUNC_EXIT
+}
+void sdk_thread_yield(void) {
+ struct Task *me=FindTask(NULL);
+ Forbid();
+ Disable();
+ struct Node *ready=GetHead(&SysBase->TaskReady);
+ int other=ready && ready->ln_Pri>=me->tc_Node.ln_Pri;
+ Enable();
+ if(other && me->tc_Node.ln_Pri>-128 && !(me->tc_Flags&TF_SWITCH)){
+  APTR hook=me->tc_Switch;
+  me->tc_Switch=(APTR)yield_switched;
+  me->tc_Flags|=TF_SWITCH;
+  SetTaskPri(me,me->tc_Node.ln_Pri-1);
+  Reschedule();
+  Permit();
+  Forbid();
+  if(me->tc_Flags&TF_SWITCH){me->tc_Flags&=~TF_SWITCH;SetTaskPri(me,me->tc_Node.ln_Pri+1);}
+  me->tc_Switch=hook;
+ }
+ Permit();
+}
+#else
 void sdk_thread_yield(void) {
  Forbid();
 #ifdef ARF_AttnSwitch
@@ -422,6 +470,7 @@ void sdk_thread_yield(void) {
 #endif
  Permit();
 }
+#endif
 uintptr_t sdk_task_id(void) {return (uintptr_t)FindTask(NULL);}
 
 /* Sockets: bsdsocket.library (AmiTCP-style). The ABI-v11 C SDK has no headers for it, so the calls are

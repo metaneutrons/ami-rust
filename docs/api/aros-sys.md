@@ -69,7 +69,7 @@ The bridge enforces these limits; the safe crates report a refusal as an error o
 
 ## ABI differences
 
-The ABI-v1 `struct Library` and `struct MsgPort` end with SMP `spinlock_t` padding (`SpinLockPadding`). On ABI-v11 `Library` ends at `open_count` and `MsgPort` ends in the private field `mp_Private`, and `SpinLockPadding` does not exist. The layout table therefore has 106 values on ABI-v1 and 101 on ABI-v11. File sizes and positions above 2 GiB are available only on ABI-v1, through `dos64.library`; see the [`aros`](/api/aros/) guide.
+The ABI-v1 `struct Library` and `struct MsgPort` end with SMP `spinlock_t` padding (`SpinLockPadding`), whose size depends on the architecture. On ABI-v11 `Library` ends at `open_count` and `MsgPort` ends in the private field `mp_Private`, and `SpinLockPadding` does not exist. The layout table therefore has 106 values on ABI-v1 and 101 on ABI-v11. File sizes and positions above 2 GiB are available only on ABI-v1, through `dos64.library`; see the [`aros`](/api/aros/) guide.
 
 Everything else in the crate is the same on both ABIs. See [targets and ABIs](/targets-and-abis/).
 

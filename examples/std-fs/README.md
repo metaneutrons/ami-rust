@@ -102,7 +102,9 @@ Each was found by this test, and each has a check that fails without the workaro
 
 Setting the date: DOS keeps one date per object, so only the modification time can be set, as a whole
 second from 1 January 1978 to 7 February 2106 (outside that, `InvalidInput`). `set_times` with only an
-access time is `Unsupported`. The C library's `utimes` was exact over that whole range on both ABIs.
+access time is `Unsupported`. The date is set with `SetFileDate` through the bridge function
+`sdk_set_file_date`. `utimes` of newer C libraries keeps the date of a file that is open and sets it again
+when the file is closed, even if the program wrote to the file after the call.
 
 Also: a failure that leaves `errno` at 0 (`fstat` of `NIL:` does, AROS-NX#134) is reported as "the C
 library failed without an error code" and not as "Success". The C library reports a DOS error that has no C equivalent as 1000 plus the code, so a full
@@ -201,6 +203,6 @@ Observed facts that the checks do not assert (they print `INFO`):
 - Symbolic links (no way to create one yet), a file or directory on a volume other than `RAM:` and the
   delivery volume, and names with characters above 127 in `read_dir`.
 - Time zones other than UTC. The C library adds the zone's offset to file dates as it does to the clock;
-  by its source, `utimes` does not subtract it, so a date set in another zone would read back shifted
+  `std` does not subtract it when it sets a date, so a date set in another zone would read back shifted
   (from reading the source; not reproduced and not reported).
 - `rename` to a second writable volume (only the read-only delivery volume was available).

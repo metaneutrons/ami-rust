@@ -13,6 +13,12 @@ _Static_assert(sizeof(IPTR)==8,"AROS pointer64");
 _Static_assert(sizeof(((struct FileInfoBlock*)0)->fib_Size)==4,"qualified FIB32");
 #define LAYOUT(T,...) sizeof(T),_Alignof(T),__VA_ARGS__
 #define OFF(T,F) offsetof(T,F)
+/* Only x86-64 pads spinlock_t; elsewhere the empty padding starts at its end. */
+#ifdef AROS_SPINLOCK_ISOLATION
+#define SPINLOCK_ISOLATION_OFFSET OFF(spinlock_t,s_Isolation)
+#else
+#define SPINLOCK_ISOLATION_OFFSET sizeof(spinlock_t)
+#endif
 static const size_t c_layout[]={
  LAYOUT(struct Node,OFF(struct Node,ln_Succ),OFF(struct Node,ln_Pred),OFF(struct Node,ln_Type),OFF(struct Node,ln_Pri),OFF(struct Node,ln_Name)),
 #ifdef AMI_RUST_ABI11
@@ -30,7 +36,7 @@ static const size_t c_layout[]={
  LAYOUT(struct FileInfoBlock,OFF(struct FileInfoBlock,fib_DiskKey),OFF(struct FileInfoBlock,fib_DirEntryType),OFF(struct FileInfoBlock,fib_FileName),OFF(struct FileInfoBlock,fib_Protection),OFF(struct FileInfoBlock,fib_EntryType),OFF(struct FileInfoBlock,fib_Size),OFF(struct FileInfoBlock,fib_NumBlocks),OFF(struct FileInfoBlock,fib_Date),OFF(struct FileInfoBlock,fib_Comment),OFF(struct FileInfoBlock,fib_OwnerUID),OFF(struct FileInfoBlock,fib_OwnerGID),OFF(struct FileInfoBlock,fib_Reserved)),
  sizeof(IPTR),_Alignof(IPTR),sizeof(BPTR),_Alignof(BPTR),sizeof(LONG),_Alignof(LONG),sizeof(ULONG),_Alignof(ULONG),
 #ifndef AMI_RUST_ABI11
- LAYOUT(spinlock_t,OFF(spinlock_t,s_Owner),OFF(spinlock_t,s_Isolation)),
+ LAYOUT(spinlock_t,OFF(spinlock_t,s_Owner),SPINLOCK_ISOLATION_OFFSET),
 #endif
  LAYOUT(SdkError,OFF(SdkError,kind),OFF(SdkError,native)),
  LAYOUT(SdkStats,OFF(SdkStats,blocks),OFF(SdkStats,backing_charge),OFF(SdkStats,peak_charge),OFF(SdkStats,files),OFF(SdkStats,libraries),OFF(SdkStats,ports),OFF(SdkStats,signals),OFF(SdkStats,messages),OFF(SdkStats,refusals),OFF(SdkStats,devices),OFF(SdkStats,requests),OFF(SdkStats,directories),OFF(SdkStats,rastports),OFF(SdkStats,bitmaps),OFF(SdkStats,windows),OFF(SdkStats,pubscreens),OFF(SdkStats,aslrequests),OFF(SdkStats,locales),OFF(SdkStats,catalogs),OFF(SdkStats,icons),OFF(SdkStats,wbports),OFF(SdkStats,wbobjects)),

@@ -426,10 +426,10 @@ index b9ebe2d..072ed55 100644
          _ => {
 diff --git a/library/std/src/sys/fs/aros.rs b/library/std/src/sys/fs/aros.rs
 new file mode 100644
-index 0000000..b4deed0
+index 000000000..3eec50b31
 --- /dev/null
 +++ b/library/std/src/sys/fs/aros.rs
-@@ -0,0 +1,1060 @@
+@@ -0,0 +1,1072 @@
 +//! The file system of AROS through the C library (descriptors, `open`, `read`, `write`, `lseek`).
 +//!
 +//! Metadata and directories use the 64-bit entry points (`stat64`, `readdir64`), because the plain
@@ -797,7 +797,6 @@ index 0000000..b4deed0
 +        pub fn readdir64(dir: *mut DIR) -> *mut super::Dirent;
 +        pub fn closedir(dir: *mut DIR) -> c_int;
 +        pub fn rename(old: *const c_char, new: *const c_char) -> c_int;
-+        pub fn utimes(path: *const c_char, times: *const [i32; 2]) -> c_int;
 +    }
 +
 +    /// The opaque `DIR` of the C library.
@@ -1355,11 +1354,17 @@ index 0000000..b4deed0
 +    if !(DOS_EPOCH..=u32::MAX as i64).contains(&seconds) {
 +        return Err(io::const_error!(io::ErrorKind::InvalidInput, "a DOS date is between 1978 and 2106"));
 +    }
-+    // `struct timeval`: a 32-bit `time_t` and 32-bit microseconds; the C library reads the second one.
-+    let tv = [[seconds as u32 as i32, 0i32]; 2];
++    unsafe extern "C" {
++        /// Sets the date of the object at `path` to seconds after 1978 and returns 0, or a DOS error code.
++        fn sdk_set_file_date(path: *const c_char, seconds: u32) -> crate::ffi::c_long;
++    }
++    let since_1978 = (seconds - DOS_EPOCH) as u32;
 +    with_path(p, &|p| {
-+        // SAFETY: `p` is a valid C string, `tv` two timevals.
-+        cvt(without_requesters(|| unsafe { c::utimes(p.as_ptr(), tv.as_ptr()) }), -1).map(drop)
++        // SAFETY: `p` is a valid C string.
++        match without_requesters(|| unsafe { sdk_set_file_date(p.as_ptr(), since_1978) }) {
++            0 => Ok(()),
++            code => Err(dos_error(code)),
++        }
 +    })
 +}
 +
@@ -1441,6 +1446,15 @@ index 0000000..b4deed0
 +    with_path(p, &|p| stat_with(p, c::lstat64))
 +}
 +
++/// The error for a DOS error code.
++fn dos_error(code: crate::ffi::c_long) -> io::Error {
++    match code {
++        // ERROR_OBJECT_NOT_FOUND, ERROR_DEVICE_NOT_MOUNTED, ERROR_DIR_NOT_FOUND
++        205 | 218 | 204 => io::Error::from_raw_os_error(ENOENT),
++        code => io::Error::from_raw_os_error(1000 + code as i32),
++    }
++}
++
 +/// The full name of a path from DOS: the volume by its name, assigns and the current directory resolved.
 +/// The path is given in DOS form; empty is the current directory.
 +fn dos_name(p: &Path) -> io::Result<PathBuf> {
@@ -1464,9 +1478,7 @@ index 0000000..b4deed0
 +                }
 +                // ERROR_LINE_TOO_LONG
 +                120 if size < 1 << 20 => size *= 4,
-+                // ERROR_OBJECT_NOT_FOUND, ERROR_DEVICE_NOT_MOUNTED, ERROR_DIR_NOT_FOUND
-+                205 | 218 | 204 => return Err(io::Error::from_raw_os_error(ENOENT)),
-+                code => return Err(io::Error::from_raw_os_error(1000 + code as i32)),
++                code => return Err(dos_error(code)),
 +            }
 +        }
 +    })
@@ -3758,10 +3770,10 @@ index e0d52a6..6ab5683 100644
          use unsupported as imp;
 diff --git a/library/std/src/sys/random/aros.rs b/library/std/src/sys/random/aros.rs
 new file mode 100644
-index 0000000..c5a0963
+index 000000000..758802b56
 --- /dev/null
 +++ b/library/std/src/sys/random/aros.rs
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,151 @@
 +//! Randomness for `HashMap` seeding and `std::random`.
 +//!
 +//! - **ABI-v1** calls `getentropy` of the C library. It is backed by
@@ -3894,6 +3906,13 @@ index 0000000..c5a0963
 +        }
 +    }
 +    true
++}
++
++/// Other architectures have no such instruction that is safe to use without the
++/// knowledge of the running CPU.
++#[cfg(not(target_arch = "x86_64"))]
++fn rdrand_xor(_bytes: &mut [u8]) -> bool {
++    false
 +}
 +
 +pub fn fill_bytes(bytes: &mut [u8]) {

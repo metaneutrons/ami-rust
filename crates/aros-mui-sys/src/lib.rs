@@ -1,8 +1,18 @@
 #![no_std]
 //! Raw MUI vector calls for the selected AROS x86-64 ABI profile.
 
-#[cfg(all(target_os = "aros", not(target_arch = "x86_64")))]
-compile_error!("aros-mui-sys currently implements only the x86-64 AROS vector ABI");
+// ABI-v1 calls a vector with the C calling convention and the library base as the
+// last argument on both architectures, so they share one backend.
+#[cfg(all(
+    target_os = "aros",
+    not(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", not(target_abi = "abi11"))
+    ))
+))]
+compile_error!(
+    "aros-mui-sys implements the vector ABI of x86-64 AROS and of AArch64 AROS ABI-v1 only"
+);
 #[cfg(all(
     target_os = "aros",
     not(any(target_abi = "", target_abi = "abi1", target_abi = "abi11"))
