@@ -92,6 +92,10 @@ jobs:
             flags+=(--evidence)
           fi
           node tools/check-orphans.mjs "${flags[@]}" --version "$VERSION"
+          # The documentation of the tag must describe this release.
+          if test "$MODE" != prepare-catalog; then
+            node tools/check-doc-versions.mjs --version "$VERSION"
+          fi
 
       - name: Build the pinned maintainer task
         if: inputs.mode != 'prepare-catalog'

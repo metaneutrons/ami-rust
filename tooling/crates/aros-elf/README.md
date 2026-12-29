@@ -8,7 +8,7 @@ The original implementation and malformed-input tests are extracted from the
 shared ami-rust host core. The internal core delegates to this same crate. Native
 link integration must audit the completed output before reporting build success.
 
-The source package version is 0.2.0. It is delivered through pinned Cargo Git
+The package version is that of the ami-rust release. It is delivered through pinned Cargo Git
 dependencies from this repository and through the ami-rust Cargo registry at
 `crates.metaneutrons.cc`; it is not on crates.io. A crates.io entry needs an
 explicit owner decision and fresh package/registry qualification.

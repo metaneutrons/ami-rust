@@ -15,7 +15,7 @@
     {
       "version": "0.4.0",
       "ref": "release/0.4",
-      "reason": "The registry examples in the consumer guide asked for version 0.3 of the crates; the branch changes documentation files only."
+      "reason": "The registry examples and the compatibility page still named version 0.3; the branch changes documentation files only."
     }
   ]
 }
