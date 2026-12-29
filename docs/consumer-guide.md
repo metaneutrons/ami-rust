@@ -26,6 +26,8 @@ The Cargo **target** selects the AROS ABI, and your source is the same for both.
 | [`aros-icon`](/api/aros-icon/) | Icons (`.info` files): type, default tool, tool types, stack size, and tool value matching (since 0.2.0) | Safe, built on `aros` |
 | [`aros-workbench`](/api/aros-workbench/) | A window that accepts dropped icons, an icon on the desktop and a Tools menu item, with message receipt (since 0.2.0) | Safe, built on `aros`, `aros-icon` and `aros-intuition` |
 | [`aros-clipboard`](/api/aros-clipboard/) | Copy and paste: text and whole clips of any type, and noticing that the clip has changed (since 0.5.0) | Safe, built on `aros` |
+| [`aros-cybergraphics`](/api/aros-cybergraphics/) | RGB pixel buffers: drawn, scaled, blended and read back, and drawing with colors in place of pens (since 0.5.0) | Safe, built on `aros` and `aros-graphics` |
+| [`aros-font`](/api/aros-font/) | Fonts from memory and `FONTS:`, the list of installed fonts, and bold, italic and underlined text (since 0.5.0) | Safe, built on `aros` and `aros-graphics` |
 | [`aros-sys`](/api/aros-sys/) | A raw AROS declaration or library vector call that `aros` does not cover yet | Unsafe: you own every pointer, library base and lifetime |
 | [`aros-mui-sys`](/api/aros-mui-sys/) | A raw MUI vector, class, tag or message that `aros-mui` does not model safely | Unsafe: you own the complete native contract |
 | [`aros-native-build`](/api/aros-native-build/) | A build dependency. Your `build.rs` calls `aros_native_build::prepare`; your application code never uses it. | Not an application API |

@@ -30,6 +30,8 @@ dependencies = [
  "aros",
  "aros-asl",
  "aros-clipboard",
+ "aros-cybergraphics",
+ "aros-font",
  "aros-graphics",
  "aros-icon",
  "aros-intuition",
@@ -73,12 +75,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "aros-cybergraphics"
+version = "0.4.0"
+dependencies = [
+ "aros",
+ "aros-graphics",
+ "aros-sys",
+]
+
+[[package]]
 name = "aros-elf"
 version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+]
+
+[[package]]
+name = "aros-font"
+version = "0.4.0"
+dependencies = [
+ "aros",
+ "aros-graphics",
+ "aros-sys",
 ]
 
 [[package]]

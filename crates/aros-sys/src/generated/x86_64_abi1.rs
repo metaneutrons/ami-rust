@@ -58,6 +58,266 @@ pub mod asl {
     }
 }
 
+/// Raw calls through the Cybergraphics vector table: 6 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod cybergraphics {
+    use super::*;
+
+    /// Raw `WritePixelArray` call through Cybergraphics vector 21 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn write_pixel_array(
+        base: *mut Library,
+        src: *mut c_void,
+        src_x: u16,
+        src_y: u16,
+        src_modulo: u16,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        src_format: u8,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            u16,
+            u8,
+            *mut Library,
+        ) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 21)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe {
+            function(
+                src, src_x, src_y, src_modulo, rastport, dest_x, dest_y, width, height, src_format,
+                base,
+            )
+        }
+    }
+
+    /// Raw `ReadPixelArray` call through Cybergraphics vector 20 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn read_pixel_array(
+        base: *mut Library,
+        dest: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        dest_modulo: u16,
+        rastport: *mut c_void,
+        src_x: u16,
+        src_y: u16,
+        width: u16,
+        height: u16,
+        dest_format: u8,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            u16,
+            u8,
+            *mut Library,
+        ) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 20)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe {
+            function(
+                dest,
+                dest_x,
+                dest_y,
+                dest_modulo,
+                rastport,
+                src_x,
+                src_y,
+                width,
+                height,
+                dest_format,
+                base,
+            )
+        }
+    }
+
+    /// Raw `ScalePixelArray` call through Cybergraphics vector 15 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn scale_pixel_array(
+        base: *mut Library,
+        src: *mut c_void,
+        src_width: u16,
+        src_height: u16,
+        src_modulo: u16,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        src_format: u8,
+    ) -> i32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            u16,
+            u8,
+            *mut Library,
+        ) -> i32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 15)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe {
+            function(
+                src, src_width, src_height, src_modulo, rastport, dest_x, dest_y, width, height,
+                src_format, base,
+            )
+        }
+    }
+
+    /// Raw `WritePixelArrayAlpha` call through Cybergraphics vector 36 (minimum version 41).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn write_pixel_array_alpha(
+        base: *mut Library,
+        src: *mut c_void,
+        src_x: u16,
+        src_y: u16,
+        src_modulo: u16,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        global_alpha: u32,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            *mut c_void,
+            u16,
+            u16,
+            u16,
+            u16,
+            u32,
+            *mut Library,
+        ) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 36)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe {
+            function(
+                src,
+                src_x,
+                src_y,
+                src_modulo,
+                rastport,
+                dest_x,
+                dest_y,
+                width,
+                height,
+                global_alpha,
+                base,
+            )
+        }
+    }
+
+    /// Raw `FillPixelArray` call through Cybergraphics vector 25 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn fill_pixel_array(
+        base: *mut Library,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        pixel: u32,
+    ) -> u32 {
+        type Function =
+            unsafe extern "C" fn(*mut c_void, u16, u16, u16, u16, u32, *mut Library) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 25)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rastport, dest_x, dest_y, width, height, pixel, base) }
+    }
+
+    /// Raw `GetCyberMapAttr` call through Cybergraphics vector 16 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn get_cyber_map_attr(
+        base: *mut Library,
+        bit_map: *mut c_void,
+        attribute: usize,
+    ) -> usize {
+        type Function = unsafe extern "C" fn(*mut c_void, usize, *mut Library) -> usize;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 16)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(bit_map, attribute, base) }
+    }
+}
+
+/// Raw calls through the Diskfont vector table: 2 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod diskfont {
+    use super::*;
+
+    /// Raw `OpenDiskFont` call through Diskfont vector 5 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn open_disk_font(base: *mut Library, text_attr: *mut c_void) -> *mut c_void {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library) -> *mut c_void;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 5)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(text_attr, base) }
+    }
+
+    /// Raw `AvailFonts` call through Diskfont vector 6 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn avail_fonts(
+        base: *mut Library,
+        buffer: *mut c_char,
+        buffer_bytes: i32,
+        flags: i32,
+    ) -> i32 {
+        type Function = unsafe extern "C" fn(*mut c_char, i32, i32, *mut Library) -> i32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 6)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(buffer, buffer_bytes, flags, base) }
+    }
+}
+
 /// Raw calls through the Dos vector table: 13 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod dos {
@@ -379,7 +639,7 @@ pub mod exec {
     }
 }
 
-/// Raw calls through the Graphics vector table: 27 functions, each an `unsafe` call
+/// Raw calls through the Graphics vector table: 31 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod graphics {
     use super::*;
@@ -851,6 +1111,59 @@ pub mod graphics {
         let function: Function = unsafe { mem::transmute(vector(base, 160)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(bitmap, attribute, base) }
+    }
+
+    /// Raw `SetFont` call through Graphics vector 11 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_font(base: *mut Library, rastport: *mut c_void, font: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 11)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rastport, font, base) }
+    }
+
+    /// Raw `CloseFont` call through Graphics vector 13 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn close_font(base: *mut Library, font: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 13)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(font, base) }
+    }
+
+    /// Raw `SetSoftStyle` call through Graphics vector 15 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_soft_style(
+        base: *mut Library,
+        rastport: *mut c_void,
+        style: u32,
+        enable: u32,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(*mut c_void, u32, u32, *mut Library) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 15)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rastport, style, enable, base) }
+    }
+
+    /// Raw `SetRPAttrsA` call through Graphics vector 173 (minimum version 39).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_rp_attrs_a(base: *mut Library, rastport: *mut c_void, tags: *const TagItem) {
+        type Function = unsafe extern "C" fn(*mut c_void, *const TagItem, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 173)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rastport, tags, base) }
     }
 }
 

@@ -52,6 +52,8 @@ const crates = [
   { directory: 'crates/aros-icon/src', error: 'aros_icon::Error' },
   { directory: 'crates/aros-workbench/src', error: 'aros_workbench::Error' },
   { directory: 'crates/aros-clipboard/src', error: 'aros_clipboard::Error' },
+  { directory: 'crates/aros-cybergraphics/src', error: 'aros_cybergraphics::Error' },
+  { directory: 'crates/aros-font/src', error: 'aros_font::Error' },
 ];
 
 const sourceFiles = (directory) => readdirSync(directory, { withFileTypes: true })
@@ -88,7 +90,7 @@ for (const { directory, error } of crates) {
   }
 }
 
-const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md'];
+const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md', 'docs/api/aros-cybergraphics.md', 'docs/api/aros-font.md'];
 const withAttributes = (code) => (code.includes('#![no_main]') ? code : `#![no_main]\n#![no_std]\n${code}`);
 const programs = sourcePrograms.map(({ label, code }) => ({ label, code: withAttributes(code) }));
 let buildScript = null;
@@ -129,6 +131,8 @@ aros-locale = { path = "${repository}/crates/aros-locale" }
 aros-icon = { path = "${repository}/crates/aros-icon" }
 aros-workbench = { path = "${repository}/crates/aros-workbench" }
 aros-clipboard = { path = "${repository}/crates/aros-clipboard" }
+aros-cybergraphics = { path = "${repository}/crates/aros-cybergraphics" }
+aros-font = { path = "${repository}/crates/aros-font" }
 
 [build-dependencies]
 aros-native-build = { path = "${repository}/tooling/crates/aros-native-build" }

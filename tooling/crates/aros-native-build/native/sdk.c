@@ -48,6 +48,7 @@
 #define KIND_ICON 15UL
 #define KIND_WBPORT 16UL
 #define KIND_WBOBJ 17UL
+#define KIND_OBJECT 18UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -91,6 +92,9 @@ struct AslSlot { uint64_t token;void *base;void *request; };
 /* A locale.library locale (kind 0) or catalog (kind 1), closed at exit if the
    program does not. */
 struct LocaleSlot { uint64_t token;int kind;void *base;void *object; };
+/* An object of a library that one call with the object as its only argument
+   gives back; the kind selects the call. */
+struct ObjectSlot { uint64_t token;int kind;void *base;void *object; };
 /* A disk object from icon.library. The bridge can replace its default tool and
    tool types with copies it owns; it puts the originals back before the
    library frees the object. */
@@ -110,7 +114,8 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects;
+static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
 static APTR registry_pool;
@@ -1923,6 +1928,7 @@ static void lib_call2(void *base,unsigned vector,void *a0,void *a1) {
 #define WB_REMOVE_APP_ICON_VECTOR 11
 #define WB_REMOVE_APP_MENU_ITEM_VECTOR 13
 #define LOCALE_CLOSE_LOCALE_VECTOR 7
+#define GFX_CLOSE_FONT_VECTOR 13
 static void gfx_free_bitmap(void *base,void *bitmap) {lib_call1(base,GFX_FREE_BITMAP_VECTOR,bitmap);}
 uint64_t sdk_gfx_bitmap_register(uint64_t key,void *base,void *bitmap,SdkError *e) {
  if(own(key,e))return 0;
@@ -1941,6 +1947,39 @@ static void bitmap_free_registered(struct BitmapSlot *slot) {
  void *base=slot->base,*bitmap=slot->bitmap;
  record_release(&bitmaps,slot,sizeof(*slot));--stats.bitmaps;
  gfx_free_bitmap(base,bitmap);
+}
+
+/* What a rastport draws into and with, read where the header is in scope. */
+void *sdk_gfx_rastport_bitmap(const void *rastport) {return rastport?((const struct RastPort *)rastport)->BitMap:NULL;}
+void *sdk_gfx_rastport_font(const void *rastport) {return rastport?((const struct RastPort *)rastport)->Font:NULL;}
+uint32_t sdk_gfx_rastport_style(const void *rastport) {return rastport?((const struct RastPort *)rastport)->AlgoStyle:0;}
+int sdk_gfx_font_info(const void *font,SdkFontInfo *out) {
+ if(!font || !out)return -1;
+ const struct TextFont *f=(const struct TextFont *)font;
+ *out=(SdkFontInfo){.name=f->tf_Message.mn_Node.ln_Name,.height=f->tf_YSize,.width=f->tf_XSize,.baseline=f->tf_Baseline,.style=f->tf_Style,.flags=f->tf_Flags,.first=f->tf_LoChar,.last=f->tf_HiChar};
+ return 0;
+}
+
+/* Library objects that a single one-argument call gives back. */
+static const unsigned object_vectors[]={[SDK_OBJECT_FONT]=GFX_CLOSE_FONT_VECTOR};
+uint64_t sdk_object_register(uint64_t key,int32_t kind,void *base,void *object,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!base || !object || kind<0 || (size_t)kind>=sizeof(object_vectors)/sizeof(*object_vectors)){refuse(e,2,0);return 0;}
+ struct ObjectSlot *slot=(struct ObjectSlot *)record_new(&objects,KIND_OBJECT,sizeof(*slot),e);if(!slot)return 0;
+ slot->kind=kind;slot->base=base;slot->object=object;++object_count;return slot->token;
+}
+/* Forgets the object; the caller gives it back. */
+int sdk_object_release(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct ObjectSlot *slot=(struct ObjectSlot *)record_find(&objects,token,KIND_OBJECT);
+ if(!slot)return refuse(e,5,0);
+ record_release(&objects,slot,sizeof(*slot));--object_count;return 0;
+}
+size_t sdk_object_count(void) {return object_count;}
+static void object_free_registered(struct ObjectSlot *slot) {
+ int kind=slot->kind;void *base=slot->base,*object=slot->object;
+ record_release(&objects,slot,sizeof(*slot));--object_count;
+ lib_call1(base,object_vectors[kind],object);
 }
 
 /* Intuition windows and public screens. Window structure access and message
@@ -2384,6 +2423,7 @@ static int cleanup_remaining(void) {
  if(setjmp(cleanup_resume)){cleanup_error=20;ami_sdk_diagnostic_depth=0;}
  for(size_t i=0;i<directories.capacity;i++){struct DirSlot *slot=(struct DirSlot *)directories.items[i];if(slot)dir_release(slot);}
  cwd_restore();
+ for(size_t i=0;i<objects.capacity;i++){struct ObjectSlot *slot=(struct ObjectSlot *)objects.items[i];if(slot)object_free_registered(slot);}
  for(size_t i=0;i<wbobjects.capacity;i++){struct WbObjectSlot *slot=(struct WbObjectSlot *)wbobjects.items[i];if(slot)wbobject_remove(slot);}
  for(size_t i=0;i<wbports.capacity;i++){struct WbPortSlot *slot=(struct WbPortSlot *)wbports.items[i];if(slot)wbport_release(slot);}
  for(size_t i=0;i<iconobjs.capacity;i++){struct IconSlot *slot=(struct IconSlot *)iconobjs.items[i];if(slot)icon_free_registered(slot);}
@@ -2406,7 +2446,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING

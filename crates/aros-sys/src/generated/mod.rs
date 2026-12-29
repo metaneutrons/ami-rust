@@ -6,4 +6,7 @@ mod backend;
 #[path = "x86_64_abi11.rs"]
 mod backend;
 
-pub use backend::{asl, dos, exec, graphics, icon, intuition, locale, timer, utility, workbench};
+pub use backend::{
+    asl, cybergraphics, diskfont, dos, exec, graphics, icon, intuition, locale, timer, utility,
+    workbench,
+};

@@ -143,7 +143,9 @@ and drawing on `graphics.library`), `aros-intuition` (windows and events on
 `aros-locale` (catalogs and dates on `locale.library`), `aros-icon` (icons
 and tool types on `icon.library`) and `aros-workbench` (application windows,
 icons and menu items on `workbench.library`) are available since 0.2.0. `aros-clipboard`
-(copy and paste on `clipboard.device`) follows in 0.5.0.
+(copy and paste on `clipboard.device`), `aros-cybergraphics` (pixel buffers and
+colors on `cybergraphics.library`) and `aros-font` (fonts on `diskfont.library`)
+follow in 0.5.0.
 
 The focused `aros-elf` and `aros-native-build` crates are maintainer and build
 support, not application API crates.
