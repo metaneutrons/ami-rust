@@ -708,7 +708,7 @@
       }
     },
     {
-      "bytes": 6098,
+      "bytes": 6123,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -721,7 +721,7 @@
         "notices"
       ],
       "role": "license-review",
-      "sha256": "c711a4448a043d43cbf95fc5c0525a6ac427095b3bee30bd79e233541b324071",
+      "sha256": "e6d54098f2b90839d09ee83f93cb4704d8312998a00320451b047639029e5513",
       "source": {
         "path": "release/bundle-assets/licence-review.json"
       }
