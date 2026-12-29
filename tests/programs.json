@@ -1193,6 +1193,105 @@
             "expect": [
               "RESULT net summary 3 of 3 checks passed"
             ]
+          },
+          {
+            "name": "limit",
+            "abis": [
+              "abi1"
+            ],
+            "expected_return_code": 0,
+            "before": [
+              "MakeDir RAM:N",
+              "MakeDir RAM:N/C",
+              "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
+              "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
+              "Run >NIL: RAM:N/C/AROSTCP",
+              "WaitForPort AROSTCP"
+            ],
+            "expect": [
+              "RESULT net summary 6 of 6 checks passed"
+            ]
+          },
+          {
+            "name": "limit",
+            "abis": [
+              "abi11"
+            ],
+            "expected_return_code": 0,
+            "before": [
+              "MakeDir RAM:N",
+              "MakeDir RAM:N/C",
+              "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
+              "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
+              "Run >NIL: RAM:N/C/AROSTCP",
+              "WaitForPort AROSTCP"
+            ],
+            "expect": [
+              "RESULT net summary 8 of 8 checks passed"
+            ]
+          },
+          {
+            "name": "clones",
+            "expected_return_code": 0,
+            "before": [
+              "MakeDir RAM:N",
+              "MakeDir RAM:N/C",
+              "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
+              "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
+              "Run >NIL: RAM:N/C/AROSTCP",
+              "WaitForPort AROSTCP"
+            ],
+            "expect": [
+              "RESULT net summary 8 of 8 checks passed"
+            ]
+          },
+          {
+            "name": "shared",
+            "abis": [
+              "abi1"
+            ],
+            "expected_return_code": 0,
+            "before": [
+              "MakeDir RAM:N",
+              "MakeDir RAM:N/C",
+              "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
+              "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
+              "Run >NIL: RAM:N/C/AROSTCP",
+              "WaitForPort AROSTCP"
+            ],
+            "expect": [
+              "RESULT net summary 6 of 6 checks passed"
+            ]
+          },
+          {
+            "name": "exit",
+            "expected_return_code": 0,
+            "before": [
+              "MakeDir RAM:N",
+              "MakeDir RAM:N/C",
+              "Copy NATIVERUN:stack TO RAM:N/db ALL QUIET",
+              "If EXISTS SYS:System/Network/AROSTCP/Libs",
+              "  Copy SYS:System/Network/AROSTCP/Libs TO RAM:N/Libs ALL QUIET",
+              "EndIf",
+              "Copy SYS:System/Network/AROSTCP/C/AROSTCP TO RAM:N/C/AROSTCP QUIET",
+              "Run >NIL: RAM:N/C/AROSTCP",
+              "WaitForPort AROSTCP"
+            ],
+            "expect": [
+              "RESULT net summary 1 of 1 checks passed"
+            ]
           }
         ]
       }

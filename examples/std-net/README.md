@@ -32,18 +32,23 @@ next to `C`. Without them it reports that it cannot read its configuration and m
 | Mode | Checks | What it covers |
 | --- | --- | --- |
 | `nostack` | 6 | no stack is running: `connect`, `bind`, `UdpSocket::bind` and a name lookup return `ErrorKind::Unsupported` at once, with a message that says why; an address of digits needs no stack |
-| `tcp` | 16 | a server thread makes a listener, the client connects; both addresses; an echo; read timeout (the kind and the time); non-blocking mode; `TCP_NODELAY`; the time to live; `take_error`; `try_clone` is `Unsupported`; the server sees the data and the end of the stream; `ConnectionRefused` from `connect` and from `connect_timeout` |
-| `udp` | 13 | two sockets, `send_to`, `peek_from`, `recv_from`; a connected pair; `recv` timeout; `set_broadcast`; multicast and `try_clone` are `Unsupported`; a datagram of 1200 bytes |
+| `tcp` | 16 | a server thread makes a listener, the client connects; both addresses; an echo; read timeout (the kind and the time); non-blocking mode; `TCP_NODELAY`; the time to live; `take_error`; `try_clone`; the server sees the data and the end of the stream; `ConnectionRefused` from `connect` and from `connect_timeout` |
+| `udp` | 13 | two sockets, `send_to`, `peek_from`, `recv_from`; a connected pair; `recv` timeout; `set_broadcast`; multicast is `Unsupported`; `try_clone`; a datagram of 1200 bytes |
 | `lookup` | 4 | an address of digits, `localhost` through the `HOST` line, an unknown name (`NotFound`), a name with a nul byte |
-| `threads` | 4 | a socket used by a thread other than the one that made it is refused; four pairs run at once, each server making its own listener; the address of a listener dropped in another thread is free again |
+| `threads` | 4 | a socket used by a thread other than the one that made it: works on ABI-v1, refused on ABI-v11; four pairs run at once, each server making its own listener; the address of a listener dropped in another thread is free again |
 | `many` | 3 | 200 sockets opened and closed one after the other, 20 held at once, 30 connections to one listener |
+| `limit` | 6 or 8 | up to 100 sockets held at once: each keeps its own port and gets its own data. On ABI-v11 the 33rd fails with error 24, `accept` too, and a place is free again after a close |
+| `clones` | 8 | `try_clone` of a listener, a stream and a UDP socket: one socket, shared timeouts, open until the last handle is dropped |
+| `shared` | 6 | ABI-v1 only. Four threads accept on one listener, and the streams go to another thread; sockets outlive the thread that made them; one thread reads while another writes; each thread gets the error of its own call; lookups in four threads; a drop in another thread closes at once |
+| `exit` | 1 | the program ends with its return code although two threads wait on sockets |
 
 `threads` takes the number of pairs as a second argument (4 if it is missing). It prints `INFO` lines with the time of
 each pair.
 
 ## Differences between the ABIs
 
-Every check gives the same result on ABI-v1 and ABI-v11. One difference of time: with two or more pairs at once on
+The stack of ABI-v1 shares the sockets of a program among its threads and has no limit of 32; `threads`, `limit` and
+`shared` show this. Every other check gives the same result on both. One difference of time: with two or more pairs at once on
 ABI-v11, one transfer takes about 5.1 s (a pair alone takes 10 ms); ABI-v1 takes 13 to 17 ms for four. The time is in the
 first byte that the client sends: the server accepted after 2 ms and read it after 5.1 s. The cause is not known (see
 Not verified).
@@ -54,5 +59,4 @@ Not verified).
   card.
 - The 5.1 s above: the byte is late inside the stack (the bridge only calls `send` and `recv`), but this was not reduced
   to a program that does not use `std`.
-- A socket used by two threads in turn: refused by design, not worked around.
 - `std::net` while the stack is stopped after the program has used it.
