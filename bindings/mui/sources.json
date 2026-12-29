@@ -4,7 +4,7 @@
     {
       "abi": "abi1",
       "repository": "https://github.com/aros-development-team/AROS.git",
-      "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
+      "commit": "ffe26671f127fddef6e1b47122d8489c082bc54f",
       "root": "workbench/libs/muimaster",
       "entry": "mui.h"
     },

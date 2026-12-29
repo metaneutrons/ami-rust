@@ -139,7 +139,7 @@ class!(Register, c"Register.mui", GroupParent, "MUIC_Register from classes/regis
 
 class!(Scale, c"Scale.mui", NoParent, "MUIC_Scale from classes/scale.h:10.");
 
-class!(Scrmodelist, c"Scrmodelist.mui", GroupParent, "MUIC_Scrmodelist from classes/list.h:368.");
+class!(Scrmodelist, c"Scrmodelist.mui", GroupParent, "MUIC_Scrmodelist from classes/list.h:372.");
 
 class!(Scrollbar, c"Scrollbar.mui", GroupParent, "MUIC_Scrollbar from classes/scrollbar.h:10.");
 

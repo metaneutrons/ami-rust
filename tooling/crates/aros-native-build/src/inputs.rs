@@ -1588,12 +1588,12 @@ mod tests {
             ),
             (
                 "C compiler",
-                "0e3d08ddc25fd8d8723f9038d326d463f170aaeb9c213219969f79ea8e2fed58",
+                "e491e007759e334ed641a715b12b3919a8c56693c096a2d618ee7168fe747826",
                 arm.compiler,
             ),
             (
                 "C SDK",
-                "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
+                "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
                 arm.csdk,
             ),
             (
@@ -1625,9 +1625,9 @@ mod tests {
             pins.cargo.files[0].sha256,
             "44a4f14309e8d807e9e514f2c3b95be5ec0717887b5e6edadf112b8f7235c371"
         );
-        assert_eq!(pins.compiler.files.len(), 1185);
+        assert_eq!(pins.compiler.files.len(), 1209);
         assert_eq!(pins.compiler.symlinks.len(), 0);
-        assert_eq!(pins.csdk.files.len(), 2273);
+        assert_eq!(pins.csdk.files.len(), 2325);
         assert_eq!(pins.csdk.symlinks.len(), 1);
         assert!(pins.identity.starts_with(
             "linux-aarch64:x86_64-unknown-aros-abi1+x86_64-unknown-aros-abi11:sha256:"
@@ -1656,8 +1656,8 @@ mod tests {
                 [
                     "02eecb396c56bd134cb4dc732d30898b03ab9a84ad1143f5d09c0a6b25fc466e",
                     "7430a2e83d3f10b71beb899bed2d0f0013cc7b078e9831866660e00ac10ffc2c",
-                    "6180712f3fcb35e65d0d11a419a6e3ffb3e94d77d334e6d41ba4c8cdd4216542",
-                    "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
+                    "8a9c31258cf08d8d17fee29b692fe0f56c86d4cd2120b93add2d9eff3f8e07fd",
+                    "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
                 ],
             ),
             (
@@ -1665,8 +1665,8 @@ mod tests {
                 [
                     "7a88373f28d19d6d61494587240681999adfb2bec964b4c3d74fae9718f097e8",
                     "14a92260987110a97c6e8413e4af2520d23186ea7d116736f399d624496195b6",
-                    "173148f33cdb3bd586799901b2ae94e1a448573e8069e60935bf42b7fa952a91",
-                    "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
+                    "9c04dd5fb461d5dde946ca32409e3e941b0ee6d89fe198109ac8064420d5d121",
+                    "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
                 ],
             ),
         ];

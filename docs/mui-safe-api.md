@@ -8,7 +8,7 @@ remain in aros-mui-sys.
 
 ## Inventory
 
-- attributes: 461
+- attributes: 465
 - classes: 72
 - methods: 182
 - safe_enums: 32
@@ -314,8 +314,10 @@ remain in aros-mui-sys.
 | MUIA_List_PoolThreshSize | ListPoolThreshSize | MUIC_List | ABI1 + ABI11 | ULONG | i.. | safe | unavailable | unavailable |
 | MUIA_List_Quiet | ListQuiet | MUIC_List | ABI1 + ABI11 | BOOL | .s. | unavailable | safe | unavailable |
 | MUIA_List_ShowDropMarks | ListShowDropMarks | MUIC_List | ABI1 + ABI11 | BOOL | isg | safe | safe | safe |
+| MUIA_List_SortColumn | ListSortColumn | MUIC_List | ABI1 | LONG | isg | safe | safe | safe |
 | MUIA_List_SourceArray | ListSourceArray | MUIC_List | ABI1 + ABI11 | APTR | i.. | safe | unavailable | unavailable |
 | MUIA_List_Title | ListTitle | MUIC_List | ABI1 + ABI11 | char * | isg | safe | safe | safe |
+| MUIA_List_TitleClick | ListTitleClick | MUIC_List | ABI1 | LONG | ..g | unavailable | unavailable | safe |
 | MUIA_List_Visible | ListVisible | MUIC_List | ABI1 + ABI11 | LONG | ..g | unavailable | unavailable | safe |
 | MUIA_Listview_ClickColumn | ListviewClickColumn | MUIC_Listview | ABI1 + ABI11 | LONG | ..g | unavailable | unavailable | safe |
 | MUIA_Listview_DefClickColumn | ListviewDefClickColumn | MUIC_Listview | ABI1 + ABI11 | LONG | isg | safe | safe | safe |
@@ -476,12 +478,14 @@ remain in aros-mui-sys.
 | MUIA_String_DisplayPos | StringDisplayPos | MUIC_String | ABI1 + ABI11 | LONG | .sg | unavailable | safe | safe |
 | MUIA_String_EditHook | StringEditHook | MUIC_String | ABI1 + ABI11 | struct Hook * | isg | typed_unsafe | typed_unsafe | typed_unsafe |
 | MUIA_String_Format | StringFormat | MUIC_String | ABI1 + ABI11 | LONG | i.g | safe | unavailable | safe |
+| MUIA_String_InactiveContents | StringInactiveContents | MUIC_String | ABI1 | CONST_STRPTR | isg | typed_unsafe | typed_unsafe | typed_unsafe |
 | MUIA_String_Integer | StringInteger | MUIC_String | ABI1 + ABI11 | ULONG | isg | safe | safe | safe |
 | MUIA_String_KeyDownFocus | StringKeyDownFocus | MUIC_String | ABI1 + ABI11 | untyped | --- | unavailable | unavailable | unavailable |
 | MUIA_String_KeyUpFocus | StringKeyUpFocus | MUIC_String | ABI1 + ABI11 | untyped | --- | unavailable | unavailable | unavailable |
 | MUIA_String_LonelyEditHook | StringLonelyEditHook | MUIC_String | ABI1 + ABI11 | BOOL | isg | safe | safe | safe |
 | MUIA_String_MaxLen | StringMaxLen | MUIC_String | ABI1 + ABI11 | LONG | i.g | safe | unavailable | safe |
 | MUIA_String_NoInput | StringNoInput | MUIC_String | ABI1 + ABI11 | untyped | --- | unavailable | unavailable | unavailable |
+| MUIA_String_Placeholder | StringPlaceholder | MUIC_String | ABI1 | CONST_STRPTR | isg | typed_unsafe | typed_unsafe | typed_unsafe |
 | MUIA_String_Reject | StringReject | MUIC_String | ABI1 + ABI11 | STRPTR | isg | safe | safe | safe |
 | MUIA_String_Secret | StringSecret | MUIC_String | ABI1 + ABI11 | BOOL | i.g | safe | unavailable | safe |
 | MUIA_String_SelectSize | StringSelectSize | MUIC_String | ABI1 + ABI11 | untyped | --- | unavailable | unavailable | unavailable |

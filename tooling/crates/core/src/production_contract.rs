@@ -1096,7 +1096,7 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "f75bb3e52500a084beccdd885ef494f30afcd81b0ccb62bcfb056dbde0dbdcc2"
+            "5cced04185015c77026e8843bd4ba5b1e786fd7344a89ebcdac6864637953137"
         );
         assert_eq!(summary.inputs, 41);
         assert_eq!(summary.outputs, 19);
@@ -1125,7 +1125,7 @@ mod tests {
                 compiler
                     .url
                     .as_deref()
-                    .is_some_and(|url| url.contains("/aros-toolchains/releases/download/v0.2.0/")),
+                    .is_some_and(|url| url.contains("/aros-toolchains/releases/download/v0.4.0/")),
                 "{host}"
             );
         }

@@ -52,7 +52,7 @@ file names:
 
 | Component | Patch in the AROS source tree | Last changed |
 |---|---|---|
-| GCC 16.2.0 | `tools/crosstools/gnu/gcc-16.2.0-aros.diff` | 2026-12-04 |
+| GCC 16.2.0 | `tools/crosstools/gnu/gcc-16.2.0-aros.diff` | 2026-12-25 |
 | binutils 2.47 | `tools/crosstools/gnu/binutils-2.47-aros.diff` | 2026-08-12 |
 | GMP 6.3.0 | `tools/crosstools/gnu/gmp-6.3.0-aros.diff` | 2026-07-20 |
 
@@ -67,6 +67,11 @@ licence texts are in `share/doc/ami-rust`:
 - isl, linked into the GCC programs: MIT licence (`ISL.txt`).
 - Zstandard, linked into the GCC programs: BSD licence, delivered with the
   compiler in `libexec/aros/gnu/share/licenses/zstd/LICENSE`.
+
+The collector `x86_64-aros-collect-aros` is a program of aros-tools under
+the GNU General Public License, version 3 or later (`GPL-3.0.txt`). It contains Rust
+packages under permissive licences. The compiler delivers their licence texts, the list of the packages and the complete GNU licence texts
+in `libexec/aros/gnu/share/licenses`.
 
 AROS executables can contain parts of `libgcc`. It is licensed under the GPL,
 version 3 or later, with the GCC Runtime Library Exception, version 3.1
@@ -107,7 +112,7 @@ so the terms of that code also apply when the program is passed on.
 | AmiTCP/IP headers | `netdb.h`, `syslog.h`, `netinet/in.h` | GNU Library GPL, version 2 | `LGPL-2.0.txt` |
 | USB headers by Michal Schulz | `usb/hid.h`, `usb/mstorage.h`, `usb/usb.h` | GNU Library GPL, version 2 or later | `LGPL-2.0.txt` |
 | codesets, libssh, and the BetterString, NList and TextEditor MUI classes | headers | GNU LGPL, version 2.1 or later | `LGPL-2.1.txt` |
-| Zune classes | `zune/` | GNU LGPL, version 2.1 | `LGPL-2.1.txt` |
+| Zune classes that the `LEGAL` file of AROS names | headers in `zune/` | GNU LGPL, version 2.1 | `LGPL-2.1.txt` |
 | Boost.Preprocessor | `boost/` | Boost Software License, version 1.0 | `BSL-1.0.txt` |
 
 The source files of `libkvm` name no licence. The table follows the `LEGAL` file
@@ -119,6 +124,9 @@ Other headers, such as those of the BSD network code, ACPICA, Mbed TLS, Mesa,
 Khronos, FreeType, libtiff and liblzma, carry their own notices, which remain in
 the files. Where such a header offers a choice between the GNU GPL and another
 licence, ami-rust distributes it under the other licence.
+
+The C SDK also delivers the licence texts of its third-party projects, with
+their versions and source archives, in its directory `licenses`.
 
 Some of the BSD notices ask for these acknowledgements:
 
@@ -134,9 +142,8 @@ aros-toolchains release named above.
 
 The ABI-v1 C SDK and the compilers are assets of one
 [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release,
-built from upstream AROS at one exact commit. That build applies one patch,
-`toolchains/source-overlays/host-cc-name.patch` of aros-toolchains, which changes
-the build configuration files `acinclude.m4`, `configure` and `configure.in`.
+built from upstream AROS at one exact commit. That build does
+not change the AROS source.
 `release/aros-toolchains.json` names the release, the commit and every asset
 by size and SHA-256 digest. The APL-covered corresponding source, with the
 original APL, LGPL and vendor notices, is the `sources` asset of that release;

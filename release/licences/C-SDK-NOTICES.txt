@@ -3,7 +3,7 @@ Notices of third-party code compiled into the static libraries of the C SDKs
 The texts below are copied from the sources. Only comment marks are removed.
 THIRD_PARTY_NOTICES.md says which library contains which project. AROS source
 paths are relative to the AROS tree at commit
-f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea.
+ffe26671f127fddef6e1b47122d8489c082bc54f.
 
 ==============================================================================
 zlib (libz.static.a, libz-nogzip.static.a, libminizip.a)

@@ -5063,17 +5063,17 @@
     {
       "bytes": 1877094,
       "path": "lib/gcc/x86_64-aros/16.2.0/libgcc.a",
-      "sha256": "7c53dd9c6bde715c7ab7ddb028afb5d6330b129b85b51ecdaed1d2e04c8c222e"
+      "sha256": "899a35532925f1d73357cdec62a66c4559316e6b711c044bfb1849234665d6b3"
     },
     {
       "bytes": 382630,
       "path": "lib/gcc/x86_64-aros/16.2.0/libgcov.a",
-      "sha256": "23df7f32cecffb35aa93cc46e1bd2620988db46a701d304de6d770f8152fdb3a"
+      "sha256": "6877fbd6c4962805dccbf7f04bc58c59b2614f83bbff2e096320b326a496ce21"
     },
     {
       "bytes": 646602,
       "path": "lib/gcc/x86_64-aros/16.2.0/libquadmath.a",
-      "sha256": "34b00ab69c088732eb4defe5052d8a0801284f17827bb3823b1d8d5715599f07"
+      "sha256": "f429cb62f6d9c6c9d74904f32c8b3971abac720ef092c951edccb132ee93b8c5"
     },
     {
       "bytes": 928,
@@ -5083,7 +5083,7 @@
     {
       "bytes": 14469800,
       "path": "lib/gcc/x86_64-aros/16.2.0/libstdc++.a",
-      "sha256": "94b346eed3677167d678d59340edfec29cfafee9b21a7629d3fc5cea427470e4"
+      "sha256": "ef4f999c83f32dbb622d9d0fadf91d0e81edaaa49ff331ec1dc041ecf9590c0c"
     },
     {
       "bytes": 2967,
@@ -5103,7 +5103,7 @@
     {
       "bytes": 1009670,
       "path": "lib/gcc/x86_64-aros/16.2.0/libstdc++exp.a",
-      "sha256": "d29ddb75f2a678bef7a601f61b1c8c75268ec06dc8e2196cccbbbe3ad3139d2a"
+      "sha256": "d4e268f8b04f7610650490bb09760f7bb3367641eab2a882489479e15cdeafd3"
     },
     {
       "bytes": 927,
@@ -5113,7 +5113,7 @@
     {
       "bytes": 506346,
       "path": "lib/gcc/x86_64-aros/16.2.0/libsupc++.a",
-      "sha256": "9f440ee96dfd137f1a8bac45c9eeac9faa9553a21399bf0d4ad5e1895e73579e"
+      "sha256": "94d3b4644e2e47be416227913ec6d1f123207492ff388241389579c418b631ef"
     },
     {
       "bytes": 918,
@@ -5271,6 +5271,126 @@
       "sha256": "3d66755bd9958d003809ea02c557c6600b19eeb5bbdab159629a883296ecae36"
     },
     {
+      "bytes": 960,
+      "path": "share/licenses/MODIFIED-SOURCES.md",
+      "sha256": "3f670e63b8c2cdac3529a6bc1051362481d30d913b517102c17a249617d37c92"
+    },
+    {
+      "bytes": 35149,
+      "path": "share/licenses/aros-tools/LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "bytes": 226610,
+      "path": "share/licenses/aros-tools/RUST-CRATES.txt",
+      "sha256": "4e9d1e5c6f2c261fb73d2ab7c8fe05eef9f401813e87f86b9acbc6904e8918ac"
+    },
+    {
+      "bytes": 18002,
+      "path": "share/licenses/binutils/COPYING",
+      "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+    },
+    {
+      "bytes": 25291,
+      "path": "share/licenses/binutils/COPYING.LIB",
+      "sha256": "56bdea73b6145ef6ac5259b3da390b981d840c24cb03b8e1cbc678de7ecfa18d"
+    },
+    {
+      "bytes": 35147,
+      "path": "share/licenses/binutils/COPYING3",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "bytes": 7639,
+      "path": "share/licenses/binutils/COPYING3.LIB",
+      "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+    },
+    {
+      "bytes": 1002,
+      "path": "share/licenses/binutils/zlib/LICENSE",
+      "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    },
+    {
+      "bytes": 18002,
+      "path": "share/licenses/gcc/COPYING",
+      "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+    },
+    {
+      "bytes": 26527,
+      "path": "share/licenses/gcc/COPYING.LIB",
+      "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861"
+    },
+    {
+      "bytes": 3324,
+      "path": "share/licenses/gcc/COPYING.RUNTIME",
+      "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+    },
+    {
+      "bytes": 35147,
+      "path": "share/licenses/gcc/COPYING3",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "bytes": 7639,
+      "path": "share/licenses/gcc/COPYING3.LIB",
+      "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+    },
+    {
+      "bytes": 11357,
+      "path": "share/licenses/gcc/libcody/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "bytes": 16700,
+      "path": "share/licenses/gcc/libstdc++-v3/include/pstl/LICENSE.txt",
+      "sha256": "0ca8cbe9219a841f9bc8fbb1f8ecdf5e39b1b0e23ee10fb6b0c090d8987dd1eb"
+    },
+    {
+      "bytes": 1002,
+      "path": "share/licenses/gcc/zlib/LICENSE",
+      "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    },
+    {
+      "bytes": 35147,
+      "path": "share/licenses/gmp/COPYING",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "bytes": 7639,
+      "path": "share/licenses/gmp/COPYING.LESSERv3",
+      "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+    },
+    {
+      "bytes": 18092,
+      "path": "share/licenses/gmp/COPYINGv2",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    },
+    {
+      "bytes": 35150,
+      "path": "share/licenses/gmp/COPYINGv3",
+      "sha256": "e6037104443f9a7829b2aa7c5370d0789a7bda3ca65a0b904cdc0c2e285d9195"
+    },
+    {
+      "bytes": 1042,
+      "path": "share/licenses/isl/LICENSE",
+      "sha256": "3a2c398103f6bca0f50a9a9465deca9230b370b0212af5fdf31ed88a36215c30"
+    },
+    {
+      "bytes": 7651,
+      "path": "share/licenses/mpc/COPYING.LESSER",
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+    },
+    {
+      "bytes": 35149,
+      "path": "share/licenses/mpfr/COPYING",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "bytes": 7652,
+      "path": "share/licenses/mpfr/COPYING.LESSER",
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    {
       "bytes": 1549,
       "path": "share/licenses/zstd/LICENSE",
       "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
@@ -5278,22 +5398,22 @@
     {
       "bytes": 9919,
       "path": "share/man/man1/x86_64-aros-addr2line.1",
-      "sha256": "c69ec411790563d2730ad6c5cbb402d4f5494d80bc9998f8e1257cbe467d89df"
+      "sha256": "6bd6fa6b7ef0fe5d383a578e0a4703c0f3b0aa9a778024ffe80fa0e37745b7de"
     },
     {
       "bytes": 19889,
       "path": "share/man/man1/x86_64-aros-ar.1",
-      "sha256": "a8847d065cac9203c971f6a84d8d42fab6b0c14016245253f3e216e86135cfee"
+      "sha256": "dc5e0bcf80f27485ce4c78facfb81983505d343161cce7cfe837256eb509b037"
     },
     {
       "bytes": 122172,
       "path": "share/man/man1/x86_64-aros-as.1",
-      "sha256": "5954ddbb4da6ba342912de56ec99d8c6dc7b0a6a2a57a24706f39dcb1ecf1757"
+      "sha256": "601aed1780973ecea2e1c185d60fca0ccdcb18587eb495a9edfbc54ad2eab179"
     },
     {
       "bytes": 9711,
       "path": "share/man/man1/x86_64-aros-c++filt.1",
-      "sha256": "ea525b5a28ea526ce7c243fc215eb41b42f6b6a22d4029b09fea7a1d3666f075"
+      "sha256": "c8c5a4904547f44d1d923e912a52d1cb2ac12eecb739454421955b0029ec7b3b"
     },
     {
       "bytes": 44075,
@@ -5303,12 +5423,12 @@
     {
       "bytes": 18752,
       "path": "share/man/man1/x86_64-aros-dlltool.1",
-      "sha256": "779c29e157db9dcb6c4626e01d83c73bfcc644c498e750f587357dff7909bbe4"
+      "sha256": "2bb48d9040bac09df56a6d1dc5b8e3d098e2e53f4cfd89cea1e56b589f161420"
     },
     {
       "bytes": 7369,
       "path": "share/man/man1/x86_64-aros-elfedit.1",
-      "sha256": "9125f75b2ed9e953ba0ca7d46d3c0e544352103a4fa5d50fcc3640632d9463ac"
+      "sha256": "dea4771cae61e0e5aea033fdecaa18e549ba9a1e8912a87ac9cd252d07aada04"
     },
     {
       "bytes": 1618407,
@@ -5353,52 +5473,52 @@
     {
       "bytes": 21487,
       "path": "share/man/man1/x86_64-aros-nm.1",
-      "sha256": "600131c40f3ac809c4bad0acb9f0d0339d4a209c683bb089d6cdb9a9898046d6"
+      "sha256": "82ad17c61705ccd2e9f7cc235af3b31b27271baee7a603b5db10a987e65cc4f9"
     },
     {
       "bytes": 53875,
       "path": "share/man/man1/x86_64-aros-objcopy.1",
-      "sha256": "9836f0d374b2c62b98af03aacc12395c01214bfacebc600c5ded6c4db05b7e86"
+      "sha256": "19b64edc31090d267e276758efa06fcec493ec176f90285f440f227a9f0ee766"
     },
     {
       "bytes": 55124,
       "path": "share/man/man1/x86_64-aros-objdump.1",
-      "sha256": "b9dd8e2f1a9e957211d499c9104a3d9f5319bade576a10fd7453dc4db3240358"
+      "sha256": "ff745388d1108f8e9c16a70a978721ddde5d9a3ab332d4322b92c9cd986bda94"
     },
     {
       "bytes": 4652,
       "path": "share/man/man1/x86_64-aros-ranlib.1",
-      "sha256": "f7e40825838eea6b5635ef340605a5268b24e12361d1785da7fbdfddf282d62c"
+      "sha256": "7dea9e846517529aa6ca2e16b90856e98d68048bdcec512dc3140e0e6b4b240b"
     },
     {
       "bytes": 31724,
       "path": "share/man/man1/x86_64-aros-readelf.1",
-      "sha256": "2139d18528c9dbdf36d0bc8d541a0a0b61c3139257208406ed76258c7967e70f"
+      "sha256": "155f2a382865b0e3d91d58526e7e51d325f19a5254d49cf4658f08fa55afc299"
     },
     {
       "bytes": 8011,
       "path": "share/man/man1/x86_64-aros-size.1",
-      "sha256": "8a692bd94ec838e7f50a278432b5c10a32b36c837028bd535593325fc9efa532"
+      "sha256": "e42a3962ed7181ed4a44596df29d298f69c0bcbcf066b65d64c4e4f826031b1e"
     },
     {
       "bytes": 9930,
       "path": "share/man/man1/x86_64-aros-strings.1",
-      "sha256": "69253288022942e5f50c003872e24506771b57417ce9c90f72c394e5740ce2e0"
+      "sha256": "941596c7d24f884de5976ed804a1272e9eae9b0a231d45619b72f48caee15172"
     },
     {
       "bytes": 16092,
       "path": "share/man/man1/x86_64-aros-strip.1",
-      "sha256": "49af6bd09e66ad772195b7cd3350d2fd258237fa0731981f0384eb506716d715"
+      "sha256": "7f4997ff8478894bc98b0e5732ec21418357fc07b2bcd002f3e37d30688fc00a"
     },
     {
       "bytes": 8086,
       "path": "share/man/man1/x86_64-aros-windmc.1",
-      "sha256": "289c14cca6b9f4e0732800a73ad9c925d6b9e5874d4ad0ef876c46f0e15b4751"
+      "sha256": "4bf542a90f0f7f648fd2d46e57714d4d228b397fb001ff98809f2beaf00efb3b"
     },
     {
       "bytes": 11086,
       "path": "share/man/man1/x86_64-aros-windres.1",
-      "sha256": "0ed57ea0cb5a99578b7e4f76c233b1a389e2b20256307c02b2d2b5b60c2ebf4c"
+      "sha256": "f99c7c536a3a605959c9f91a9dfafb489dec7c78193dc3315cb3d7bfb1576eca"
     },
     {
       "bytes": 4246,
@@ -5416,9 +5536,9 @@
       "sha256": "753bfa94ac08d300750ca5246d96fe8cc75d0704aed10cd54cebd36844d1ea5c"
     },
     {
-      "bytes": 292290,
+      "bytes": 298717,
       "path": "toolchain-manifest.json",
-      "sha256": "24b419b658394adad470fe1dd2b0733b658daa4fff4dffd04cd5a3385d009ea6"
+      "sha256": "c751fde233bbffb47fbb55a42bab0138972c62e72659ba9c33486053b79cc736"
     },
     {
       "bytes": 468,
@@ -5441,9 +5561,9 @@
       "sha256": "609e4001f5dbff82afc2836ab59712485152ddcb9e8c588de215dec0b8f5d44c"
     },
     {
-      "bytes": 1579384,
+      "bytes": 1580536,
       "path": "x86_64-aros/bin/collect-aros",
-      "sha256": "b801999ce2759f98db3dddc8d952c6b4ea2ef510111aea9623260f07fa2c7067"
+      "sha256": "71bbf6f21e6b17757bc7a853bed37833e38bef62823bc33aa7f15fb55e0219e8"
     },
     {
       "bytes": 2803496,
@@ -5826,9 +5946,9 @@
       "sha256": "6eca209571a985f963194efa28cdee8969eb192ab9148214cf0d403184e2ef0a"
     },
     {
-      "bytes": 1579384,
+      "bytes": 1580536,
       "path": "x86_64-aros-collect-aros",
-      "sha256": "b801999ce2759f98db3dddc8d952c6b4ea2ef510111aea9623260f07fa2c7067"
+      "sha256": "71bbf6f21e6b17757bc7a853bed37833e38bef62823bc33aa7f15fb55e0219e8"
     },
     {
       "bytes": 2720688,
