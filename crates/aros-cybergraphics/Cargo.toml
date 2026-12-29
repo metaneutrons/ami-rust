@@ -1,0 +1,20 @@
+[package]
+name = "aros-cybergraphics"
+version.workspace = true
+edition.workspace = true
+publish = ["metaneutrons"]
+description = "Pixel buffers and direct colours on cybergraphics.library for the selected AROS ABI profile."
+repository = "https://github.com/metaneutrons/ami-rust"
+license.workspace = true
+readme = "README.md"
+
+[dependencies]
+aros = { version = "=0.4.0", path = "../aros", default-features = false }
+aros-graphics = { version = "=0.4.0", path = "../aros-graphics" }
+aros-sys = { version = "=0.4.0", path = "../aros-sys" }
+
+[lints.rust]
+missing_docs = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"

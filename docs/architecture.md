@@ -36,6 +36,8 @@ ami-rust has four layers. Applications use the top one; the lower layers exist s
 | [`aros-icon`](/api/aros-icon/) | Disk objects, tool types and tool value matching on `icon.library`. Built on `aros` and the raw icon calls in `aros-sys`. |
 | [`aros-workbench`](/api/aros-workbench/) | Application windows, icons and menu items with message receipt on `workbench.library`. Built on `aros`, `aros-icon`, `aros-intuition` and the raw Workbench calls in `aros-sys`. |
 | [`aros-clipboard`](/api/aros-clipboard/) | The clipboard on `clipboard.device`, and the IFF forms clips are made of. Built on `aros`. |
+| [`aros-cybergraphics`](/api/aros-cybergraphics/) | Pixel buffers and direct colors on `cybergraphics.library`. Built on `aros`, `aros-graphics` and the raw calls in `aros-sys`. |
+| [`aros-font`](/api/aros-font/) | Fonts, their measures and text styles on `diskfont.library`. Built on `aros`, `aros-graphics` and the raw calls in `aros-sys`. |
 | [`aros-sys`](/api/aros-sys/) | Raw, allocation-free declarations and calls for the exec, dos, utility, intuition, timer, graphics, asl, locale, icon and workbench libraries, plus the bridge's C interface. |
 | [`aros-mui-sys`](/api/aros-mui-sys/) | Raw MUI: every public class ID, attribute, method, value, enum value and `MUIP_*` message in the pinned headers, and the reviewed muimaster vector calls. |
 

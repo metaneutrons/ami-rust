@@ -9,6 +9,7 @@ description: "Off-screen bitmaps and drawing on graphics.library: pens, lines, r
 | --- | --- |
 | `Graphics::open(context)` | Opens `graphics.library` (version 39 or newer) and owns the reference. |
 | `Graphics::bitmap(width, height, depth)` → `BitMap` | Allocates an off-screen bitmap of 1 to 8 bits per pixel, cleared to pen 0. Each pixel is a pen number. |
+| `Graphics::rgb_bitmap(width, height)` | A cleared bitmap of 32-bit color pixels for [`aros-cybergraphics`](/api/aros-cybergraphics/) (since 0.5.0). |
 | `BitMap::rastport()` → `RastPort` | The rastport that draws into the bitmap. It borrows the bitmap mutably. |
 | `BitMap::blit(...)` | Copies a rectangle between two bitmaps (`BltBitMap`). |
 | `RastPortRef::borrow(graphics, pointer, owner)` | Unsafe constructor of a rastport reference whose lifetime is tied to `owner`. |

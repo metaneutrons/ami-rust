@@ -27,6 +27,8 @@ export const collections = {
         'api/aros-icon.md',
         'api/aros-workbench.md',
         'api/aros-clipboard.md',
+        'api/aros-cybergraphics.md',
+        'api/aros-font.md',
         'api/aros-sys.md',
         'api/aros-mui-sys.md',
         'api/aros-native-build.md',

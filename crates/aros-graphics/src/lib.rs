@@ -5,7 +5,8 @@
 //! reference. From it:
 //!
 //! - [`Graphics::bitmap`] allocates an off-screen [`BitMap`] of one to eight
-//!   bits of depth, so each pixel is a pen number;
+//!   bits of depth, so each pixel is a pen number, and [`Graphics::rgb_bitmap`]
+//!   one of 32-bit color pixels for `aros-cybergraphics`;
 //! - [`BitMap::rastport`] creates the [`RastPort`] that draws into a bitmap;
 //! - [`RastPortRef`] is the borrowed form for a rastport that another object
 //!   owns, such as a window's. Its lifetime is tied to that owner, so it cannot
@@ -49,6 +50,8 @@ use aros_sys::{self as sys, SdkError};
 const LIBRARY_NAME: &[u8] = b"graphics.library";
 const MINIMUM_VERSION: u16 = 39;
 const BMF_CLEAR: u32 = 1;
+const BMF_SPECIALFMT: u32 = 1 << 7;
+const PIXFMT_ARGB32: u32 = 11;
 const MINTERM_COPY: u32 = 0xc0;
 
 /// The most points a polygon can have.
@@ -143,6 +146,35 @@ impl<'ctx> Graphics<'ctx> {
         if !(1..=8).contains(&depth) {
             return Err(Error::Invalid);
         }
+        self.allocate(width, height, depth, BMF_CLEAR)
+    }
+
+    /// Allocates a cleared off-screen bitmap of 32-bit colour pixels.
+    ///
+    /// Its pixels are colours and not pen numbers, so draw into it with
+    /// `aros-cybergraphics`: that crate moves whole pixel buffers and sets the
+    /// colours that [`Canvas`] draws with. The number a pen has in such a bitmap
+    /// is not a palette entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for a size outside 1 to [`MAX_BITMAP_SIDE`] and
+    /// [`Error::OutOfMemory`] if the bitmap could not be allocated.
+    pub fn rgb_bitmap(&self, width: u16, height: u16) -> Result<BitMap<'_, 'ctx>, Error> {
+        if width == 0 || height == 0 || width > MAX_BITMAP_SIDE || height > MAX_BITMAP_SIDE {
+            return Err(Error::Invalid);
+        }
+        let flags = BMF_CLEAR | BMF_SPECIALFMT | (PIXFMT_ARGB32 << 24);
+        self.allocate(width, height, 32, flags)
+    }
+
+    fn allocate(
+        &self,
+        width: u16,
+        height: u16,
+        depth: u8,
+        flags: u32,
+    ) -> Result<BitMap<'_, 'ctx>, Error> {
         let library = self.base()?;
         // SAFETY: `library` is the open graphics library base.
         let bitmap = unsafe {
@@ -151,7 +183,7 @@ impl<'ctx> Graphics<'ctx> {
                 width,
                 height,
                 u32::from(depth),
-                BMF_CLEAR,
+                flags,
                 core::ptr::null_mut(),
             )
         };
@@ -361,6 +393,12 @@ mod sealed {
 pub trait Canvas: sealed::Sealed {
     #[doc(hidden)]
     fn parts(&self) -> Result<(*mut sys::Library, *mut c_void), Error>;
+
+    // The size a caller must stay within, or `None` if the rastport clips.
+    #[doc(hidden)]
+    fn limits(&self) -> Option<(u16, u16)> {
+        None
+    }
 
     /// Sets the foreground pen.
     ///
@@ -648,6 +686,10 @@ impl sealed::Sealed for RastPort<'_, '_, '_> {}
 impl Canvas for RastPort<'_, '_, '_> {
     fn parts(&self) -> Result<(*mut sys::Library, *mut c_void), Error> {
         Ok((self.graphics.base()?, self.pointer))
+    }
+
+    fn limits(&self) -> Option<(u16, u16)> {
+        Some((self.width, self.height))
     }
 }
 

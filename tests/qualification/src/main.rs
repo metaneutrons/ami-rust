@@ -15,6 +15,7 @@
 extern crate alloc;
 
 mod m10;
+mod m11;
 mod m2;
 mod m3;
 mod m4;
@@ -2685,6 +2686,27 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-clipboard", 7)
             } else {
                 fatal(context, 113)
+            }
+        }
+        Some("pixels") => {
+            if m11::pixels(context) {
+                success(context, b"qualification-pixels", 9)
+            } else {
+                fatal(context, 115)
+            }
+        }
+        Some("fonts") => {
+            if m11::fonts(context) {
+                success(context, b"qualification-fonts", 6)
+            } else {
+                fatal(context, 116)
+            }
+        }
+        Some("fonts-forgotten") => {
+            if m11::fonts_forgotten(context) {
+                success(context, b"qualification-fonts-forgotten", 1)
+            } else {
+                fatal(context, 117)
             }
         }
         Some("clipboard-forgotten") => {

@@ -33,6 +33,15 @@
         "name": "clipboard-forgotten"
       },
       {
+        "name": "pixels"
+      },
+      {
+        "name": "fonts"
+      },
+      {
+        "name": "fonts-forgotten"
+      },
+      {
         "name": "churn"
       },
       {

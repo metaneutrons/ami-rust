@@ -203,6 +203,15 @@ int sdk_gfx_area_attach(uint64_t,uint64_t,SdkError *);
 int sdk_gfx_rastport_drop(uint64_t,uint64_t,SdkError *);
 uint64_t sdk_gfx_bitmap_register(uint64_t,void *,void *,SdkError *);
 int sdk_gfx_bitmap_release(uint64_t,uint64_t,SdkError *);
+void *sdk_gfx_rastport_bitmap(const void *);
+void *sdk_gfx_rastport_font(const void *);
+uint32_t sdk_gfx_rastport_style(const void *);
+typedef struct { const char *name;uint32_t height,width,baseline;uint8_t style,flags,first,last; } SdkFontInfo;
+int sdk_gfx_font_info(const void *,SdkFontInfo *);
+#define SDK_OBJECT_FONT 0
+uint64_t sdk_object_register(uint64_t,int32_t,void *,void *,SdkError *);
+int sdk_object_release(uint64_t,uint64_t,SdkError *);
+size_t sdk_object_count(void);
 uint64_t sdk_intui_title_new(uint64_t,const uint8_t *,size_t,SdkError *);
 const char *sdk_intui_title_ptr(uint64_t,uint64_t);
 int sdk_intui_window_set_title(uint64_t,uint64_t,const uint8_t *,size_t,SdkError *);

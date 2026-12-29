@@ -1,7 +1,7 @@
 {
   "schema": "ami-rust-aros-api-provenance-v1",
   "generator": "0.1.0",
-  "manifest_sha256": "7a81ec5883f7b6a17647bb94f572cc1bb6118b71321a038c020eee5a806ab3c0",
+  "manifest_sha256": "6b802157b0b29ffe963cd5c4e18900e1e06d64bd7f184f8140789a04bba3d4e1",
   "inputs": [
     {
       "abi": "abi1",
@@ -12,6 +12,26 @@
       "abi": "abi1",
       "path": "defines/asl.h",
       "sha256": "cc7ecece14fe0ebbce97856ea75e80270f6041f71a35786756f2108c0f55359b"
+    },
+    {
+      "abi": "abi1",
+      "path": "clib/cybergraphics_protos.h",
+      "sha256": "7df99074593cfbddc4fb838e64e770072706a07c0c2deb4cf54c78ccfb022768"
+    },
+    {
+      "abi": "abi1",
+      "path": "defines/cybergraphics.h",
+      "sha256": "f5dc97e369ebd2876cd7826d75c810cf7787a2207df39ea087ea1c0ce583cfd0"
+    },
+    {
+      "abi": "abi1",
+      "path": "clib/diskfont_protos.h",
+      "sha256": "23fe66a6f0933aaab5b9174be9df786f70889feaffbc1fd432db9c733b9ad93f"
+    },
+    {
+      "abi": "abi1",
+      "path": "defines/diskfont.h",
+      "sha256": "8f7b1cb81b25acd60a2de4de15c26f430d4f3a270c41825742d9049b9d03eba4"
     },
     {
       "abi": "abi1",
@@ -122,6 +142,26 @@
       "abi": "abi11",
       "path": "defines/asl.h",
       "sha256": "1e0971821b3ad3e913e79862b7a165e3aa072e7281c6df3577bd067903ee02e1"
+    },
+    {
+      "abi": "abi11",
+      "path": "clib/cybergraphics_protos.h",
+      "sha256": "8f70209907041442e733e4b32895135bbcff61144a92d1aa1bd0eed4a2bdae27"
+    },
+    {
+      "abi": "abi11",
+      "path": "defines/cybergraphics.h",
+      "sha256": "dbe9dfc5d09e044fb44a4cb963d1ab63d9c7fdc1f73e18e31b055971d349b3b5"
+    },
+    {
+      "abi": "abi11",
+      "path": "clib/diskfont_protos.h",
+      "sha256": "0019b5debcd1f5b407b006630ba43d41c2fa983a229b1b17acdeb26540f6fbab"
+    },
+    {
+      "abi": "abi11",
+      "path": "defines/diskfont.h",
+      "sha256": "8ca5028a4ef314f4608572689fb8a5ece3ff8aa6ef2c21bb3667069afc6206d0"
     },
     {
       "abi": "abi11",

@@ -289,7 +289,10 @@ compile_error!("aros-sys implements the vector ABI of x86-64 AROS and of AArch64
 compile_error!("aros-sys requires AROS ABI-v1 or ABI-v11");
 
 mod generated;
-pub use generated::{asl, dos, exec, graphics, icon, intuition, locale, timer, utility, workbench};
+pub use generated::{
+    asl, cybergraphics, diskfont, dos, exec, graphics, icon, intuition, locale, timer, utility,
+    workbench,
+};
 
 /// The C bridge's error record (`native` holds the immediately captured
 /// native error, such as DOS `IoErr`).
@@ -676,6 +679,31 @@ pub const IO_KIND_TIMER: i32 = 1;
 /// Request kind for `sdk_io_new`: the `IOClipReq` of `clipboard.device`, a standard request followed by
 /// a clip identifier.
 pub const IO_KIND_CLIP: i32 = 2;
+/// Object kind of a font from `OpenFont` or `OpenDiskFont`, given back with `CloseFont`; its library is
+/// `graphics.library`.
+pub const OBJECT_FONT: i32 = 0;
+
+/// The measures of an open font, filled by [`sdk_gfx_font_info`].
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct SdkFontInfo {
+    /// Name of the font as the system knows it, with the `.font` ending.
+    pub name: *const c_char,
+    /// Height in pixels (`tf_YSize`).
+    pub height: u32,
+    /// Nominal width in pixels (`tf_XSize`).
+    pub width: u32,
+    /// Distance from the top to the baseline in pixels (`tf_Baseline`).
+    pub baseline: u32,
+    /// Style bits (`tf_Style`, `FSF_*`).
+    pub style: u8,
+    /// Flag bits (`tf_Flags`, `FPF_*`).
+    pub flags: u8,
+    /// First character the font has (`tf_LoChar`).
+    pub first: u8,
+    /// Last character the font has (`tf_HiChar`).
+    pub last: u8,
+}
 /// Size of the buffer in which the bridge formats one diagnostic line: the label (cut to 230
 /// bytes), a space, the code in decimal and a newline.
 pub const MAX_DIAGNOSTIC_BYTES: usize = 256;
@@ -2224,6 +2252,66 @@ unsafe extern "C" {
     ///
     /// `error` must be null or valid for a write of an `SdkError`.
     pub fn sdk_gfx_bitmap_release(context: u64, bitmap: u64, error: *mut SdkError) -> c_int;
+    /// Returns the bitmap a rastport draws into, or null for a null rastport.
+    ///
+    /// # Safety
+    ///
+    /// `rastport` must be null or a live `struct RastPort`. The bitmap belongs to its owner.
+    pub fn sdk_gfx_rastport_bitmap(rastport: *const c_void) -> *mut c_void;
+    /// Returns the font a rastport draws text with, or null for a null rastport.
+    ///
+    /// # Safety
+    ///
+    /// `rastport` must be null or a live `struct RastPort`. The font belongs to its opener.
+    pub fn sdk_gfx_rastport_font(rastport: *const c_void) -> *mut c_void;
+    /// Returns the drawn text style of a rastport (`AlgoStyle`, `FSF_*`), or 0 for a null rastport.
+    ///
+    /// # Safety
+    ///
+    /// `rastport` must be null or a live `struct RastPort`.
+    pub fn sdk_gfx_rastport_style(rastport: *const c_void) -> u32;
+    /// Copies the measures of a font into `out`. Returns 0, or -1 for a null pointer.
+    ///
+    /// # Safety
+    ///
+    /// `font` must be null or an open `struct TextFont`, `out` null or valid for a write. The name in
+    /// `out` stays valid while the font is open.
+    pub fn sdk_gfx_font_info(font: *const c_void, out: *mut SdkFontInfo) -> c_int;
+    /// Records a library object so the bridge can give it back if the program does not.
+    ///
+    /// `kind` is one of the `OBJECT_*` constants and selects the call that gives the object back; `base`
+    /// is the open library that has this call (from [`sdk_library_base`]). Returns a handle, or 0 on
+    /// failure (`ERROR_KIND_INPUT` for a null pointer or an unknown kind). The caller gives the object back
+    /// after [`sdk_object_release`]; one that is still registered at `sdk_end` is given back there.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write of an `SdkError`. `object` must be of the given kind and
+    /// belong to the caller, and the library must stay open while the handle exists.
+    pub fn sdk_object_register(
+        context: u64,
+        kind: i32,
+        base: *mut c_void,
+        object: *mut c_void,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Forgets a registered object without giving it back.
+    ///
+    /// Returns 0 on success and -1 on failure (`ERROR_KIND_STATE` for an unknown handle). After a failure
+    /// the caller must not give the object back, because the bridge may still do so.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write of an `SdkError`.
+    pub fn sdk_object_release(context: u64, object: u64, error: *mut SdkError) -> c_int;
+    /// Returns how many objects are registered with [`sdk_object_register`].
+    ///
+    /// The count is separate from [`SdkStats`], whose layout stays as it is.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_object_count() -> usize;
     // Intuition windows and public screens. A window handle exists before the window does: it first owns
     // the title text, which Intuition keeps a pointer to, and the opened window is attached afterwards.
     /// Creates a window record that owns a copy of the title text and returns its handle.

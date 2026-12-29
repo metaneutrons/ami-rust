@@ -84,6 +84,351 @@ pub mod asl {
     }
 }
 
+/// Raw calls through the Cybergraphics vector table: 6 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod cybergraphics {
+    use super::*;
+
+    /// Raw `WritePixelArray` call through Cybergraphics vector 21 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn write_pixel_array(
+        base: *mut Library,
+        src: *mut c_void,
+        src_x: u16,
+        src_y: u16,
+        src_modulo: u16,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        src_format: u8,
+    ) -> u32 {
+        let function = unsafe { vector(base, 21) };
+        let result: u32;
+        let stack_arguments: [usize; 4] = [
+            dest_y as usize,
+            width as usize,
+            height as usize,
+            src_format as usize,
+        ];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 32",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "mov r11, [{stack} + 8]",
+                "mov [rsp + 8], r11",
+                "mov r11, [{stack} + 16]",
+                "mov [rsp + 16], r11",
+                "mov r11, [{stack} + 24]",
+                "mov [rsp + 24], r11",
+                "call {function}",
+                "add rsp, 32",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") src as usize,
+                in("rsi") src_x as usize,
+                in("rdx") src_y as usize,
+                in("rcx") src_modulo as usize,
+                in("r8") rastport as usize,
+                in("r9") dest_x as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `ReadPixelArray` call through Cybergraphics vector 20 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn read_pixel_array(
+        base: *mut Library,
+        dest: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        dest_modulo: u16,
+        rastport: *mut c_void,
+        src_x: u16,
+        src_y: u16,
+        width: u16,
+        height: u16,
+        dest_format: u8,
+    ) -> u32 {
+        let function = unsafe { vector(base, 20) };
+        let result: u32;
+        let stack_arguments: [usize; 4] = [
+            src_y as usize,
+            width as usize,
+            height as usize,
+            dest_format as usize,
+        ];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 32",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "mov r11, [{stack} + 8]",
+                "mov [rsp + 8], r11",
+                "mov r11, [{stack} + 16]",
+                "mov [rsp + 16], r11",
+                "mov r11, [{stack} + 24]",
+                "mov [rsp + 24], r11",
+                "call {function}",
+                "add rsp, 32",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") dest as usize,
+                in("rsi") dest_x as usize,
+                in("rdx") dest_y as usize,
+                in("rcx") dest_modulo as usize,
+                in("r8") rastport as usize,
+                in("r9") src_x as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `ScalePixelArray` call through Cybergraphics vector 15 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn scale_pixel_array(
+        base: *mut Library,
+        src: *mut c_void,
+        src_width: u16,
+        src_height: u16,
+        src_modulo: u16,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        src_format: u8,
+    ) -> i32 {
+        let function = unsafe { vector(base, 15) };
+        let result: i32;
+        let stack_arguments: [usize; 4] = [
+            dest_y as usize,
+            width as usize,
+            height as usize,
+            src_format as usize,
+        ];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 32",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "mov r11, [{stack} + 8]",
+                "mov [rsp + 8], r11",
+                "mov r11, [{stack} + 16]",
+                "mov [rsp + 16], r11",
+                "mov r11, [{stack} + 24]",
+                "mov [rsp + 24], r11",
+                "call {function}",
+                "add rsp, 32",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") src as usize,
+                in("rsi") src_width as usize,
+                in("rdx") src_height as usize,
+                in("rcx") src_modulo as usize,
+                in("r8") rastport as usize,
+                in("r9") dest_x as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `WritePixelArrayAlpha` call through Cybergraphics vector 36 (minimum version 41).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn write_pixel_array_alpha(
+        base: *mut Library,
+        src: *mut c_void,
+        src_x: u16,
+        src_y: u16,
+        src_modulo: u16,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        global_alpha: u32,
+    ) -> u32 {
+        let function = unsafe { vector(base, 36) };
+        let result: u32;
+        let stack_arguments: [usize; 4] = [
+            dest_y as usize,
+            width as usize,
+            height as usize,
+            global_alpha as usize,
+        ];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 32",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "mov r11, [{stack} + 8]",
+                "mov [rsp + 8], r11",
+                "mov r11, [{stack} + 16]",
+                "mov [rsp + 16], r11",
+                "mov r11, [{stack} + 24]",
+                "mov [rsp + 24], r11",
+                "call {function}",
+                "add rsp, 32",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") src as usize,
+                in("rsi") src_x as usize,
+                in("rdx") src_y as usize,
+                in("rcx") src_modulo as usize,
+                in("r8") rastport as usize,
+                in("r9") dest_x as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `FillPixelArray` call through Cybergraphics vector 25 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn fill_pixel_array(
+        base: *mut Library,
+        rastport: *mut c_void,
+        dest_x: u16,
+        dest_y: u16,
+        width: u16,
+        height: u16,
+        pixel: u32,
+    ) -> u32 {
+        let function = unsafe { vector(base, 25) };
+        let result: u32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rastport as usize,
+                in("rsi") dest_x as usize,
+                in("rdx") dest_y as usize,
+                in("rcx") width as usize,
+                in("r8") height as usize,
+                in("r9") pixel as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `GetCyberMapAttr` call through Cybergraphics vector 16 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn get_cyber_map_attr(
+        base: *mut Library,
+        bit_map: *mut c_void,
+        attribute: usize,
+    ) -> usize {
+        let function = unsafe { vector(base, 16) };
+        let result: usize;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") bit_map as usize,
+                in("rsi") attribute as usize,
+                lateout("rax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as usize
+    }
+}
+
+/// Raw calls through the Diskfont vector table: 2 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod diskfont {
+    use super::*;
+
+    /// Raw `OpenDiskFont` call through Diskfont vector 5 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn open_disk_font(base: *mut Library, text_attr: *mut c_void) -> *mut c_void {
+        let function = unsafe { vector(base, 5) };
+        let result: usize;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") text_attr as usize,
+                lateout("rax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as *mut c_void
+    }
+
+    /// Raw `AvailFonts` call through Diskfont vector 6 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn avail_fonts(
+        base: *mut Library,
+        buffer: *mut c_char,
+        buffer_bytes: i32,
+        flags: i32,
+    ) -> i32 {
+        let function = unsafe { vector(base, 6) };
+        let result: i32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") buffer as usize,
+                in("rsi") buffer_bytes as usize,
+                in("rdx") flags as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+}
+
 /// Raw calls through the Dos vector table: 13 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod dos {
@@ -625,7 +970,7 @@ pub mod exec {
     }
 }
 
-/// Raw calls through the Graphics vector table: 27 functions, each an `unsafe` call
+/// Raw calls through the Graphics vector table: 31 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod graphics {
     use super::*;
@@ -1330,6 +1675,90 @@ pub mod graphics {
             );
         }
         result as usize
+    }
+
+    /// Raw `SetFont` call through Graphics vector 11 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_font(base: *mut Library, rastport: *mut c_void, font: *mut c_void) {
+        let function = unsafe { vector(base, 11) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rastport as usize,
+                in("rsi") font as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `CloseFont` call through Graphics vector 13 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn close_font(base: *mut Library, font: *mut c_void) {
+        let function = unsafe { vector(base, 13) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") font as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `SetSoftStyle` call through Graphics vector 15 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_soft_style(
+        base: *mut Library,
+        rastport: *mut c_void,
+        style: u32,
+        enable: u32,
+    ) -> u32 {
+        let function = unsafe { vector(base, 15) };
+        let result: u32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rastport as usize,
+                in("rsi") style as usize,
+                in("rdx") enable as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `SetRPAttrsA` call through Graphics vector 173 (minimum version 39).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_rp_attrs_a(base: *mut Library, rastport: *mut c_void, tags: *const TagItem) {
+        let function = unsafe { vector(base, 173) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rastport as usize,
+                in("rsi") tags as usize,
+                clobber_abi("C"),
+            );
+        }
     }
 }
 
