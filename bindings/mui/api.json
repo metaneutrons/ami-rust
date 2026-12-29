@@ -5,7 +5,7 @@
     {
       "abi": "abi1",
       "repository": "https://github.com/aros-development-team/AROS.git",
-      "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
+      "commit": "ffe26671f127fddef6e1b47122d8489c082bc54f",
       "root": "workbench/libs/muimaster",
       "entry": "mui.h"
     },
@@ -21,7 +21,7 @@
     "classes": 140,
     "message_structures": 385,
     "private_markers": 474,
-    "symbols.attribute": 924,
+    "symbols.attribute": 928,
     "symbols.class": 140,
     "symbols.enum_value": 297,
     "symbols.identifier_base": 130,
@@ -54,7 +54,7 @@
       "superclass": "MUIC_Notify",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/application.c",
-        "line": 4289
+        "line": 4600
       },
       "override_reason": null,
       "visibility": "public",
@@ -470,7 +470,7 @@
       "superclass": "MUIC_Numeric",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/levelmeter.c",
-        "line": 1012
+        "line": 1066
       },
       "override_reason": null,
       "visibility": "public",
@@ -486,7 +486,7 @@
       "superclass": "MUIC_Group",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/list.c",
-        "line": 5139
+        "line": 5459
       },
       "override_reason": null,
       "visibility": "public",
@@ -972,7 +972,7 @@
       "visibility": "public",
       "source": {
         "path": "classes/list.h",
-        "line": 368
+        "line": 372
       }
     },
     {
@@ -1094,7 +1094,7 @@
       "superclass": "MUIC_Area",
       "superclass_source": {
         "path": "workbench/libs/muimaster/classes/string.c",
-        "line": 2908
+        "line": 2994
       },
       "override_reason": null,
       "visibility": "public",
@@ -10413,7 +10413,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 242
+        "line": 246
       }
     },
     {
@@ -10434,7 +10434,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 246
+        "line": 250
       }
     },
     {
@@ -10455,7 +10455,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 244
+        "line": 248
       }
     },
     {
@@ -10502,7 +10502,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 248
+        "line": 252
       }
     },
     {
@@ -10658,7 +10658,7 @@
       "c_type": "LONG  PRIV",
       "source": {
         "path": "classes/list.h",
-        "line": 229
+        "line": 233
       }
     },
     {
@@ -10684,7 +10684,7 @@
       "c_type": "LONG  PRIV",
       "source": {
         "path": "classes/list.h",
-        "line": 233
+        "line": 237
       }
     },
     {
@@ -10710,7 +10710,7 @@
       "c_type": "LONG  PRIV",
       "source": {
         "path": "classes/list.h",
-        "line": 231
+        "line": 235
       }
     },
     {
@@ -10767,6 +10767,32 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIA_List_SortColumn",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_MUI | 0x0042cafb)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151860987"
+      },
+      "unresolved_identifiers": [],
+      "version": 21,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "LONG",
+      "source": {
+        "path": "classes/list.h",
+        "line": 223
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIA_List_SourceArray",
       "kind": "attribute",
       "visibility": "public",
@@ -10788,7 +10814,7 @@
       "c_type": "APTR",
       "source": {
         "path": "classes/list.h",
-        "line": 223
+        "line": 225
       }
     },
     {
@@ -10814,7 +10840,33 @@
       "c_type": "char *",
       "source": {
         "path": "classes/list.h",
-        "line": 225
+        "line": 227
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_List_TitleClick",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_MUI | 0x00422fd9)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151821273"
+      },
+      "unresolved_identifiers": [],
+      "version": 20,
+      "access": {
+        "init": false,
+        "set": false,
+        "get": true,
+        "marker": "..g"
+      },
+      "c_type": "LONG",
+      "source": {
+        "path": "classes/list.h",
+        "line": 229
       }
     },
     {
@@ -10835,7 +10887,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 236
+        "line": 240
       }
     },
     {
@@ -10856,7 +10908,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 240
+        "line": 244
       }
     },
     {
@@ -10877,7 +10929,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 238
+        "line": 242
       }
     },
     {
@@ -10903,7 +10955,7 @@
       "c_type": "LONG",
       "source": {
         "path": "classes/list.h",
-        "line": 227
+        "line": 231
       }
     },
     {
@@ -14856,7 +14908,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 55
+        "line": 59
       }
     },
     {
@@ -14965,6 +15017,32 @@
     },
     {
       "abi": "abi1",
+      "name": "MUIA_String_InactiveContents",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_MUI | 0x00427ecf)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151841487"
+      },
+      "unresolved_identifiers": [],
+      "version": 20,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "CONST_STRPTR",
+      "source": {
+        "path": "classes/string.h",
+        "line": 44
+      }
+    },
+    {
+      "abi": "abi1",
       "name": "MUIA_String_Integer",
       "kind": "attribute",
       "visibility": "public",
@@ -15007,7 +15085,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 60
+        "line": 64
       }
     },
     {
@@ -15028,7 +15106,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 59
+        "line": 63
       }
     },
     {
@@ -15101,7 +15179,33 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 56
+        "line": 60
+      }
+    },
+    {
+      "abi": "abi1",
+      "name": "MUIA_String_Placeholder",
+      "kind": "attribute",
+      "visibility": "public",
+      "classification": "api",
+      "expression": "(MUIB_MUI | 0x0042ae65)",
+      "parameters": [],
+      "evaluated": {
+        "kind": "integer",
+        "value": "2151853669"
+      },
+      "unresolved_identifiers": [],
+      "version": 21,
+      "access": {
+        "init": true,
+        "set": true,
+        "get": true,
+        "marker": "isg"
+      },
+      "c_type": "CONST_STRPTR",
+      "source": {
+        "path": "classes/string.h",
+        "line": 46
       }
     },
     {
@@ -15174,7 +15278,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 57
+        "line": 61
       }
     },
     {
@@ -15195,7 +15299,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 58
+        "line": 62
       }
     },
     {
@@ -18170,7 +18274,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 371
+        "line": 375
       }
     },
     {
@@ -23021,7 +23125,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 368
+        "line": 372
       }
     },
     {
@@ -29552,7 +29656,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 62
+        "line": 66
       }
     },
     {
@@ -29573,7 +29677,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 63
+        "line": 67
       }
     },
     {
@@ -29594,7 +29698,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 64
+        "line": 68
       }
     },
     {
@@ -30851,7 +30955,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 71
+        "line": 75
       }
     },
     {
@@ -32384,7 +32488,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32405,7 +32509,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32426,7 +32530,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32447,7 +32551,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32468,7 +32572,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32489,7 +32593,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32510,7 +32614,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 270
+        "line": 274
       }
     },
     {
@@ -32531,7 +32635,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 281
+        "line": 285
       }
     },
     {
@@ -32552,7 +32656,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 282
+        "line": 286
       }
     },
     {
@@ -32573,7 +32677,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 284
+        "line": 288
       }
     },
     {
@@ -32594,7 +32698,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 283
+        "line": 287
       }
     },
     {
@@ -32615,7 +32719,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 285
+        "line": 289
       }
     },
     {
@@ -32636,7 +32740,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 286
+        "line": 290
       }
     },
     {
@@ -32657,7 +32761,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 336
+        "line": 340
       }
     },
     {
@@ -32678,7 +32782,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 336
+        "line": 340
       }
     },
     {
@@ -32699,7 +32803,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 336
+        "line": 340
       }
     },
     {
@@ -32720,7 +32824,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 336
+        "line": 340
       }
     },
     {
@@ -32741,7 +32845,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 336
+        "line": 340
       }
     },
     {
@@ -32762,7 +32866,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 315
+        "line": 319
       }
     },
     {
@@ -32783,7 +32887,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 288
+        "line": 292
       }
     },
     {
@@ -32804,7 +32908,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 288
+        "line": 292
       }
     },
     {
@@ -32825,7 +32929,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 288
+        "line": 292
       }
     },
     {
@@ -32846,7 +32950,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 288
+        "line": 292
       }
     },
     {
@@ -32867,7 +32971,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 345
+        "line": 349
       }
     },
     {
@@ -32888,7 +32992,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 345
+        "line": 349
       }
     },
     {
@@ -32909,7 +33013,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 345
+        "line": 349
       }
     },
     {
@@ -32930,7 +33034,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 345
+        "line": 349
       }
     },
     {
@@ -32951,7 +33055,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 345
+        "line": 349
       }
     },
     {
@@ -32972,7 +33076,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 327
+        "line": 331
       }
     },
     {
@@ -32993,7 +33097,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 327
+        "line": 331
       }
     },
     {
@@ -33014,7 +33118,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 327
+        "line": 331
       }
     },
     {
@@ -33035,7 +33139,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 327
+        "line": 331
       }
     },
     {
@@ -33056,7 +33160,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 327
+        "line": 331
       }
     },
     {
@@ -33077,7 +33181,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 355
+        "line": 359
       }
     },
     {
@@ -33098,7 +33202,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 354
+        "line": 358
       }
     },
     {
@@ -33119,7 +33223,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 320
+        "line": 324
       }
     },
     {
@@ -33140,7 +33244,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 320
+        "line": 324
       }
     },
     {
@@ -33161,7 +33265,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 320
+        "line": 324
       }
     },
     {
@@ -33182,7 +33286,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 296
+        "line": 300
       }
     },
     {
@@ -33203,7 +33307,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 296
+        "line": 300
       }
     },
     {
@@ -33224,7 +33328,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 296
+        "line": 300
       }
     },
     {
@@ -33245,7 +33349,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 296
+        "line": 300
       }
     },
     {
@@ -33266,7 +33370,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 304
+        "line": 308
       }
     },
     {
@@ -33287,7 +33391,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 304
+        "line": 308
       }
     },
     {
@@ -33308,7 +33412,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 304
+        "line": 308
       }
     },
     {
@@ -33329,7 +33433,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 304
+        "line": 308
       }
     },
     {
@@ -33350,7 +33454,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 304
+        "line": 308
       }
     },
     {
@@ -33371,7 +33475,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 304
+        "line": 308
       }
     },
     {
@@ -33623,7 +33727,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 358
+        "line": 362
       }
     },
     {
@@ -34337,7 +34441,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 69
+        "line": 73
       }
     },
     {
@@ -34358,7 +34462,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 45
+        "line": 49
       }
     },
     {
@@ -34379,7 +34483,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 45
+        "line": 49
       }
     },
     {
@@ -34400,7 +34504,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 45
+        "line": 49
       }
     },
     {
@@ -34421,7 +34525,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 68
+        "line": 72
       }
     },
     {
@@ -34442,7 +34546,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 67
+        "line": 71
       }
     },
     {
@@ -34463,7 +34567,7 @@
       "c_type": null,
       "source": {
         "path": "classes/string.h",
-        "line": 66
+        "line": 70
       }
     },
     {
@@ -35661,7 +35765,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 265
+        "line": 269
       }
     },
     {
@@ -35682,7 +35786,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 266
+        "line": 270
       }
     },
     {
@@ -35703,7 +35807,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 267
+        "line": 271
       }
     },
     {
@@ -35724,7 +35828,7 @@
       "c_type": null,
       "source": {
         "path": "classes/list.h",
-        "line": 268
+        "line": 272
       }
     },
     {
@@ -78830,12 +78934,12 @@
         {
           "declaration": "STACKED ULONG MethodID;",
           "visibility": "public",
-          "line": 75
+          "line": 79
         }
       ],
       "source": {
         "path": "classes/string.h",
-        "line": 73
+        "line": 77
       }
     },
     {
@@ -78846,22 +78950,22 @@
         {
           "declaration": "STACKED ULONG MethodID;",
           "visibility": "public",
-          "line": 80
+          "line": 84
         },
         {
           "declaration": "STACKED STRPTR buffer;",
           "visibility": "public",
-          "line": 81
+          "line": 85
         },
         {
           "declaration": "STACKED LONG pos;",
           "visibility": "public",
-          "line": 82
+          "line": 86
         }
       ],
       "source": {
         "path": "classes/string.h",
-        "line": 78
+        "line": 82
       }
     },
     {
@@ -78872,22 +78976,22 @@
         {
           "declaration": "STACKED ULONG MethodID;",
           "visibility": "public",
-          "line": 87
+          "line": 91
         },
         {
           "declaration": "STACKED STRPTR text;",
           "visibility": "public",
-          "line": 88
+          "line": 92
         },
         {
           "declaration": "STACKED LONG pos;",
           "visibility": "public",
-          "line": 89
+          "line": 93
         }
       ],
       "source": {
         "path": "classes/string.h",
-        "line": 85
+        "line": 89
       }
     },
     {
@@ -84882,38 +84986,6 @@
       "kind": "inline",
       "source": {
         "path": "classes/list.h",
-        "line": 229
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/list.h",
-        "line": 230
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/list.h",
-        "line": 231
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/list.h",
-        "line": 232
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/list.h",
         "line": 233
       }
     },
@@ -84923,6 +84995,14 @@
       "source": {
         "path": "classes/list.h",
         "line": 234
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/list.h",
+        "line": 235
       }
     },
     {
@@ -84947,14 +85027,6 @@
       "source": {
         "path": "classes/list.h",
         "line": 238
-      }
-    },
-    {
-      "abi": "abi1",
-      "kind": "inline",
-      "source": {
-        "path": "classes/list.h",
-        "line": 239
       }
     },
     {
@@ -85042,7 +85114,39 @@
       "kind": "inline",
       "source": {
         "path": "classes/list.h",
-        "line": 361
+        "line": 250
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/list.h",
+        "line": 251
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/list.h",
+        "line": 252
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/list.h",
+        "line": 253
+      }
+    },
+    {
+      "abi": "abi1",
+      "kind": "inline",
+      "source": {
+        "path": "classes/list.h",
+        "line": 365
       }
     },
     {
@@ -85658,7 +85762,7 @@
       "kind": "inline",
       "source": {
         "path": "classes/string.h",
-        "line": 92
+        "line": 96
       }
     },
     {

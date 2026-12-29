@@ -661,12 +661,18 @@ pub const MUIA_List_Quiet: u32 = 2151864519;
 pub const MUIA_List_ShowDropMarks: u32 = 2151859955;
 
 /// Raw identifier from `classes/list.h:223`.
-pub const MUIA_List_SourceArray: u32 = 2151858336;
+pub const MUIA_List_SortColumn: u32 = 2151860987;
 
 /// Raw identifier from `classes/list.h:225`.
-pub const MUIA_List_Title: u32 = 2151824998;
+pub const MUIA_List_SourceArray: u32 = 2151858336;
 
 /// Raw identifier from `classes/list.h:227`.
+pub const MUIA_List_Title: u32 = 2151824998;
+
+/// Raw identifier from `classes/list.h:229`.
+pub const MUIA_List_TitleClick: u32 = 2151821273;
+
+/// Raw identifier from `classes/list.h:231`.
 pub const MUIA_List_Visible: u32 = 2151815455;
 
 /// Raw identifier from `classes/listview.h:16`.
@@ -1131,7 +1137,7 @@ pub const MUIA_String_AttachedList: u32 = 2151813074;
 /// Raw identifier from `classes/string.h:24`.
 pub const MUIA_String_BufferPos: u32 = 2151844716;
 
-/// Raw identifier from `classes/string.h:55`.
+/// Raw identifier from `classes/string.h:59`.
 pub const MUIA_String_Columns: u32 = 2902462469;
 
 /// Raw identifier from `classes/string.h:26`.
@@ -1146,13 +1152,16 @@ pub const MUIA_String_EditHook: u32 = 2151828531;
 /// Raw identifier from `classes/string.h:32`.
 pub const MUIA_String_Format: u32 = 2151838852;
 
+/// Raw identifier from `classes/string.h:44`.
+pub const MUIA_String_InactiveContents: u32 = 2151841487;
+
 /// Raw identifier from `classes/string.h:34`.
 pub const MUIA_String_Integer: u32 = 2151837322;
 
-/// Raw identifier from `classes/string.h:60`.
+/// Raw identifier from `classes/string.h:64`.
 pub const MUIA_String_KeyDownFocus: u32 = 2902462473;
 
-/// Raw identifier from `classes/string.h:59`.
+/// Raw identifier from `classes/string.h:63`.
 pub const MUIA_String_KeyUpFocus: u32 = 2902462472;
 
 /// Raw identifier from `classes/string.h:36`.
@@ -1161,8 +1170,11 @@ pub const MUIA_String_LonelyEditHook: u32 = 2151814505;
 /// Raw identifier from `classes/string.h:38`.
 pub const MUIA_String_MaxLen: u32 = 2151827844;
 
-/// Raw identifier from `classes/string.h:56`.
+/// Raw identifier from `classes/string.h:60`.
 pub const MUIA_String_NoInput: u32 = 2902462471;
+
+/// Raw identifier from `classes/string.h:46`.
+pub const MUIA_String_Placeholder: u32 = 2151853669;
 
 /// Raw identifier from `classes/string.h:40`.
 pub const MUIA_String_Reject: u32 = 2151815068;
@@ -1170,10 +1182,10 @@ pub const MUIA_String_Reject: u32 = 2151815068;
 /// Raw identifier from `classes/string.h:42`.
 pub const MUIA_String_Secret: u32 = 2151843689;
 
-/// Raw identifier from `classes/string.h:57`.
+/// Raw identifier from `classes/string.h:61`.
 pub const MUIA_String_SelectSize: u32 = 2902462465;
 
-/// Raw identifier from `classes/string.h:58`.
+/// Raw identifier from `classes/string.h:62`.
 pub const MUIA_String_StayActive: u32 = 2902462467;
 
 /// Raw identifier from `classes/text.h:19`.
@@ -1542,7 +1554,7 @@ pub const MUIB_Register: u32 = 2420255744;
 /// Raw identifier from `classes/scale.h:13`.
 pub const MUIB_Scale: u32 = 2420256000;
 
-/// Raw identifier from `classes/list.h:371`.
+/// Raw identifier from `classes/list.h:375`.
 pub const MUIB_Scrmodelist: u32 = 2420250368;
 
 /// Raw identifier from `classes/scrollbar.h:13`.
@@ -1758,7 +1770,7 @@ pub const MUIC_Register: *const c_char = concat!("Register.mui", "\0").as_ptr() 
 /// C class ID from `classes/scale.h:10`.
 pub const MUIC_Scale: *const c_char = concat!("Scale.mui", "\0").as_ptr() as *const c_char;
 
-/// C class ID from `classes/list.h:368`.
+/// C class ID from `classes/list.h:372`.
 pub const MUIC_Scrmodelist: *const c_char = concat!("Scrmodelist.mui", "\0").as_ptr() as *const c_char;
 
 /// C class ID from `classes/scrollbar.h:10`.
@@ -2361,13 +2373,13 @@ pub const MUIM_Setup: u32 = 2151842644;
 /// Raw identifier from `classes/area.h:82`.
 pub const MUIM_Show: u32 = 2151861380;
 
-/// Raw identifier from `classes/string.h:62`.
+/// Raw identifier from `classes/string.h:66`.
 pub const MUIM_String_ClearSelected: u32 = 2902462468;
 
-/// Raw identifier from `classes/string.h:63`.
+/// Raw identifier from `classes/string.h:67`.
 pub const MUIM_String_FileNameStart: u32 = 2902462470;
 
-/// Raw identifier from `classes/string.h:64`.
+/// Raw identifier from `classes/string.h:68`.
 pub const MUIM_String_Insert: u32 = 2902462466;
 
 /// Raw identifier from `classes/area.h:58`.
@@ -2700,148 +2712,148 @@ pub const MUIV_Levelmeter_Style_Needle: i32 = (0i128) as i32;
 /// Raw value from `classes/levelmeter.h:30`.
 pub const MUIV_Levelmeter_Style_Segments: i32 = (1i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_Bottom: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_Down: i32 = (-5i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_Off: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_PageDown: i32 = (-7i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_PageUp: i32 = (-6i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_Top: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:270`.
+/// Raw value from `classes/list.h:274`.
 pub const MUIV_List_Active_Up: i32 = (-4i128) as i32;
 
-/// Raw value from `classes/list.h:281`.
+/// Raw value from `classes/list.h:285`.
 pub const MUIV_List_ConstructHook_String: isize = (-1i128) as isize;
 
-/// Raw value from `classes/list.h:282`.
+/// Raw value from `classes/list.h:286`.
 pub const MUIV_List_CopyHook_String: isize = (-1i128) as isize;
 
-/// Raw value from `classes/list.h:284`.
+/// Raw value from `classes/list.h:288`.
 pub const MUIV_List_CursorType_Bar: i32 = (1i128) as i32;
 
-/// Raw value from `classes/list.h:283`.
+/// Raw value from `classes/list.h:287`.
 pub const MUIV_List_CursorType_None: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:285`.
+/// Raw value from `classes/list.h:289`.
 pub const MUIV_List_CursorType_Rect: i32 = (2i128) as i32;
 
-/// Raw value from `classes/list.h:286`.
+/// Raw value from `classes/list.h:290`.
 pub const MUIV_List_DestructHook_String: isize = (-1i128) as isize;
 
-/// Raw value from `classes/list.h:336`.
+/// Raw value from `classes/list.h:340`.
 pub const MUIV_List_Exchange_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:336`.
+/// Raw value from `classes/list.h:340`.
 pub const MUIV_List_Exchange_Bottom: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:336`.
+/// Raw value from `classes/list.h:340`.
 pub const MUIV_List_Exchange_Next: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:336`.
+/// Raw value from `classes/list.h:340`.
 pub const MUIV_List_Exchange_Previous: i32 = (-4i128) as i32;
 
-/// Raw value from `classes/list.h:336`.
+/// Raw value from `classes/list.h:340`.
 pub const MUIV_List_Exchange_Top: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:315`.
+/// Raw value from `classes/list.h:319`.
 pub const MUIV_List_GetEntry_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:288`.
+/// Raw value from `classes/list.h:292`.
 pub const MUIV_List_Insert_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:288`.
+/// Raw value from `classes/list.h:292`.
 pub const MUIV_List_Insert_Bottom: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:288`.
+/// Raw value from `classes/list.h:292`.
 pub const MUIV_List_Insert_Sorted: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:288`.
+/// Raw value from `classes/list.h:292`.
 pub const MUIV_List_Insert_Top: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:345`.
+/// Raw value from `classes/list.h:349`.
 pub const MUIV_List_Jump_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:345`.
+/// Raw value from `classes/list.h:349`.
 pub const MUIV_List_Jump_Bottom: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:345`.
+/// Raw value from `classes/list.h:349`.
 pub const MUIV_List_Jump_Down: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:345`.
+/// Raw value from `classes/list.h:349`.
 pub const MUIV_List_Jump_Top: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:345`.
+/// Raw value from `classes/list.h:349`.
 pub const MUIV_List_Jump_Up: i32 = (-4i128) as i32;
 
-/// Raw value from `classes/list.h:327`.
+/// Raw value from `classes/list.h:331`.
 pub const MUIV_List_Move_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:327`.
+/// Raw value from `classes/list.h:331`.
 pub const MUIV_List_Move_Bottom: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:327`.
+/// Raw value from `classes/list.h:331`.
 pub const MUIV_List_Move_Next: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:327`.
+/// Raw value from `classes/list.h:331`.
 pub const MUIV_List_Move_Previous: i32 = (-4i128) as i32;
 
-/// Raw value from `classes/list.h:327`.
+/// Raw value from `classes/list.h:331`.
 pub const MUIV_List_Move_Top: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:355`.
+/// Raw value from `classes/list.h:359`.
 pub const MUIV_List_NextSelected_End: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:354`.
+/// Raw value from `classes/list.h:358`.
 pub const MUIV_List_NextSelected_Start: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:320`.
+/// Raw value from `classes/list.h:324`.
 pub const MUIV_List_Redraw_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:320`.
+/// Raw value from `classes/list.h:324`.
 pub const MUIV_List_Redraw_All: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:320`.
+/// Raw value from `classes/list.h:324`.
 pub const MUIV_List_Redraw_Entry: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:296`.
+/// Raw value from `classes/list.h:300`.
 pub const MUIV_List_Remove_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:296`.
+/// Raw value from `classes/list.h:300`.
 pub const MUIV_List_Remove_First: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:296`.
+/// Raw value from `classes/list.h:300`.
 pub const MUIV_List_Remove_Last: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:296`.
+/// Raw value from `classes/list.h:300`.
 pub const MUIV_List_Remove_Selected: i32 = (-3i128) as i32;
 
-/// Raw value from `classes/list.h:304`.
+/// Raw value from `classes/list.h:308`.
 pub const MUIV_List_Select_Active: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:304`.
+/// Raw value from `classes/list.h:308`.
 pub const MUIV_List_Select_All: i32 = (-2i128) as i32;
 
-/// Raw value from `classes/list.h:304`.
+/// Raw value from `classes/list.h:308`.
 pub const MUIV_List_Select_Ask: i32 = (3i128) as i32;
 
-/// Raw value from `classes/list.h:304`.
+/// Raw value from `classes/list.h:308`.
 pub const MUIV_List_Select_Off: i32 = (0i128) as i32;
 
-/// Raw value from `classes/list.h:304`.
+/// Raw value from `classes/list.h:308`.
 pub const MUIV_List_Select_On: i32 = (1i128) as i32;
 
-/// Raw value from `classes/list.h:304`.
+/// Raw value from `classes/list.h:308`.
 pub const MUIV_List_Select_Toggle: i32 = (2i128) as i32;
 
 /// Raw value from `classes/listview.h:35`.
@@ -2877,7 +2889,7 @@ pub const MUIV_Listview_ScrollerPos_Right: i32 = (2i128) as i32;
 /// Raw value from `classes/menuitem.h:65`.
 pub const MUIV_Menuitem_Shortcut_Check: i32 = (-1i128) as i32;
 
-/// Raw value from `classes/list.h:358`.
+/// Raw value from `classes/list.h:362`.
 pub const MUIV_NList_SelectChange_Flag_Multi: i32 = (1i128) as i32;
 
 /// Raw value from `classes/notify.h:207`.
@@ -2979,25 +2991,25 @@ pub const MUIV_Scrollbar_Type_Sym: i32 = (3i128) as i32;
 /// Raw value from `classes/scrollbar.h:19`.
 pub const MUIV_Scrollbar_Type_Top: i32 = (2i128) as i32;
 
-/// Raw value from `classes/string.h:69`.
+/// Raw value from `classes/string.h:73`.
 pub const MUIV_String_BufferPos_End: u32 = (4294967295i128) as u32;
 
-/// Raw value from `classes/string.h:45`.
+/// Raw value from `classes/string.h:49`.
 pub const MUIV_String_Format_Center: i32 = (1i128) as i32;
 
-/// Raw value from `classes/string.h:45`.
+/// Raw value from `classes/string.h:49`.
 pub const MUIV_String_Format_Left: i32 = (0i128) as i32;
 
-/// Raw value from `classes/string.h:45`.
+/// Raw value from `classes/string.h:49`.
 pub const MUIV_String_Format_Right: i32 = (2i128) as i32;
 
-/// Raw value from `classes/string.h:68`.
+/// Raw value from `classes/string.h:72`.
 pub const MUIV_String_Insert_BufferPos: u32 = (4294967295i128) as u32;
 
-/// Raw value from `classes/string.h:67`.
+/// Raw value from `classes/string.h:71`.
 pub const MUIV_String_Insert_EndOfString: u32 = (4294967294i128) as u32;
 
-/// Raw value from `classes/string.h:66`.
+/// Raw value from `classes/string.h:70`.
 pub const MUIV_String_Insert_StartOfString: i32 = (0i128) as i32;
 
 /// Raw value from `classes/text.h:39`.
@@ -4887,35 +4899,35 @@ pub struct MUIP_Show {
     pub MethodID: Stacked<u32>,
 }
 
-/// Raw MUI method message from `classes/string.h:73`.
+/// Raw MUI method message from `classes/string.h:77`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct MUIP_String_ClearSelected {
-    /// Field `MethodID`, declared as `STACKED ULONG MethodID` at `classes/string.h:75`.
+    /// Field `MethodID`, declared as `STACKED ULONG MethodID` at `classes/string.h:79`.
     pub MethodID: Stacked<u32>,
 }
 
-/// Raw MUI method message from `classes/string.h:78`.
+/// Raw MUI method message from `classes/string.h:82`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct MUIP_String_FileNameStart {
-    /// Field `MethodID`, declared as `STACKED ULONG MethodID` at `classes/string.h:80`.
+    /// Field `MethodID`, declared as `STACKED ULONG MethodID` at `classes/string.h:84`.
     pub MethodID: Stacked<u32>,
-    /// Field `buffer`, declared as `STACKED STRPTR buffer` at `classes/string.h:81`.
+    /// Field `buffer`, declared as `STACKED STRPTR buffer` at `classes/string.h:85`.
     pub buffer: Stacked<*mut c_char>,
-    /// Field `pos`, declared as `STACKED LONG pos` at `classes/string.h:82`.
+    /// Field `pos`, declared as `STACKED LONG pos` at `classes/string.h:86`.
     pub pos: Stacked<i32>,
 }
 
-/// Raw MUI method message from `classes/string.h:85`.
+/// Raw MUI method message from `classes/string.h:89`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct MUIP_String_Insert {
-    /// Field `MethodID`, declared as `STACKED ULONG MethodID` at `classes/string.h:87`.
+    /// Field `MethodID`, declared as `STACKED ULONG MethodID` at `classes/string.h:91`.
     pub MethodID: Stacked<u32>,
-    /// Field `text`, declared as `STACKED STRPTR text` at `classes/string.h:88`.
+    /// Field `text`, declared as `STACKED STRPTR text` at `classes/string.h:92`.
     pub text: Stacked<*mut c_char>,
-    /// Field `pos`, declared as `STACKED LONG pos` at `classes/string.h:89`.
+    /// Field `pos`, declared as `STACKED LONG pos` at `classes/string.h:93`.
     pub pos: Stacked<i32>,
 }
 

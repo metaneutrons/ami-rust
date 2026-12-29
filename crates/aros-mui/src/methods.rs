@@ -1128,21 +1128,21 @@ pub struct Show;
 impl<C> method::sealed::RawMethod<C> for Show where C: Class + IsA<crate::classes::Area> {}
 impl<C> RawMethod<C> for Show where C: Class + IsA<crate::classes::Area> { type Message = aros_mui_sys::MUIP_Show; const ID: u32 = aros_mui_sys::MUIM_Show; }
 
-/// MUIM_String_ClearSelected from classes/string.h:62; typed unsafe message dispatch.
+/// MUIM_String_ClearSelected from classes/string.h:66; typed unsafe message dispatch.
 #[derive(Clone, Copy, Debug)]
 pub struct StringClearSelected;
 
 impl<C> method::sealed::RawMethod<C> for StringClearSelected where C: Class + IsA<crate::classes::String> {}
 impl<C> RawMethod<C> for StringClearSelected where C: Class + IsA<crate::classes::String> { type Message = aros_mui_sys::MUIP_String_ClearSelected; const ID: u32 = aros_mui_sys::MUIM_String_ClearSelected; }
 
-/// MUIM_String_FileNameStart from classes/string.h:63; typed unsafe message dispatch.
+/// MUIM_String_FileNameStart from classes/string.h:67; typed unsafe message dispatch.
 #[derive(Clone, Copy, Debug)]
 pub struct StringFileNameStart;
 
 impl<C> method::sealed::RawMethod<C> for StringFileNameStart where C: Class + IsA<crate::classes::String> {}
 impl<C> RawMethod<C> for StringFileNameStart where C: Class + IsA<crate::classes::String> { type Message = aros_mui_sys::MUIP_String_FileNameStart; const ID: u32 = aros_mui_sys::MUIM_String_FileNameStart; }
 
-/// MUIM_String_Insert from classes/string.h:64; typed unsafe message dispatch.
+/// MUIM_String_Insert from classes/string.h:68; typed unsafe message dispatch.
 #[derive(Clone, Copy, Debug)]
 pub struct StringInsert;
 

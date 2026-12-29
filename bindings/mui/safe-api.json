@@ -1,10 +1,10 @@
 {
   "schema": "ami-rust-mui-safe-api-v1",
   "generator": "0.2.0-dev",
-  "model_sha256": "9a934505671882b02fd8524f6ba49a1d28b552814e6454ca2eef0c97507030eb",
+  "model_sha256": "1d80ea790fb239cb9fa9860e7ca90eedb7b2848a2e6678a962db2ae042460f7d",
   "overrides_sha256": "5d3ad640c7c5e76006de4dadcf5d210981cf013c06ac7825172a750e297b6421",
   "statistics": {
-    "attributes": 461,
+    "attributes": 465,
     "classes": 72,
     "methods": 182,
     "safe_enums": 32,
@@ -3146,6 +3146,18 @@
       "get": "safe"
     },
     {
+      "name": "MUIA_List_SortColumn",
+      "rust": "ListSortColumn",
+      "class": "MUIC_List",
+      "availability": "abi1",
+      "c_type": "LONG",
+      "access": "isg",
+      "value": "value::Signed",
+      "init": "safe",
+      "set": "safe",
+      "get": "safe"
+    },
+    {
       "name": "MUIA_List_SourceArray",
       "rust": "ListSourceArray",
       "class": "MUIC_List",
@@ -3167,6 +3179,18 @@
       "value": "value::String",
       "init": "safe",
       "set": "safe",
+      "get": "safe"
+    },
+    {
+      "name": "MUIA_List_TitleClick",
+      "rust": "ListTitleClick",
+      "class": "MUIC_List",
+      "availability": "abi1",
+      "c_type": "LONG",
+      "access": "..g",
+      "value": "value::Signed",
+      "init": "unavailable",
+      "set": "unavailable",
       "get": "safe"
     },
     {
@@ -5090,6 +5114,18 @@
       "get": "safe"
     },
     {
+      "name": "MUIA_String_InactiveContents",
+      "rust": "StringInactiveContents",
+      "class": "MUIC_String",
+      "availability": "abi1",
+      "c_type": "CONST_STRPTR",
+      "access": "isg",
+      "value": "raw_word",
+      "init": "typed_unsafe",
+      "set": "typed_unsafe",
+      "get": "typed_unsafe"
+    },
+    {
       "name": "MUIA_String_Integer",
       "rust": "StringInteger",
       "class": "MUIC_String",
@@ -5160,6 +5196,18 @@
       "init": "unavailable",
       "set": "unavailable",
       "get": "unavailable"
+    },
+    {
+      "name": "MUIA_String_Placeholder",
+      "rust": "StringPlaceholder",
+      "class": "MUIC_String",
+      "availability": "abi1",
+      "c_type": "CONST_STRPTR",
+      "access": "isg",
+      "value": "raw_word",
+      "init": "typed_unsafe",
+      "set": "typed_unsafe",
+      "get": "typed_unsafe"
     },
     {
       "name": "MUIA_String_Reject",

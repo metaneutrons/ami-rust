@@ -3563,7 +3563,48 @@ impl<C> SetAttribute<C> for ListShowDropMarks where C: Class + IsA<crate::classe
 impl<C> attribute::sealed::Get<C> for ListShowDropMarks where C: Class + IsA<crate::classes::List> {}
 impl<C> GetAttribute<C> for ListShowDropMarks where C: Class + IsA<crate::classes::List> {}
 
-/// MUIA_List_SourceArray (APTR; i..) from classes/list.h:223.
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_List_SortColumn (LONG; isg) from classes/list.h:223.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct ListSortColumn;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> { const ID: u32 = aros_mui_sys::MUIA_List_SortColumn; const C_TYPE: &'static str = "LONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> { type Value = value::Signed; const ID: u32 = aros_mui_sys::MUIA_List_SortColumn; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Build<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> BuildAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Set<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> SetAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for ListSortColumn where C: Class + IsA<crate::classes::List> {}
+
+/// MUIA_List_SourceArray (APTR; i..) from classes/list.h:225.
 #[derive(Clone, Copy, Debug)]
 pub struct ListSourceArray;
 
@@ -3577,7 +3618,7 @@ impl<C> Attribute<C> for ListSourceArray where C: Class + IsA<crate::classes::Li
 impl<C> attribute::sealed::Build<C> for ListSourceArray where C: Class + IsA<crate::classes::List> {}
 impl<C> BuildAttribute<C> for ListSourceArray where C: Class + IsA<crate::classes::List> {}
 
-/// MUIA_List_Title (char *; isg) from classes/list.h:225.
+/// MUIA_List_Title (char *; isg) from classes/list.h:227.
 #[derive(Clone, Copy, Debug)]
 pub struct ListTitle;
 
@@ -3599,7 +3640,32 @@ impl<C> SetAttribute<C> for ListTitle where C: Class + IsA<crate::classes::List>
 impl<C> attribute::sealed::Get<C> for ListTitle where C: Class + IsA<crate::classes::List> {}
 impl<C> GetAttribute<C> for ListTitle where C: Class + IsA<crate::classes::List> {}
 
-/// MUIA_List_Visible (LONG; ..g) from classes/list.h:227.
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_List_TitleClick (LONG; ..g) from classes/list.h:229.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct ListTitleClick;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for ListTitleClick where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for ListTitleClick where C: Class + IsA<crate::classes::List> { const ID: u32 = aros_mui_sys::MUIA_List_TitleClick; const C_TYPE: &'static str = "LONG"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for ListTitleClick where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for ListTitleClick where C: Class + IsA<crate::classes::List> {}
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Attribute<C> for ListTitleClick where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> Attribute<C> for ListTitleClick where C: Class + IsA<crate::classes::List> { type Value = value::Signed; const ID: u32 = aros_mui_sys::MUIA_List_TitleClick; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::Get<C> for ListTitleClick where C: Class + IsA<crate::classes::List> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> GetAttribute<C> for ListTitleClick where C: Class + IsA<crate::classes::List> {}
+
+/// MUIA_List_Visible (LONG; ..g) from classes/list.h:231.
 #[derive(Clone, Copy, Debug)]
 pub struct ListVisible;
 
@@ -6131,7 +6197,7 @@ impl<C> SetAttribute<C> for StringBufferPos where C: Class + IsA<crate::classes:
 impl<C> attribute::sealed::Get<C> for StringBufferPos where C: Class + IsA<crate::classes::String> {}
 impl<C> GetAttribute<C> for StringBufferPos where C: Class + IsA<crate::classes::String> {}
 
-/// MUIA_String_Columns (untyped; ---) from classes/string.h:55.
+/// MUIA_String_Columns (untyped; ---) from classes/string.h:59.
 #[derive(Clone, Copy, Debug)]
 pub struct StringColumns;
 
@@ -6209,6 +6275,30 @@ impl<C> BuildAttribute<C> for StringFormat where C: Class + IsA<crate::classes::
 impl<C> attribute::sealed::Get<C> for StringFormat where C: Class + IsA<crate::classes::String> {}
 impl<C> GetAttribute<C> for StringFormat where C: Class + IsA<crate::classes::String> {}
 
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_String_InactiveContents (CONST_STRPTR; isg) from classes/string.h:44.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct StringInactiveContents;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> { const ID: u32 = aros_mui_sys::MUIA_String_InactiveContents; const C_TYPE: &'static str = "CONST_STRPTR"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for StringInactiveContents where C: Class + IsA<crate::classes::String> {}
+
 /// MUIA_String_Integer (ULONG; isg) from classes/string.h:34.
 #[derive(Clone, Copy, Debug)]
 pub struct StringInteger;
@@ -6231,14 +6321,14 @@ impl<C> SetAttribute<C> for StringInteger where C: Class + IsA<crate::classes::S
 impl<C> attribute::sealed::Get<C> for StringInteger where C: Class + IsA<crate::classes::String> {}
 impl<C> GetAttribute<C> for StringInteger where C: Class + IsA<crate::classes::String> {}
 
-/// MUIA_String_KeyDownFocus (untyped; ---) from classes/string.h:60.
+/// MUIA_String_KeyDownFocus (untyped; ---) from classes/string.h:64.
 #[derive(Clone, Copy, Debug)]
 pub struct StringKeyDownFocus;
 
 impl<C> attribute::sealed::RawAttribute<C> for StringKeyDownFocus where C: Class + IsA<crate::classes::String> {}
 impl<C> RawAttribute<C> for StringKeyDownFocus where C: Class + IsA<crate::classes::String> { const ID: u32 = aros_mui_sys::MUIA_String_KeyDownFocus; const C_TYPE: &'static str = "untyped"; }
 
-/// MUIA_String_KeyUpFocus (untyped; ---) from classes/string.h:59.
+/// MUIA_String_KeyUpFocus (untyped; ---) from classes/string.h:63.
 #[derive(Clone, Copy, Debug)]
 pub struct StringKeyUpFocus;
 
@@ -6285,12 +6375,36 @@ impl<C> BuildAttribute<C> for StringMaxLen where C: Class + IsA<crate::classes::
 impl<C> attribute::sealed::Get<C> for StringMaxLen where C: Class + IsA<crate::classes::String> {}
 impl<C> GetAttribute<C> for StringMaxLen where C: Class + IsA<crate::classes::String> {}
 
-/// MUIA_String_NoInput (untyped; ---) from classes/string.h:56.
+/// MUIA_String_NoInput (untyped; ---) from classes/string.h:60.
 #[derive(Clone, Copy, Debug)]
 pub struct StringNoInput;
 
 impl<C> attribute::sealed::RawAttribute<C> for StringNoInput where C: Class + IsA<crate::classes::String> {}
 impl<C> RawAttribute<C> for StringNoInput where C: Class + IsA<crate::classes::String> { const ID: u32 = aros_mui_sys::MUIA_String_NoInput; const C_TYPE: &'static str = "untyped"; }
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+/// MUIA_String_Placeholder (CONST_STRPTR; isg) from classes/string.h:46.
+///
+/// Available on ABI-v1 targets only.
+#[derive(Clone, Copy, Debug)]
+pub struct StringPlaceholder;
+
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawAttribute<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawAttribute<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> { const ID: u32 = aros_mui_sys::MUIA_String_Placeholder; const C_TYPE: &'static str = "CONST_STRPTR"; }
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawBuild<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawBuildAttribute<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawSet<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawSetAttribute<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> attribute::sealed::RawGet<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
+#[cfg(any(not(target_os = "aros"), target_abi = "", target_abi = "abi1"))]
+impl<C> RawGetAttribute<C> for StringPlaceholder where C: Class + IsA<crate::classes::String> {}
 
 /// MUIA_String_Reject (STRPTR; isg) from classes/string.h:40.
 #[derive(Clone, Copy, Debug)]
@@ -6332,14 +6446,14 @@ impl<C> BuildAttribute<C> for StringSecret where C: Class + IsA<crate::classes::
 impl<C> attribute::sealed::Get<C> for StringSecret where C: Class + IsA<crate::classes::String> {}
 impl<C> GetAttribute<C> for StringSecret where C: Class + IsA<crate::classes::String> {}
 
-/// MUIA_String_SelectSize (untyped; ---) from classes/string.h:57.
+/// MUIA_String_SelectSize (untyped; ---) from classes/string.h:61.
 #[derive(Clone, Copy, Debug)]
 pub struct StringSelectSize;
 
 impl<C> attribute::sealed::RawAttribute<C> for StringSelectSize where C: Class + IsA<crate::classes::String> {}
 impl<C> RawAttribute<C> for StringSelectSize where C: Class + IsA<crate::classes::String> { const ID: u32 = aros_mui_sys::MUIA_String_SelectSize; const C_TYPE: &'static str = "untyped"; }
 
-/// MUIA_String_StayActive (untyped; ---) from classes/string.h:58.
+/// MUIA_String_StayActive (untyped; ---) from classes/string.h:62.
 #[derive(Clone, Copy, Debug)]
 pub struct StringStayActive;
 

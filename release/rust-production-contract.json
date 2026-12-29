@@ -264,7 +264,7 @@
       }
     },
     {
-      "bytes": 1762,
+      "bytes": 1763,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -278,7 +278,7 @@
         "notices"
       ],
       "role": "aros-toolchains-inputs",
-      "sha256": "76dbcaf981a210fa7ef2daeddfe94eb3d236676c6ad6c64fdf313237fe3a8842",
+      "sha256": "2a50ac5af17b2bd6ef3f64a129446d82745392f04d376160e588a19a0c82936d",
       "source": {
         "path": "release/aros-toolchains.json"
       }
@@ -442,7 +442,7 @@
       }
     },
     {
-      "bytes": 18184,
+      "bytes": 18564,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -455,7 +455,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "8415d55e552e4a8dc7fb19ec2b6ef6215f678926ab309502bc675ca00f97d89f",
+      "sha256": "12b3a3a2d969fdfabb228763bfffdf20dee43d7cc9ce9a03a9c27d85a7692073",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -645,13 +645,13 @@
         "notices"
       ],
       "role": "csdk-third-party-notices",
-      "sha256": "c688b2298dc0cfdc5dbe275816de5ee32dc2a579faf183cf94b8ecb59c656833",
+      "sha256": "3fc755ec256a4e531c59f9957e5245b3c0026cd0e0ff688be89aa159ef74a662",
       "source": {
         "path": "release/licences/C-SDK-NOTICES.txt"
       }
     },
     {
-      "bytes": 1861,
+      "bytes": 1762,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -664,7 +664,7 @@
         "notices"
       ],
       "role": "csdk-source-availability",
-      "sha256": "6e9e708cb981dab01fee99cffd9de6739effdf67559d19b0d006fcf2f1eb4cda",
+      "sha256": "fe9520e6b38ba20286d94f6c4f46c454ef6193b39288a64c1876fa4768871085",
       "source": {
         "path": "release/SOURCE-AVAILABILITY.md"
       }
@@ -708,7 +708,7 @@
       }
     },
     {
-      "bytes": 5878,
+      "bytes": 6123,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -721,7 +721,7 @@
         "notices"
       ],
       "role": "license-review",
-      "sha256": "8a6a60d434a77d6a1c0cfb3bdbf0a626d6b41144f3cc52c312a5b46da63f31c5",
+      "sha256": "e6d54098f2b90839d09ee83f93cb4704d8312998a00320451b047639029e5513",
       "source": {
         "path": "release/bundle-assets/licence-review.json"
       }
@@ -784,11 +784,11 @@
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {
-      "bytes": 1762,
+      "bytes": 1763,
       "declaration": "AROS, collector, GCC and binutils licences: the corresponding source of the aros-toolchains release named there",
       "id": "aros-sdk",
       "path": "release/aros-toolchains.json",
-      "sha256": "76dbcaf981a210fa7ef2daeddfe94eb3d236676c6ad6c64fdf313237fe3a8842"
+      "sha256": "2a50ac5af17b2bd6ef3f64a129446d82745392f04d376160e588a19a0c82936d"
     },
     {
       "bytes": 78712,

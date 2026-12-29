@@ -29,7 +29,7 @@ const REQUEST_SCHEMA: &str = "ami-rust-native-prefix-compose-request-v2";
 const EXPECTED_CORE_NATIVE_PREFIX_SHA256: &str =
     "dbff38b7ff9da85b2044c96147031307f9e5be7c77805fa3021d4a472e287eb7";
 const EXPECTED_INPUTS_RS_SHA256: &str =
-    "1f64d21fd527a3fd643a1dadf52fdb0b50b38e3491d8463b8f2654aaf87e688a";
+    "b0bbb6deaaafca3a2127803248eac7db59883ff409871219b5e454efdba92518";
 const EXPECTED_PUBLIC_VIEW_RS_SHA256: &str =
     "3ee017a99ecaebee4508a4261bc83d463a4cb8cbacf732108d284b6fd8484a32";
 const EXPECTED_PUBLIC_VIEW_POLICY_SHA256: &str =
@@ -853,11 +853,11 @@ fn require_candidate_profile_sources() -> Result<()> {
         (MAC_RUST, EXPECTED_MAC_RUST_SHA256),
         (
             MAC_COMPILER,
-            "6180712f3fcb35e65d0d11a419a6e3ffb3e94d77d334e6d41ba4c8cdd4216542",
+            "8a9c31258cf08d8d17fee29b692fe0f56c86d4cd2120b93add2d9eff3f8e07fd",
         ),
         (
             MAC_CSDK,
-            "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
+            "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
         ),
         (
             LINUX_X64_RUST,
@@ -865,11 +865,11 @@ fn require_candidate_profile_sources() -> Result<()> {
         ),
         (
             LINUX_X64_COMPILER,
-            "173148f33cdb3bd586799901b2ae94e1a448573e8069e60935bf42b7fa952a91",
+            "9c04dd5fb461d5dde946ca32409e3e941b0ee6d89fe198109ac8064420d5d121",
         ),
         (
             LINUX_X64_CSDK,
-            "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
+            "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
         ),
         (
             ARM_RUST,
@@ -877,11 +877,11 @@ fn require_candidate_profile_sources() -> Result<()> {
         ),
         (
             ARM_COMPILER,
-            "0e3d08ddc25fd8d8723f9038d326d463f170aaeb9c213219969f79ea8e2fed58",
+            "e491e007759e334ed641a715b12b3919a8c56693c096a2d618ee7168fe747826",
         ),
         (
             ARM_CSDK,
-            "eae2d0dd3e1b585725781f5b61fc88020041bd765c7e166ae6722848401eaed6",
+            "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
         ),
     ] {
         if sha256_bytes(raw.as_bytes()) != expected {

@@ -3,7 +3,7 @@
 Original Code: the AROS Development Team's native ABI declarations in
 `compiler/include/exec/libraries.h`, `utility/tagitem.h`,
 `clib/muimaster_protos.h`, `inline/muimaster.h` and `aros/x86_64/cpu.h` at the
-pinned AROS commit `f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`.
+pinned AROS commit `ffe26671f127fddef6e1b47122d8489c082bc54f`.
 The generated public MUI surface additionally derives from the public
 muimaster header closure rooted at `workbench/libs/muimaster/mui.h` at that
 commit and the corresponding Deadwood AROS commit stated below.
@@ -31,10 +31,15 @@ layout comparison and native ABI1 and ABI11 execution are recorded in
 `docs/m3-qualification.md`.
 
 2026-12-23: the ABI-v1 source moved from AROS-NX commit
-`e0d5e367d15cc7da4ebac8f9db17868756c79569` to the upstream AROS commit named
-above. The regenerated ABI-v1 surface adds the `Levelmeter` and `Text`
+`e0d5e367d15cc7da4ebac8f9db17868756c79569` to the upstream AROS commit
+`f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea`. The regenerated ABI-v1 surface adds the `Levelmeter` and `Text`
 identifiers and `MUIM_BoopsiQuery` of that commit; the ABI-v11 surface is
 unchanged.
+
+2026-12-29: the ABI-v1 source moved to the upstream AROS commit named above.
+The regenerated ABI-v1 surface adds `MUIA_List_SortColumn`,
+`MUIA_List_TitleClick`, `MUIA_String_InactiveContents` and
+`MUIA_String_Placeholder`; the ABI-v11 surface is unchanged.
 
 Covered Code and its modifications remain subject to AROS Public License 1.1;
 original ami-rust additions also have the owner-selected MIT OR Apache-2.0

@@ -3,11 +3,11 @@
   "status": "PINNED",
   "producer": {
     "repository": "metaneutrons/aros-toolchains",
-    "release": "v0.2.0"
+    "release": "v0.4.0"
   },
   "upstream": {
     "repository": "aros-development-team/AROS",
-    "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea"
+    "commit": "ffe26671f127fddef6e1b47122d8489c082bc54f"
   },
   "compiler": {
     "family": "gnu",
@@ -16,20 +16,20 @@
     "hosts": {
       "linux-aarch64": {
         "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-aarch64-pc-x86_64.tar.xz",
-        "bytes": 39981776,
-        "sha256": "1fca100c4c387b12ebd54901bd5875dc5129dd622c7992d6ac66f815081b68fb",
+        "bytes": 39996228,
+        "sha256": "a93ce4cd3005ef46b1c1f6bb2e5a5b402dc80ff8b129deffd325499e33ccb436",
         "archive_root": "toolchain"
       },
       "linux-x86_64": {
         "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-x86_64-pc-x86_64.tar.xz",
-        "bytes": 43731268,
-        "sha256": "672906d5bfed72bfdea354407dbe000961bd3f7459fa1b25070129adeab6ce28",
+        "bytes": 43759808,
+        "sha256": "71e63a2975d7597b5a4c20578fe4ea1556515ea8aaa692952c369a7597333cf2",
         "archive_root": "toolchain"
       },
       "macos-aarch64": {
         "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-macos-aarch64-pc-x86_64.tar.xz",
-        "bytes": 36724960,
-        "sha256": "497bd79ad2294fa7b4f357d2fb7f09eedf595ef1006b3d7ae04183c09aa2d363",
+        "bytes": 36759124,
+        "sha256": "b7e8d21ef9e5436b6281be628b599f0c0db241ca60be82b83f1e7adb10805b97",
         "archive_root": "toolchain"
       }
     }
@@ -39,15 +39,15 @@
     "profile": "pc-x86_64",
     "archive": {
       "name": "aros-sdk-gcc16.2.0-pc-x86_64.tar.xz",
-      "bytes": 14420244,
-      "sha256": "f7f40490be72f49a0303b5da2e220b3ddc9b1cdb97fa23a20b8ec877591c58c7",
+      "bytes": 14478148,
+      "sha256": "e24d96e45defec8240f23d25b7cebc61b23cbc5b1fa6b18c72ce1229fcb9ed77",
       "archive_root": "sdk"
     }
   },
   "sources": {
-    "name": "aros-toolchains-v0.2.0-sources.tar.xz",
-    "bytes": 936048040,
-    "sha256": "3c57050fab98f16b255de4040d3f74265f2dd5382bcd1f4728089dce55a19f04",
-    "archive_root": "aros-toolchains-v0.2.0-sources"
+    "name": "aros-toolchains-v0.4.0-sources.tar.xz",
+    "bytes": 1118536116,
+    "sha256": "f8a0e74ce33407f48c5336778075504964efa91de3ba5bd7545090d1bd750bf9",
+    "archive_root": "aros-toolchains-v0.4.0-sources"
   }
 }

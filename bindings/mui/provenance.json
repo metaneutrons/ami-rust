@@ -1,13 +1,13 @@
 {
   "schema": "ami-rust-mui-provenance-v1",
   "generator": "0.2.0-dev",
-  "sources_sha256": "bc400fea0a781c16b65d0c775970b0696ca32627db3245c4cf6625fdb4fce926",
+  "sources_sha256": "f9a8a5630c67e870679f0c791643e755ad2494061c018a97fcda07e05f7760cd",
   "overrides_sha256": "e3f489f4e61f071a6b2d380e62c4a897ad768733611b747e0695112e480882c3",
   "inputs": [
     {
       "abi": "abi1",
       "repository": "https://github.com/aros-development-team/AROS.git",
-      "commit": "f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea",
+      "commit": "ffe26671f127fddef6e1b47122d8489c082bc54f",
       "files": [
         {
           "path": "workbench/libs/muimaster/classes/aboutmui.c",
@@ -22,7 +22,7 @@
         {
           "path": "workbench/libs/muimaster/classes/application.c",
           "role": "class_descriptor_source",
-          "sha256": "1fd20b7329ba5de9564e381ccb7bb81fdeb9ff7248f6a1719ae777b38daadea5"
+          "sha256": "57a405b65b0ec0665d8f4d7ae2662ad7201975e55fa1f383e192729a6e3c2012"
         },
         {
           "path": "workbench/libs/muimaster/classes/application.h",
@@ -272,7 +272,7 @@
         {
           "path": "workbench/libs/muimaster/classes/levelmeter.c",
           "role": "class_descriptor_source",
-          "sha256": "9d6e9380c5cc59d6b89de3f98eb107795e2a64c6391b6186de77ae5c208d5c40"
+          "sha256": "60e73619c6fe641cb5c62b81802a3ecc2cf37fa7735514fc0bafb17459d55bca"
         },
         {
           "path": "workbench/libs/muimaster/classes/levelmeter.h",
@@ -282,12 +282,12 @@
         {
           "path": "workbench/libs/muimaster/classes/list.c",
           "role": "class_descriptor_source",
-          "sha256": "f11c4bc8bce13d46fb7a4c8965628d3fb430376b0e8a887052159b4c4a390342"
+          "sha256": "c2a149d3954551e8e3f7e6ea649aa2cb21a4608ef85bd6d63dc027e765cbc117"
         },
         {
           "path": "workbench/libs/muimaster/classes/list.h",
           "role": "public_header",
-          "sha256": "18adec858311cb43763d16d9297f89a3fc8c56e43d7a0fc304449ff42f271fbf"
+          "sha256": "5dfa2fc779e8dced7a011e5fc4bdd7e0e58d9fc7adf49f39d32bacf654642587"
         },
         {
           "path": "workbench/libs/muimaster/classes/listview.c",
@@ -622,12 +622,12 @@
         {
           "path": "workbench/libs/muimaster/classes/string.c",
           "role": "class_descriptor_source",
-          "sha256": "35e50c8153288f0aee9ab47518d16c30865c2f8332d65d86bb0aff981c97d24e"
+          "sha256": "9a40a6f160f37fe9fa8c2a4ce96e2443b9032faa2a6509aefe47dc48fc610c1a"
         },
         {
           "path": "workbench/libs/muimaster/classes/string.h",
           "role": "public_header",
-          "sha256": "965c13a6734c53bc3111774e88f9667b2d7178808880cae4f1e221f0e2be8e92"
+          "sha256": "58f88d97c222205559d57fc8851820b4f8b3c66663d8e18ca56fd52f77a7ef8e"
         },
         {
           "path": "workbench/libs/muimaster/classes/text.c",

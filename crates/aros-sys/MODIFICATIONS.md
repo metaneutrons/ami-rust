@@ -4,7 +4,7 @@ Original Code: the AROS Development Team's native ABI declarations in
 compiler/include/exec/nodes.h, exec/lists.h, exec/libraries.h, exec/ports.h,
 dos/dos.h, aros/types/spinlock_s.h, utility/hooks.h, intuition/classes.h and
 clib/alib_protos.h, at AROS commit
-f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea. Their full original source/notices
+ffe26671f127fddef6e1b47122d8489c082bc54f. Their full original source/notices
 are provided in the accompanying AROS source archive under the AROS Public
 License 1.1. The original core-layout header hashes match the qualified
 Developer SDK copies.
@@ -34,9 +34,14 @@ object-prefix size. Independent C layout comparison and native dual-ABI
 execution are recorded in `docs/m3-qualification.md`.
 
 2026-12-23: the ABI-v1 reference moved from AROS-NX commit
-e0d5e367d15cc7da4ebac8f9db17868756c79569 to the upstream AROS commit named
-above, the source of the pinned C SDK. Regeneration from that SDK left the
-Rust declarations unchanged; only the recorded header hashes differ.
+e0d5e367d15cc7da4ebac8f9db17868756c79569 to the upstream AROS commit
+f3d8ad15e59aafa4ded4392f4ce1ee62bb149dea, the source of the C SDK pinned then.
+Regeneration from that SDK left the Rust declarations unchanged; only the
+recorded header hashes differ.
+
+2026-12-29: the ABI-v1 reference moved to the upstream AROS commit named above.
+Regeneration from its SDK changed neither the Rust declarations nor a recorded
+header hash.
 
 Covered Code and its modifications remain subject to AROS Public License 1.1;
 the original ami-rust additions also have the owner-selected MIT OR Apache-2.0

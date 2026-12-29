@@ -441,7 +441,7 @@ mod tests {
         let inputs = require_pinned(&root).unwrap();
         assert_eq!(inputs.compiler_family, CompilerFamily::Gnu);
         assert_eq!(inputs.compilers.len(), 3);
-        let release = "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.2.0/";
+        let release = "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.4.0/";
         for input in inputs.remote_inputs() {
             assert!(input.asset.url.starts_with(release), "{}", input.asset.url);
         }
