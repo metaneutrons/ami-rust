@@ -9,22 +9,8 @@ name: Target library check
 # (`proposed-pins/`), so that a pin file comes from a build and never from a hand edit.
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/toolchain-libraries-check.yml
-      - examples/std-*/**
-      - host/std-aros/**
-      - release/aros-toolchains.json
-      - release/rust-production-contract.json
-      - targets/*.json
-      - tools/build-std-examples.sh
-      - tools/check-target-libraries.mjs
-      - tooling/crates/aros-native-build/native/**
-      - tooling/crates/aros-native-build/pins/**
-      - tooling/crates/core/src/native_prefix.rs
-      - tooling/crates/xtask/src/bare_target_producer.rs
-      - tooling/crates/xtask/src/std_patch.rs
-      - tooling/crates/xtask/src/toolchain_producer.rs
+  # ci.yml calls it for a pull request when tools/ci-scope.mjs selects it.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
