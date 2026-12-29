@@ -98,7 +98,7 @@ fn tcp(t: &mut T) {
     t.check("nodelay", client.set_nodelay(true).is_ok() && client.nodelay().unwrap_or(false), String::new());
     t.check("ttl", client.set_ttl(33).is_ok() && client.ttl().ok() == Some(33), format!("{:?}", client.ttl()));
     t.is("take-error", client.take_error().ok().map(|e| e.is_none()), Some(true));
-    t.is("duplicate-unsupported", kind(&client.try_clone()), "Unsupported".to_string());
+    t.is("duplicate", kind(&client.try_clone()), "Ok".to_string());
     client.write_all(b"tail").unwrap();
     client.shutdown(Shutdown::Write).unwrap();
     let (peer_ip, got, rest) = server.join().unwrap();
@@ -145,7 +145,7 @@ fn udp(t: &mut T) {
     t.check("recv-timeout", matches!(&none, Err(e) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut) && start.elapsed() >= Duration::from_millis(250), format!("{} {:?}", kind(&none), start.elapsed()));
     t.check("broadcast", a.set_broadcast(true).is_ok() && a.broadcast().unwrap_or(false), String::new());
     t.is("multicast-unsupported", kind(&a.join_multicast_v4(&Ipv4Addr::new(224, 0, 0, 9), &Ipv4Addr::UNSPECIFIED)), "Unsupported".to_string());
-    t.is("duplicate-unsupported", kind(&a.try_clone()), "Unsupported".to_string());
+    t.is("duplicate", kind(&a.try_clone()), "Ok".to_string());
     // a datagram larger than a few hundred bytes
     let big = [7u8; 1200];
     let c = UdpSocket::bind(loopback(0)).unwrap();
@@ -166,7 +166,7 @@ fn lookup(t: &mut T) {
 }
 
 fn threads(t: &mut T, workers_wanted: u8) {
-    // a socket made in this thread, used in another: refused, and still usable here
+    // a socket made in this thread, used in another: only where the stack shares the sockets of a program
     let listener = TcpListener::bind(loopback(0)).unwrap();
     let addr = listener.local_addr().unwrap();
     let foreign = thread::spawn(move || {
@@ -177,7 +177,7 @@ fn threads(t: &mut T, workers_wanted: u8) {
     })
     .join()
     .unwrap();
-    t.is("foreign-use-refused", foreign.0, "Unsupported".to_string());
+    t.is("foreign-use", foreign.0, if SHARED { "Ok" } else { "Unsupported" }.to_string());
     // several threads, each with its own pair: they run at once
     let start = Instant::now();
     let workers: Vec<_> = (0..workers_wanted)
@@ -224,7 +224,7 @@ fn threads(t: &mut T, workers_wanted: u8) {
     }
     t.is("pairs", results, (1..=workers_wanted).collect::<Vec<u8>>());
     t.check("pairs-time", start.elapsed() < Duration::from_secs(20), format!("{:?}", start.elapsed()));
-    // the listener was dropped in another thread; this thread closes it at its next call, so the address is free
+    // the listener was dropped in another thread: closed there, or by this thread at its next call
     let again = TcpListener::bind(addr);
     t.check("rebind-after-foreign-drop", again.is_ok(), kind(&again));
 }
@@ -275,6 +275,220 @@ fn many(t: &mut T) {
     t.is("thirty-connections", server.join().unwrap(), 30);
 }
 
+/// On ABI-v1 the threads of a program share their sockets; the stack of ABI-v11 cannot do that, and it can hold
+/// only 32 sockets for a thread.
+const SHARED: bool = cfg!(target_abi = "abi1");
+
+/// The sockets a thread can hold: never one that takes the place of another.
+fn limit(t: &mut T) {
+    let mut held: Vec<(UdpSocket, u16)> = Vec::new();
+    let mut end = "Ok".to_string();
+    while held.len() < 100 {
+        match UdpSocket::bind(loopback(0)) {
+            Ok(s) => {
+                let port = s.local_addr().unwrap().port();
+                held.push((s, port));
+            }
+            Err(e) => {
+                println!("INFO socket {}: {e}", held.len() + 1);
+                end = format!("{:?}", e.raw_os_error());
+                break;
+            }
+        }
+    }
+    t.is("held", held.len(), if SHARED { 100 } else { 32 });
+    t.is("end", end, if SHARED { "Ok".to_string() } else { "Some(24)".to_string() });
+    let moved: Vec<usize> = held.iter().enumerate().filter(|(_, (s, port))| s.local_addr().map(|a| a.port()).ok() != Some(*port)).map(|(i, _)| i).collect();
+    t.is("own-port", moved, Vec::new());
+    let mut delivered = 0;
+    for (i, (s, port)) in held.iter().enumerate() {
+        s.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let mut b = [0u8; 4];
+        if held[(i + 1) % held.len()].0.send_to(&[i as u8], loopback(*port)).is_ok() && s.recv(&mut b).ok() == Some(1) && b[0] == i as u8 {
+            delivered += 1;
+        }
+    }
+    t.is("own-data", delivered, held.len());
+    // a place is free again after a close, also for a socket that `accept` makes
+    held.truncate(held.len() - 3);
+    let listener = TcpListener::bind(loopback(0)).unwrap();
+    let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let accepted = listener.accept();
+    t.check("accept-in-the-last-place", accepted.is_ok(), kind(&accepted));
+    if !SHARED {
+        drop(client);
+        let _client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let full = listener.accept();
+        t.is("accept-without-a-place", full.as_ref().err().and_then(|e| e.raw_os_error()), Some(24));
+        drop(accepted);
+        t.check("accept-after-a-close", listener.accept().is_ok(), String::new());
+    }
+    let first = held[0].0.local_addr().map(|a| a.port()).ok();
+    t.is("first-unchanged", first, Some(held[0].1));
+}
+
+/// `try_clone`: both handles are the same socket, and it closes with the last of them.
+fn clones(t: &mut T) {
+    let listener = TcpListener::bind(loopback(0)).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let second = listener.try_clone().unwrap();
+    t.is("listener", second.local_addr().ok(), Some(addr));
+    let mut client = TcpStream::connect(addr).unwrap();
+    let (mut server, _) = second.accept().unwrap();
+    let mut reader = client.try_clone().unwrap();
+    client.set_read_timeout(Some(Duration::from_millis(1500))).unwrap();
+    t.is("timeout-is-shared", reader.read_timeout().unwrap(), Some(Duration::from_millis(1500)));
+    server.write_all(b"ab").unwrap();
+    let mut one = [0u8; 1];
+    let a = client.read(&mut one).map(|n| (n, one[0])).ok();
+    let b = reader.read(&mut one).map(|n| (n, one[0])).ok();
+    t.is("one-stream", (a, b), (Some((1, b'a')), Some((1, b'b'))));
+    drop(client);
+    t.is("open-after-first-drop", reader.write(b"x").ok(), Some(1));
+    t.is("data-after-first-drop", server.read(&mut one).map(|n| (n, one[0])).ok(), Some((1, b'x')));
+    drop(reader);
+    t.is("closed-after-last-drop", server.read(&mut one).ok(), Some(0));
+    drop(listener);
+    t.is("address-still-taken", kind(&TcpStream::connect(addr)), "Ok".to_string());
+    let udp = UdpSocket::bind(loopback(0)).unwrap();
+    let other = udp.try_clone().unwrap();
+    other.send_to(b"u", udp.local_addr().unwrap()).unwrap();
+    t.is("udp", udp.recv(&mut one).ok(), Some(1));
+}
+
+/// Sockets used by several threads (ABI-v1).
+fn shared(t: &mut T) {
+    // one listener, four threads that accept, and streams that move on to another thread
+    let listener = std::sync::Arc::new(TcpListener::bind(loopback(0)).unwrap());
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = mpsc::channel::<TcpStream>();
+    let acceptors: Vec<_> = (0..4)
+        .map(|_| {
+            let (listener, tx) = (listener.clone(), tx.clone());
+            thread::spawn(move || {
+                for _ in 0..5 {
+                    tx.send(listener.accept().unwrap().0).unwrap();
+                }
+            })
+        })
+        .collect();
+    drop(tx);
+    let echo = thread::spawn(move || {
+        let mut served = 0;
+        for mut s in rx {
+            let mut b = [0u8; 3];
+            s.read_exact(&mut b).unwrap();
+            s.write_all(&b).unwrap();
+            served += 1;
+        }
+        served
+    });
+    let clients: Vec<_> = (0..4u8)
+        .map(|n| {
+            thread::spawn(move || {
+                (0..5u8).filter(|i| {
+                    let mut c = TcpStream::connect(addr).unwrap();
+                    c.write_all(&[n, *i, 7]).unwrap();
+                    let mut b = [0u8; 3];
+                    c.read_exact(&mut b).unwrap();
+                    b == [n, *i, 7]
+                }).count()
+            })
+        })
+        .collect();
+    t.is("clients", clients.into_iter().map(|c| c.join().unwrap()).collect::<Vec<_>>(), vec![5; 4]);
+    acceptors.into_iter().for_each(|a| a.join().unwrap());
+    t.is("served", echo.join().unwrap(), 20);
+    // the sockets of a thread that has ended stay open
+    let (mut a, mut b) = thread::spawn(|| {
+        let l = TcpListener::bind(loopback(0)).unwrap();
+        let c = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        (c, l.accept().unwrap().0)
+    })
+    .join()
+    .unwrap();
+    // one thread reads while another writes on the same stream, in both directions at once
+    const BYTES: usize = 200_000;
+    fn pump(s: &mut TcpStream, seed: u8) -> thread::JoinHandle<bool> {
+        let mut w = s.try_clone().unwrap();
+        thread::spawn(move || {
+            let data: Vec<u8> = (0..BYTES).map(|i| (i % 251) as u8 ^ seed).collect();
+            w.write_all(&data).is_ok() && w.shutdown(Shutdown::Write).is_ok()
+        })
+    }
+    fn drain(mut s: TcpStream, seed: u8) -> thread::JoinHandle<bool> {
+        thread::spawn(move || {
+            let mut got = Vec::new();
+            s.read_to_end(&mut got).is_ok() && got.len() == BYTES && got.iter().enumerate().all(|(i, v)| *v == (i % 251) as u8 ^ seed)
+        })
+    }
+    let jobs = [pump(&mut a, 0x11), pump(&mut b, 0x22), drain(a, 0x22), drain(b, 0x11)];
+    t.is("both-directions", jobs.map(|j| j.join().unwrap()), [true; 4]);
+    // every thread gets the error of its own call
+    // (a port below the ones the stack chooses from: with the port of a dropped listener, the stack once in
+    // some thousand calls chose the same port for the client, which then was connected to itself)
+    let closed = loopback(1);
+    let quiet = UdpSocket::bind(loopback(0)).unwrap();
+    quiet.set_nonblocking(true).unwrap();
+    let refused = thread::spawn(move || {
+        (0..100)
+            .map(|_| TcpStream::connect(closed).map(|s| (s.local_addr(), s.peer_addr())))
+            .filter(|r| kind(r) != "ConnectionRefused")
+            .map(|r| format!("{r:?}"))
+            .collect::<Vec<_>>()
+    });
+    let mut would_block = 0;
+    for _ in 0..500 {
+        let mut b = [0u8; 1];
+        if kind(&quiet.recv(&mut b)) == "WouldBlock" {
+            would_block += 1;
+        }
+        thread::yield_now();
+    }
+    t.is("own-errors", (refused.join().unwrap(), would_block), (Vec::new(), 500));
+    // names are looked up on several threads at once
+    let lookups: Vec<_> = (0..4)
+        .map(|n| {
+            thread::spawn(move || {
+                let name = if n % 2 == 0 { "localhost" } else { "no-such-host.invalid" };
+                (0..20).filter(|_| (name, 1).to_socket_addrs().map(|a| a.collect::<Vec<_>>()).ok() == (n % 2 == 0).then(|| vec![loopback(1)])).count()
+            })
+        })
+        .collect();
+    t.is("lookups", lookups.into_iter().map(|l| l.join().unwrap()).collect::<Vec<_>>(), vec![20; 4]);
+    // a drop in another thread closes the socket at once
+    let again = thread::spawn(move || drop(listener)).join().is_ok() && TcpListener::bind(addr).is_ok();
+    t.check("closed-by-another-thread", again, String::new());
+}
+
+/// The program ends although two threads wait on sockets.
+fn exit(t: &mut T) {
+    let (tx, rx) = mpsc::channel();
+    let tx2 = tx.clone();
+    thread::spawn(move || {
+        let l = TcpListener::bind(loopback(0)).unwrap();
+        tx.send(()).unwrap();
+        let _ = l.accept();
+        println!("RESULT net accept-returned FAIL");
+    });
+    thread::spawn(move || {
+        let u = UdpSocket::bind(loopback(0)).unwrap();
+        tx2.send(()).unwrap();
+        let mut b = [0u8; 1];
+        // a loop that tries again after an interruption, as `read_exact` does
+        while let Err(e) = u.recv(&mut b) {
+            if e.kind() != ErrorKind::Interrupted {
+                break;
+            }
+        }
+        println!("RESULT net recv-returned FAIL");
+    });
+    rx.recv().unwrap();
+    rx.recv().unwrap();
+    thread::sleep(Duration::from_millis(300));
+    t.check("threads-wait", true, String::new());
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let mode = args.get(1).map(String::as_str).unwrap_or("");
@@ -286,8 +500,12 @@ fn main() -> ExitCode {
         "lookup" => lookup(&mut t),
         "threads" => threads(&mut t, args.get(2).and_then(|n| n.parse().ok()).unwrap_or(4)),
         "many" => many(&mut t),
+        "limit" => limit(&mut t),
+        "clones" => clones(&mut t),
+        "shared" => shared(&mut t),
+        "exit" => exit(&mut t),
         _ => {
-            eprintln!("usage: std-net nostack|tcp|udp|lookup|threads|many");
+            eprintln!("usage: std-net nostack|tcp|udp|lookup|threads|many|limit|clones|shared|exit");
             return ExitCode::from(5);
         }
     }
