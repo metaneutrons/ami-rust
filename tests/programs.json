@@ -622,6 +622,9 @@
           },
           {
             "name": "sleep",
+            "before": [
+              "Wait 12"
+            ],
             "expected_return_code": 0,
             "expect": [
               "RESULT sleep"
