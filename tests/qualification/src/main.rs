@@ -16,6 +16,7 @@ extern crate alloc;
 
 mod m10;
 mod m11;
+mod m12;
 mod m2;
 mod m3;
 mod m4;
@@ -2707,6 +2708,34 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-fonts-forgotten", 1)
             } else {
                 fatal(context, 117)
+            }
+        }
+        Some("rexx") => {
+            if m12::rexx(context) {
+                success(context, b"qualification-rexx", 8)
+            } else {
+                fatal(context, 118)
+            }
+        }
+        Some("rexx-forgotten") => {
+            if m12::rexx_forgotten(context) {
+                success(context, b"qualification-rexx-forgotten", 1)
+            } else {
+                fatal(context, 119)
+            }
+        }
+        Some("commodities") => {
+            if m12::commodities(context) {
+                success(context, b"qualification-commodities", 9)
+            } else {
+                fatal(context, 120)
+            }
+        }
+        Some("commodities-forgotten") => {
+            if m12::commodities_forgotten(context) {
+                success(context, b"qualification-commodities-forgotten", 1)
+            } else {
+                fatal(context, 121)
             }
         }
         Some("clipboard-forgotten") => {
