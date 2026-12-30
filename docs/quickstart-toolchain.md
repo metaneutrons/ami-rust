@@ -12,7 +12,7 @@ ami-rust 0.5.0 is distributed as authenticated GitHub Release archives and as an
 | Development host | macOS on Apple Silicon, Ubuntu 24.04 on x86-64, or Ubuntu 24.04 on ARM64. These are the three hosts the release was qualified on. |
 | `rustup` | An unmodified upstream rustup client. |
 | Native build tools | Xcode Command Line Tools on macOS; a C compiler, binutils and libc development headers on Ubuntu. Cargo needs them for host build scripts and procedural macros. |
-| Target | An AROS x86-64 system to run the result on: [ABI-v1 or ABI-v11](/targets-and-abis/). |
+| Target | An AROS x86-64 system to run the result on: [ABI-v1 or ABI-v11](/targets-and-abis/). The [AArch64 target](/targets-and-abis/#aarch64) is experimental. |
 
 The direct-archive route additionally needs `curl`, `cosign`, `jq`, `shasum` and `tar`.
 
