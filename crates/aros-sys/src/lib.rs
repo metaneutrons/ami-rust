@@ -683,6 +683,51 @@ pub const IO_KIND_CLIP: i32 = 2;
 /// `graphics.library`.
 pub const OBJECT_FONT: i32 = 0;
 
+/// The longest name of an ARexx port, in bytes.
+pub const REXX_NAME_MAX: usize = 63;
+/// The longest ARexx command, argument or result, in bytes.
+pub const REXX_STRING_MAX: usize = 65_535;
+/// The number of strings in an ARexx message.
+pub const REXX_ARGUMENTS: usize = 16;
+/// The text is a program, not the name of a file ([`sdk_rexx_call_start`]).
+pub const REXX_PROGRAM_TEXT: u32 = 1;
+/// The program has a window that can be shown and hidden ([`sdk_cx_broker_new`]).
+pub const CX_SHOW_HIDE: u32 = 1;
+
+/// An ARexx message to a host, filled by [`sdk_rexx_host_next`].
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct SdkRexxCommand {
+    /// Not 0 for a function call, 0 for a command.
+    pub function: u32,
+    /// Not 0 if the sender asked for a result string.
+    pub wants_result: u32,
+    /// The number of strings that are used, with the name of a function.
+    pub count: u32,
+    /// Always 0.
+    pub reserved: u32,
+    /// The command, or the function and its arguments. A missing argument is null.
+    pub arguments: [*const u8; REXX_ARGUMENTS],
+    /// The lengths of the strings.
+    pub lengths: [usize; REXX_ARGUMENTS],
+}
+
+/// The answer of an ARexx host, filled by [`sdk_rexx_call_poll`].
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct SdkRexxAnswer {
+    /// The return code (`rm_Result1`).
+    pub code: i32,
+    /// Always 0.
+    pub reserved: i32,
+    /// The secondary code if `code` is not 0 (`rm_Result2`).
+    pub secondary: i64,
+    /// The result string, or null.
+    pub result: *const u8,
+    /// The length of the result string.
+    pub length: usize,
+}
+
 /// The measures of an open font, filled by [`sdk_gfx_font_info`].
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
@@ -2312,6 +2357,220 @@ unsafe extern "C" {
     ///
     /// Call it on the owner task.
     pub fn sdk_object_count() -> usize;
+    // ARexx ports and calls, on an open `rexxsyslib.library` (`base`). Hosts, calls and brokers count in
+    // [`sdk_object_count`].
+    /// Creates a public message port and returns its handle.
+    ///
+    /// `name` has 1 to [`REXX_NAME_MAX`] bytes without a NUL. Returns 0 on failure; the native code is
+    /// `ERROR_OBJECT_EXISTS` (203) if a port of this name exists.
+    ///
+    /// # Safety
+    ///
+    /// `name` must be valid for reads of `length` bytes and `error` null or valid for a write. `base` must
+    /// stay open while the handle exists.
+    pub fn sdk_rexx_host_new(
+        context: u64,
+        base: *mut c_void,
+        name: *const u8,
+        length: usize,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Returns the signal mask of the port, or 0 for an unknown handle.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_rexx_host_mask(context: u64, host: u64) -> u32;
+    /// Takes the next command from the port: 1 if there is one, 0 if not, -1 on failure.
+    ///
+    /// A command that is still unanswered fails with the code 20 first. The strings in `out` stay valid
+    /// until the command is answered.
+    ///
+    /// # Safety
+    ///
+    /// `out` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_rexx_host_next(
+        context: u64,
+        host: u64,
+        out: *mut SdkRexxCommand,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Answers the command taken last. Returns -1 if there is none, or if the result cannot be stored; the
+    /// sender then gets the code 20.
+    ///
+    /// `result` is sent if `code` is 0 and the sender wants one, `secondary` if `code` is not 0.
+    ///
+    /// # Safety
+    ///
+    /// `result` must be null or valid for reads of `length` bytes, and `error` null or valid for a write.
+    pub fn sdk_rexx_host_reply(
+        context: u64,
+        host: u64,
+        code: i32,
+        secondary: i64,
+        result: *const u8,
+        length: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Removes the port. Commands that wait in it fail with the code 20.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_rexx_host_drop(context: u64, host: u64, error: *mut SdkError) -> c_int;
+    /// Sends a command to the port with the name `host` and returns a handle for the answer.
+    ///
+    /// `address` is null or the name of the host that a program addresses first. `flags` is 0 or
+    /// [`REXX_PROGRAM_TEXT`]. Returns 0 on failure; the native code is `ERROR_OBJECT_NOT_FOUND` (205) if
+    /// there is no such port.
+    ///
+    /// # Safety
+    ///
+    /// `host` must be NUL terminated, `text` valid for reads of `length` bytes, `address` null or valid for
+    /// `address_length` bytes, and `error` null or valid for a write. `base` must stay open while the handle
+    /// exists.
+    pub fn sdk_rexx_call_start(
+        context: u64,
+        base: *mut c_void,
+        host: *const u8,
+        text: *const u8,
+        length: usize,
+        address: *const u8,
+        address_length: usize,
+        flags: u32,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Returns the signal mask of the reply port, or 0 for an unknown handle.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_rexx_call_mask(context: u64, call: u64) -> u32;
+    /// Looks for the answer: 1 if it is there, 0 if not, -1 on failure. The result string stays valid until
+    /// the call is dropped.
+    ///
+    /// # Safety
+    ///
+    /// `out` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_rexx_call_poll(
+        context: u64,
+        call: u64,
+        out: *mut SdkRexxAnswer,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Ends the call. The message of an unanswered one stays with the host and is not freed.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_rexx_call_drop(context: u64, call: u64, error: *mut SdkError) -> c_int;
+    // Brokers, on an open `commodities.library` (`base`).
+    /// Creates an inactive broker with a unique name and its message port, and returns its handle.
+    ///
+    /// `flags` is 0 or [`CX_SHOW_HIDE`]. Returns 0 on failure; `reason` then has the `CBERR_*` value of the
+    /// library, or 0 if the bridge refused.
+    ///
+    /// # Safety
+    ///
+    /// The three strings must be NUL terminated, `reason` valid for a write and `error` null or valid for a
+    /// write. `base` must stay open while the handle exists.
+    pub fn sdk_cx_broker_new(
+        context: u64,
+        base: *mut c_void,
+        name: *const u8,
+        title: *const u8,
+        description: *const u8,
+        priority: i32,
+        flags: u32,
+        reason: *mut i32,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Returns the signal mask of the message port, or 0 for an unknown handle.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_cx_broker_mask(context: u64, broker: u64) -> u32;
+    /// Turns the broker on (1) or off (0).
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_cx_broker_activate(
+        context: u64,
+        broker: u64,
+        active: i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Adds a hotkey that sends `id` to the port of the broker. With `swallow` nobody else sees the event.
+    ///
+    /// Returns null on failure (`ERROR_KIND_INPUT` for a description the library does not understand).
+    ///
+    /// # Safety
+    ///
+    /// `description` must be NUL terminated, and `error` null or valid for a write.
+    pub fn sdk_cx_hotkey_new(
+        context: u64,
+        broker: u64,
+        description: *const u8,
+        id: i32,
+        swallow: i32,
+        error: *mut SdkError,
+    ) -> *mut c_void;
+    /// Removes a hotkey.
+    ///
+    /// # Safety
+    ///
+    /// `hotkey` must come from [`sdk_cx_hotkey_new`] for this broker and must not have been removed.
+    /// `error` must be null or valid for a write.
+    pub fn sdk_cx_hotkey_drop(
+        context: u64,
+        broker: u64,
+        hotkey: *mut c_void,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Takes the next message: 1 if there is one, 0 if not, -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `kind` and `id` must be valid for writes, and `error` null or valid for a write.
+    pub fn sdk_cx_broker_next(
+        context: u64,
+        broker: u64,
+        kind: *mut u32,
+        id: *mut i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Feeds the press and the release of the described key to the brokers.
+    ///
+    /// # Safety
+    ///
+    /// `description` must be NUL terminated, and `error` null or valid for a write.
+    pub fn sdk_cx_post_key(
+        context: u64,
+        broker: u64,
+        description: *const u8,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Sends a `CXCMD_*` command to the broker with this name. Returns the `CMDE_*` value of the library, or
+    /// -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `base` must be open, `name` NUL terminated and `error` null or valid for a write.
+    pub fn sdk_cx_command(
+        context: u64,
+        base: *mut c_void,
+        name: *const u8,
+        command: u32,
+        error: *mut SdkError,
+    ) -> i32;
+    /// Removes the broker with its hotkeys and its port.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_cx_broker_drop(context: u64, broker: u64, error: *mut SdkError) -> c_int;
     // Intuition windows and public screens. A window handle exists before the window does: it first owns
     // the title text, which Intuition keeps a pointer to, and the opened window is attached afterwards.
     /// Creates a window record that owns a copy of the title text and returns its handle.
