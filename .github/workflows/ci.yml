@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.classify.outputs.code }}
+      docs: ${{ steps.classify.outputs.docs }}
+      libraries: ${{ steps.classify.outputs.libraries }}
+      contract: ${{ steps.classify.outputs.contract }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,42 +40,44 @@ jobs:
           case "$GITHUB_EVENT_NAME" in
             pull_request) base="$PULL_REQUEST_BASE" ;;
             push) base="$PUSH_BEFORE" ;;
-            *) echo 'code=true' >> "$GITHUB_OUTPUT"; exit 0 ;;
+            *) exit 1 ;;
           esac
 
-          # An initial push has no comparable base. Unknown input must retain
-          # the complete Rust matrix rather than being treated as documentation.
+          # An initial push has no comparable base: then every path counts as changed.
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
-            echo 'code=true' >> "$GITHUB_OUTPUT"
-            exit 0
+            base="$(git hash-object -t tree /dev/null)"
+          else
+            git cat-file -e "${base}^{commit}" || {
+              echo "::error::base commit ${base} is not in the clone"
+              exit 1
+            }
+            git diff --check "$base" HEAD
           fi
-          git cat-file -e "${base}^{commit}" || {
-            echo "::error::base commit ${base} is not in the clone"
-            exit 1
-          }
 
-          docs='(^docs/|^website/|^assets/([^/]+\.(svg|png|jpg|jpeg|gif|webp)|README\.md)$|^\.github/ISSUE_TEMPLATE/|^\.github/pull_request_template\.md$|\.md$)'
-          classify_paths() {
-            local code=false file
-            while IFS= read -r file; do
-              [[ -n "$file" && ! "$file" =~ $docs ]] && code=true
-            done
-            printf '%s\n' "$code"
-          }
+          # Without rename detection a moved file counts at its old and at its new path.
+          git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD |
+            node tools/ci-scope.mjs --event "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
 
-          # Keep the allowlist fail-closed. These probes cover documentation,
-          # source, workflow, lockfile, near-miss and mixed path sets.
-          test "$(printf '%s\n' README.md docs/guide.md website/src/content.config.ts assets/mark.svg | classify_paths)" = false
-          test "$(printf '%s\n' tooling/src/lib.rs | classify_paths)" = true
-          test "$(printf '%s\n' .github/workflows/ci.yml | classify_paths)" = true
-          test "$(printf '%s\n' tooling/Cargo.lock | classify_paths)" = true
-          test "$(printf '%s\n' notes.markdown | classify_paths)" = true
-          test "$(printf '%s\n' README.md tooling/src/lib.rs | classify_paths)" = true
+      - name: Check the scope of the SDK release proposal
+        run: bash tools/check-release-scope.sh
 
-          git diff --check "$base" HEAD
-          code="$(git diff --name-only "$base" HEAD | classify_paths)"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Changed paths require full Rust CI: $code"
+  documentation:
+    name: Documentation
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    uses: ./.github/workflows/docs-check.yml
+
+  libraries:
+    name: Target library check
+    needs: changes
+    if: needs.changes.outputs.libraries == 'true'
+    uses: ./.github/workflows/toolchain-libraries-check.yml
+
+  contract:
+    name: Toolchain pull-request check
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
+    uses: ./.github/workflows/toolchain-pr-check.yml
 
   rust:
     name: Rust workspace (${{ matrix.os }})
@@ -186,19 +191,32 @@ jobs:
             --version "$(<version.txt)" \
             --output "$RUNNER_TEMP/rp4-contract-check.json"
 
+  # The only required check of main. GitHub does not wait for a workflow that a path filter leaves
+  # out, so every check of a pull request is a job of this workflow and is listed here.
   ci-success:
     name: CI Success
     if: always()
-    needs: [changes, rust]
+    needs: [changes, rust, documentation, libraries, contract]
     runs-on: ubuntu-24.04
     steps:
-      - name: Require successful classification and all selected Rust jobs
+      - name: Require every selected job to succeed and every other job to be skipped
         env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          RUST_RESULT: ${{ needs.rust.result }}
+          CHANGES: ${{ needs.changes.result }}
+          SELECTED: >-
+            rust=${{ needs.changes.outputs.code }}:${{ needs.rust.result }}
+            documentation=${{ needs.changes.outputs.docs }}:${{ needs.documentation.result }}
+            libraries=${{ needs.changes.outputs.libraries }}:${{ needs.libraries.result }}
+            contract=${{ needs.changes.outputs.contract }}:${{ needs.contract.result }}
+        shell: bash
         run: |
-          test "$CHANGES_RESULT" = success
-          case "$RUST_RESULT" in
-            success|skipped) ;;
-            *) exit 1 ;;
-          esac
+          set -euo pipefail
+          echo "changes=$CHANGES"
+          status=0
+          test "$CHANGES" = success || status=1
+          for job in $SELECTED; do
+            case "${job#*=}" in
+              true:success|false:skipped) echo "$job" ;;
+              *) echo "::error::$job"; status=1 ;;
+            esac
+          done
+          exit "$status"
