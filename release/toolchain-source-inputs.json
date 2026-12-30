@@ -27,13 +27,13 @@
       "role": "native-vendor-manifest",
       "path": "release/native-cargo-vendor-inputs.json",
       "bytes": 14950,
-      "sha256": "34c1301a18e57b6f546dad99c99a6d67c864fac1020c2c78655485e32c6c70a4"
+      "sha256": "2e8e21c515cb2072b73083223299a0ed9ef7d1421c57b7ce76e3dccd3b52f56e"
     },
     {
       "role": "root-Cargo-lock",
       "path": "Cargo.lock",
-      "bytes": 12405,
-      "sha256": "d11253aee0a1c92c07ed75664c0a677402c60944a39dbdf69435fe532f3fcfa4"
+      "bytes": 12512,
+      "sha256": "722c192b3ea44403f99d1d558d3d33d31053832da33fba5cd89f6202c98faaac"
     },
     {
       "role": "tooling-Cargo-lock",

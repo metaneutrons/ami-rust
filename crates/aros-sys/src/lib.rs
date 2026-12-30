@@ -728,6 +728,20 @@ pub struct SdkRexxAnswer {
     pub length: usize,
 }
 
+/// The format of the samples in one buffer ([`sdk_audio_write`]).
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct SdkAudioFormat {
+    /// The sample type (`AHIST_*`).
+    pub kind: u32,
+    /// Sample frames per second.
+    pub frequency: u32,
+    /// The volume, 0 to 0x10000.
+    pub volume: i32,
+    /// The stereo position, 0 (left) to 0x10000 (right).
+    pub position: i32,
+}
+
 /// The measures of an open font, filled by [`sdk_gfx_font_info`].
 #[derive(Clone, Copy, Debug)]
 #[repr(C)]
@@ -2571,6 +2585,62 @@ unsafe extern "C" {
     ///
     /// `error` must be null or valid for a write.
     pub fn sdk_cx_broker_drop(context: u64, broker: u64, error: *mut SdkError) -> c_int;
+    // Sound streams on `ahi.device`. A stream counts in [`sdk_object_count`].
+    /// Opens a unit of the device with two buffers of `bytes` each and returns a handle.
+    ///
+    /// `bytes` is 1 to 65536. Returns 0 on failure; the native
+    /// code is that of `OpenDevice` if the device cannot be opened.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_audio_open(context: u64, unit: u32, bytes: usize, error: *mut SdkError) -> u64;
+    /// Returns the signal mask of the reply port, or 0 for an unknown handle.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_audio_mask(context: u64, audio: u64) -> u32;
+    /// Copies samples into the next buffer and hands it to the device, to be played after the last one.
+    ///
+    /// Returns 1 if the samples were taken, 0 if both buffers are in use and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `data` must be valid for reads of `length` bytes, `format` for a read, and `error` null or valid for
+    /// a write.
+    pub fn sdk_audio_write(
+        context: u64,
+        audio: u64,
+        data: *const c_void,
+        length: usize,
+        format: *const SdkAudioFormat,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns how many buffers the device still has, or -1 on failure. `device_error` receives the first
+    /// `io_Error` since the last call, or 0.
+    ///
+    /// # Safety
+    ///
+    /// `device_error` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_audio_pending(
+        context: u64,
+        audio: u64,
+        device_error: *mut i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Stops at once and takes all buffers back.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_audio_stop(context: u64, audio: u64, error: *mut SdkError) -> c_int;
+    /// Stops and closes the device.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_audio_close(context: u64, audio: u64, error: *mut SdkError) -> c_int;
     // Intuition windows and public screens. A window handle exists before the window does: it first owns
     // the title text, which Intuition keeps a pointer to, and the opened window is attached afterwards.
     /// Creates a window record that owns a copy of the title text and returns its handle.

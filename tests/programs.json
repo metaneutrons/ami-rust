@@ -54,6 +54,12 @@
         "name": "commodities-forgotten"
       },
       {
+        "name": "audio"
+      },
+      {
+        "name": "audio-forgotten"
+      },
+      {
         "name": "churn"
       },
       {

@@ -31,6 +31,7 @@ export const collections = {
         'api/aros-font.md',
         'api/aros-rexx.md',
         'api/aros-commodities.md',
+        'api/aros-audio.md',
         'api/aros-sys.md',
         'api/aros-mui-sys.md',
         'api/aros-native-build.md',
