@@ -212,6 +212,31 @@ int sdk_gfx_font_info(const void *,SdkFontInfo *);
 uint64_t sdk_object_register(uint64_t,int32_t,void *,void *,SdkError *);
 int sdk_object_release(uint64_t,uint64_t,SdkError *);
 size_t sdk_object_count(void);
+#define SDK_REXX_NAME_MAX 63
+#define SDK_REXX_STRING_MAX 65535
+#define SDK_REXX_ARGUMENTS 16
+#define SDK_REXX_PROGRAM_TEXT 1U
+typedef struct { uint32_t function,wants_result,count,reserved;const uint8_t *arguments[SDK_REXX_ARGUMENTS];size_t lengths[SDK_REXX_ARGUMENTS]; } SdkRexxCommand;
+typedef struct { int32_t code,reserved;int64_t secondary;const uint8_t *result;size_t length; } SdkRexxAnswer;
+uint64_t sdk_rexx_host_new(uint64_t,void *,const uint8_t *,size_t,SdkError *);
+uint32_t sdk_rexx_host_mask(uint64_t,uint64_t);
+int sdk_rexx_host_next(uint64_t,uint64_t,SdkRexxCommand *,SdkError *);
+int sdk_rexx_host_reply(uint64_t,uint64_t,int32_t,int64_t,const uint8_t *,size_t,SdkError *);
+int sdk_rexx_host_drop(uint64_t,uint64_t,SdkError *);
+uint64_t sdk_rexx_call_start(uint64_t,void *,const uint8_t *,const uint8_t *,size_t,const uint8_t *,size_t,uint32_t,SdkError *);
+uint32_t sdk_rexx_call_mask(uint64_t,uint64_t);
+int sdk_rexx_call_poll(uint64_t,uint64_t,SdkRexxAnswer *,SdkError *);
+int sdk_rexx_call_drop(uint64_t,uint64_t,SdkError *);
+#define SDK_CX_SHOW_HIDE 1U
+uint64_t sdk_cx_broker_new(uint64_t,void *,const uint8_t *,const uint8_t *,const uint8_t *,int32_t,uint32_t,int32_t *,SdkError *);
+uint32_t sdk_cx_broker_mask(uint64_t,uint64_t);
+int sdk_cx_broker_activate(uint64_t,uint64_t,int32_t,SdkError *);
+void *sdk_cx_hotkey_new(uint64_t,uint64_t,const uint8_t *,int32_t,int32_t,SdkError *);
+int sdk_cx_hotkey_drop(uint64_t,uint64_t,void *,SdkError *);
+int sdk_cx_broker_next(uint64_t,uint64_t,uint32_t *,int32_t *,SdkError *);
+int sdk_cx_post_key(uint64_t,uint64_t,const uint8_t *,SdkError *);
+int32_t sdk_cx_command(uint64_t,void *,const uint8_t *,uint32_t,SdkError *);
+int sdk_cx_broker_drop(uint64_t,uint64_t,SdkError *);
 uint64_t sdk_intui_title_new(uint64_t,const uint8_t *,size_t,SdkError *);
 const char *sdk_intui_title_ptr(uint64_t,uint64_t);
 int sdk_intui_window_set_title(uint64_t,uint64_t,const uint8_t *,size_t,SdkError *);
