@@ -1,9 +1,9 @@
 # AROS source availability and licences
 
 ami-rust builds no AROS SDK and no AROS compiler of its own. For ABI-v1 it uses
-the compilers and the `pc-x86_64` C SDK of one
+the compilers and the C SDKs `pc-x86_64` and `raspi-aarch64` of one
 [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release. That
-release builds both from [upstream AROS](https://github.com/aros-development-team/AROS)
+release builds them from [upstream AROS](https://github.com/aros-development-team/AROS)
 at one exact commit, without changes to the AROS source.
 [aros-toolchains.json](aros-toolchains.json) names the release, the upstream
 commit and every asset with its size and SHA-256 digest.

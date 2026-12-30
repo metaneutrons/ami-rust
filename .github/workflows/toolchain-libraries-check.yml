@@ -76,7 +76,7 @@ jobs:
           umask 077
           acquired="$RUNNER_TEMP/lib-acquired"
           mkdir -m 700 "$acquired"
-          # Compilers, ABI-v1 C SDK and their source come from the aros-toolchains
+          # Compilers, the C SDKs for ABI-v1 and their source come from the aros-toolchains
           # release in release/aros-toolchains.json; this refuses while it waits.
           {
             jq -r --arg host "$HOST_KEY" '
@@ -138,11 +138,11 @@ jobs:
           set -uo pipefail
           status=0
           mkdir -p "$RUNNER_TEMP/proposed-pins"
-          for abi in abi1 abi11; do
+          for target in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11 aarch64-unknown-aros-abi1; do
             node tools/check-target-libraries.mjs \
-              --pins "$PINS/x86_64-unknown-aros-$abi-libraries.json" \
-              --libraries "$RUNNER_TEMP/lib-producer-work/bare-output-x86_64-unknown-aros-$abi/libraries" \
-              --write "$RUNNER_TEMP/proposed-pins/x86_64-unknown-aros-$abi-libraries.json" || status=1
+              --pins "$PINS/$target-libraries.json" \
+              --libraries "$RUNNER_TEMP/lib-producer-work/bare-output-$target/libraries" \
+              --write "$RUNNER_TEMP/proposed-pins/$target-libraries.json" || status=1
           done
           exit "$status"
 
@@ -164,9 +164,9 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          for abi in abi1 abi11; do
-            mkdir -p "$RUNNER_TEMP/rlibs/$abi"
-            cp "$RUNNER_TEMP/lib-producer-work/bare-output-x86_64-unknown-aros-$abi/libraries/"*.rlib "$RUNNER_TEMP/rlibs/$abi/" || true
+          for target in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11 aarch64-unknown-aros-abi1; do
+            mkdir -p "$RUNNER_TEMP/rlibs/$target"
+            cp "$RUNNER_TEMP/lib-producer-work/bare-output-$target/libraries/"*.rlib "$RUNNER_TEMP/rlibs/$target/" || true
           done
 
       - name: Retain the rlibs

@@ -157,6 +157,10 @@ rustflags = ["-Zunstable-options"]
 [target.x86_64-unknown-aros-abi11]
 linker = "aros-link"
 rustflags = ["-Zunstable-options"]
+
+[target.aarch64-unknown-aros-abi1]
+linker = "aros-link"
+rustflags = ["-Zunstable-options"]
 `);
 const source = [
   '#![no_main]', '#![no_std]', '#![allow(dead_code, unused_variables, unused_imports, unused_mut)]', '',
@@ -182,9 +186,10 @@ programs.forEach((program, number) => {
 });
 
 const sysroot = spawnSync('rustc', [`+${toolchain}`, '--print', 'sysroot'], { encoding: 'utf8' }).stdout.trim();
-const shipsStd = ['abi1', 'abi11'].every((abi) => {
+const TARGETS = ['x86_64-unknown-aros-abi1', 'x86_64-unknown-aros-abi11', 'aarch64-unknown-aros-abi1'];
+const shipsStd = TARGETS.every((target) => {
   try {
-    return readdirSync(path.join(sysroot, 'lib/rustlib', `x86_64-unknown-aros-${abi}`, 'lib')).some((name) => /^libstd-.*\.rlib$/.test(name));
+    return readdirSync(path.join(sysroot, 'lib/rustlib', target, 'lib')).some((name) => /^libstd-.*\.rlib$/.test(name));
   } catch {
     return false;
   }
@@ -221,7 +226,7 @@ if (stdPrograms.length && !shipsStd) {
     console.error(`toolchain ${toolchain} ships no std and --require-std was given`);
     process.exit(1);
   }
-  console.log(`SKIPPED ${stdPrograms.length} std programs: toolchain ${toolchain} ships no std for both targets (use --require-std to refuse this)`);
+  console.log(`SKIPPED ${stdPrograms.length} std programs: toolchain ${toolchain} does not ship std for every target (use --require-std to refuse this)`);
 }
 const builtDirs = shipsStd ? [...crateDirs, ...stdDirs] : crateDirs;
 
@@ -229,7 +234,7 @@ console.log(`checking ${functions.length} source examples, ${stdPrograms.length}
   + ` (build script from ${buildScript.label}) with toolchain ${toolchain}`);
 let failed = false;
 for (const label of fragments) { failed = true; console.error(`unchecked Rust fragment: ${label}`); }
-for (const target of ['x86_64-unknown-aros-abi1', 'x86_64-unknown-aros-abi11']) {
+for (const target of TARGETS) {
   for (const directory of builtDirs) {
     const result = spawnSync('cargo', [`+${toolchain}`, 'build', '--release', '--target', target, '--manifest-path', path.join(directory, 'Cargo.toml')], {
       encoding: 'utf8',

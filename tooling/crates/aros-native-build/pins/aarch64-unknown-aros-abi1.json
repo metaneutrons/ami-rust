@@ -1,0 +1,7 @@
+{
+  "schema": "aros-native-build-target-v1",
+  "target": "aarch64-unknown-aros-abi1",
+  "source_date_epoch": 1791936000,
+  "spec_sha256": "3d19c83bd37081a1db0fa03b593e634f8936c0f870246b80c98c34561d1aa495",
+  "status": "RELEASE_CANDIDATE_NOT_PUBLISHED"
+}

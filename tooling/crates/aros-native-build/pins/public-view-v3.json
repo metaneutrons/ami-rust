@@ -1,8 +1,9 @@
 {
-  "schema": "ami-rust-public-sdk-exclusion-policy-v2",
-  "version": 2,
+  "schema": "ami-rust-public-sdk-exclusion-policy-v3",
+  "version": 3,
   "components": [
     "gnu",
+    "gnu-aarch64",
     "rust"
   ],
   "exclusions": [
@@ -32,6 +33,36 @@
     },
     {
       "component": "gnu",
+      "path": "share/gcc-16.2.0/python/libstdcxx/v6/xmethods.py",
+      "bytes": 28845,
+      "sha256": "2d4ce7ea282617969f435ff59a14430f77907720ba28171808f7b9809df77993"
+    },
+    {
+      "component": "gnu-aarch64",
+      "path": "lib/gcc/aarch64-aros/16.2.0/libstdc++.a-gdb.py",
+      "bytes": 2968,
+      "sha256": "4268fe46d376eb24b391155697fe1a23419d43a4f3237940b8ff8a33b16bb1fc"
+    },
+    {
+      "component": "gnu-aarch64",
+      "path": "share/gcc-16.2.0/python/libstdcxx/__init__.py",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "component": "gnu-aarch64",
+      "path": "share/gcc-16.2.0/python/libstdcxx/v6/__init__.py",
+      "bytes": 1149,
+      "sha256": "b431bb0caac43dc1e20bf29c21026539dbfd40dd22f85539d59327d9d172cee5"
+    },
+    {
+      "component": "gnu-aarch64",
+      "path": "share/gcc-16.2.0/python/libstdcxx/v6/printers.py",
+      "bytes": 115330,
+      "sha256": "72bb3b2fcfef5ef438fba84376e93d5aff85fcde4aaf45d38db0790c99b3011c"
+    },
+    {
+      "component": "gnu-aarch64",
       "path": "share/gcc-16.2.0/python/libstdcxx/v6/xmethods.py",
       "bytes": 28845,
       "sha256": "2d4ce7ea282617969f435ff59a14430f77907720ba28171808f7b9809df77993"

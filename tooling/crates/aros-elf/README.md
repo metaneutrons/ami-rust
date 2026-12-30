@@ -1,7 +1,7 @@
 # aros-elf
 
-Shared host library for x86-64 AROS ABI-v1 native ELF validation and the fixed
-section-name compaction used by ami-rust. It does not run a compiler or linker,
+Shared host library for native ELF validation of x86-64 and AArch64 AROS ABI-v1
+programs and the fixed section-name compaction used by ami-rust. It does not run a compiler or linker,
 install a toolchain, or provide a general SDK command-line interface.
 
 The original implementation and malformed-input tests are extracted from the

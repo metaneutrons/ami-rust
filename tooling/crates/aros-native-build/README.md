@@ -1,7 +1,7 @@
 # aros-native-build
 
 Internal build helper for ordinary Cargo application builds targeting the pinned
-x86-64 AROS ABI-v1 and ABI-v11 baselines. It is delivered with the pinned toolchain and through the ami-rust Cargo registry
+AROS baselines: x86-64 with ABI-v1 and ABI-v11, and AArch64 with ABI-v1. It is delivered with the pinned toolchain and through the ami-rust Cargo registry
 at `crates.metaneutrons.cc`, and is not on crates.io. The crate carries its own copy of the target specifications and the ABI-v11 SDK profile (`data/`),
 so a registry archive builds on its own; a test keeps the copies identical to
 the files the release contract pins.
@@ -38,7 +38,7 @@ unchanged.
 
 The public component view excludes the Python helpers of GCC and Rust, which the
 supported Cargo application path does not need. The versioned
-`pins/public-view-v2.json` selects each file by component, path, byte length and
+`pins/public-view-v3.json` selects each file by component, path, byte length and
 SHA-256. The crate derives its expected tree from the original pins, includes
 the policy bytes in the input identity and rejects reintroduced paths.
 
@@ -46,8 +46,9 @@ The shared portable-view policy derives regular copies and rustup-compatible
 permissions from the verified original inventories. Its source/output modes,
 resolved link targets and omitted installer rows are recorded separately;
 compiler and archive contents are unchanged. GCC and binutils stay together at
-`libexec/aros/gnu`, because GCC finds its own programs relative to its driver.
-The Cargo recipe uses that location directly. All supported hosts and
+`libexec/aros/gnu` for x86-64 and `libexec/aros/gnu-aarch64` for AArch64, because
+GCC finds its own programs relative to its driver. The Cargo recipe uses that
+location directly. All supported hosts and
 rustup must qualify the same resulting SDK before release.
 
 `BuildOptions::testing` enables the retained qualification-only C hooks. It is
@@ -67,7 +68,7 @@ size and SHA-256; linking rechecks that identity. Publisher authentication of
 that newly produced tool remains a distribution qualification requirement. A
 self-reported local hash alone does not authenticate its origin.
 
-The collector is the `x86_64-aros-collect-aros` of the same compiler component,
+The collector is the `x86_64-aros-collect-aros` or `aarch64-aros-collect-aros` of the same compiler component,
 next to the linker and the binutils that it calls. Cargo selects this path; the
 historical root `bin/collect-aros` is refused. Portable policy v3 and input
-identity v5 record this layout without changing original component bytes.
+identity v6 record this layout without changing original component bytes.

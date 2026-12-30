@@ -7,8 +7,10 @@
 
 use ami_rust_core::{
     Refusal, Result,
+    aros_targets::{AROS_TARGET_NAMES, aros_target},
     digest::{is_sha256_digest, sha256_bytes, sha256_file},
     native_prefix::TARGET_LIBRARY_CRATES,
+    toolchain_package::TOOLCHAIN_XZ_MEMORY_LIMIT_KIB,
 };
 use lzma_rust2::XzReader;
 use serde_json::{Value, json};
@@ -110,15 +112,15 @@ pub(super) fn compare(hosts: Vec<HostTargetRlibs>) -> Result<Value> {
                 )));
             }
         }
-        let expected = ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"]
+        let expected = AROS_TARGET_NAMES
             .into_iter()
             .flat_map(|target| {
                 TARGET_LIBRARY_CRATES.map(|crate_name| format!("{target}/{crate_name}"))
             })
-            .collect::<Vec<_>>();
-        if libraries.keys().cloned().collect::<Vec<_>>() != expected {
+            .collect::<BTreeSet<_>>();
+        if libraries.keys().cloned().collect::<BTreeSet<_>>() != expected {
             return Err(Refusal::new(format!(
-                "{} target libraries do not contain the exact dual-ABI crate set",
+                "{} target libraries do not contain the exact crate set of every AROS target",
                 host.host
             )));
         }
@@ -128,12 +130,9 @@ pub(super) fn compare(hosts: Vec<HostTargetRlibs>) -> Result<Value> {
     let baseline = &loaded[0];
     let mut comparisons = Vec::new();
     for candidate in &loaded[1..] {
-        for key in ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"]
-            .into_iter()
-            .flat_map(|target| {
-                TARGET_LIBRARY_CRATES.map(move |crate_name| format!("{target}/{crate_name}"))
-            })
-        {
+        for key in AROS_TARGET_NAMES.into_iter().flat_map(|target| {
+            TARGET_LIBRARY_CRATES.map(move |crate_name| format!("{target}/{crate_name}"))
+        }) {
             comparisons.push(compare_rlib(
                 &baseline.0,
                 &baseline.1[&key],
@@ -145,8 +144,8 @@ pub(super) fn compare(hosts: Vec<HostTargetRlibs>) -> Result<Value> {
     Ok(json!({
         "rule": "R1-A2_SEPARATE_HOST_METADATA_QUALIFICATION",
         "hosts": loaded.iter().map(|(host, _)| host).collect::<Vec<_>>(),
-        "targets": ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"],
-        "libraries_per_host": 2 * TARGET_LIBRARY_CRATES.len(),
+        "targets": AROS_TARGET_NAMES,
+        "libraries_per_host": AROS_TARGET_NAMES.len() * TARGET_LIBRARY_CRATES.len(),
         "pairwise_comparisons": comparisons,
         "native_object_and_symbol_index_records_equal": true,
         "allowed_host_metadata": [
@@ -170,7 +169,11 @@ fn read_direct_archive(host: &HostTargetRlibs) -> Result<BTreeMap<String, Vec<u8
             host.host
         )));
     }
-    let decoder = XzReader::new_mem_limit(File::open(&host.direct_archive)?, false, 64 * 1024);
+    let decoder = XzReader::new_mem_limit(
+        File::open(&host.direct_archive)?,
+        false,
+        TOOLCHAIN_XZ_MEMORY_LIMIT_KIB,
+    );
     let mut archive = tar::Archive::new(decoder);
     let mut found = BTreeMap::new();
     for entry in archive
@@ -316,6 +319,9 @@ fn compare_rlib(
         name_mappings.push((left.name.clone(), right.name.clone()));
     }
 
+    let machine = aros_target(&baseline.target)
+        .ok_or_else(|| Refusal::new("target library belongs to an unknown target"))?
+        .elf_machine;
     let mut lib_rmeta = 0_u64;
     let mut filename_metadata = Vec::new();
     let mut native_records = 0_u64;
@@ -336,6 +342,7 @@ fn compare_rlib(
             compare_filename_metadata(
                 left,
                 right,
+                machine,
                 &name_mappings,
                 &baseline.crate_name,
                 &baseline.disambiguator,
@@ -487,6 +494,7 @@ fn resolve_long_name(table: &[u8], offset: usize) -> Result<String> {
 fn compare_filename_metadata(
     left: &ArRecord<'_>,
     right: &ArRecord<'_>,
+    machine: u16,
     mappings: &[(String, String)],
     crate_name: &str,
     left_hash: &str,
@@ -498,8 +506,8 @@ fn compare_filename_metadata(
         )));
     }
     let (section_start, section_len) = if left.name == "lib.rmeta-link" {
-        let left_section = rmeta_link_section(left.payload)?;
-        let right_section = rmeta_link_section(right.payload)?;
+        let left_section = rmeta_link_section(left.payload, machine)?;
+        let right_section = rmeta_link_section(right.payload, machine)?;
         if left_section != right_section {
             return Err(Refusal::new(format!(
                 "{crate_name} rmeta-link section layout differs"
@@ -554,12 +562,12 @@ fn compare_filename_metadata(
     Ok(())
 }
 
-fn rmeta_link_section(payload: &[u8]) -> Result<(usize, usize)> {
+fn rmeta_link_section(payload: &[u8], machine: u16) -> Result<(usize, usize)> {
     if payload.len() < 64 || payload.get(..7) != Some(b"\x7fELF\x02\x01\x01".as_slice()) {
         return Err(Refusal::new("rmeta-link member is not ELF64 little-endian"));
     }
     if read_u16(payload, 16)? != 1
-        || read_u16(payload, 18)? != 62
+        || read_u16(payload, 18)? != machine
         || read_u16(payload, 52)? != 64
         || read_u16(payload, 56)? != 0
         || read_u16(payload, 58)? != 64
@@ -704,10 +712,7 @@ fn library_filename(path: &str) -> Result<(String, String, String)> {
     let (target, leaf) = relative
         .split_once("/lib/lib")
         .ok_or_else(|| Refusal::new("target-library path has an unexpected layout"))?;
-    if !matches!(
-        target,
-        "x86_64-unknown-aros-abi1" | "x86_64-unknown-aros-abi11"
-    ) {
+    if !AROS_TARGET_NAMES.contains(&target) {
         return Err(Refusal::new("target-library path has an unexpected target"));
     }
     let leaf = leaf
@@ -745,6 +750,15 @@ fn identity_json(identity: &TargetRlib) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::temporary_root;
+    use ami_rust_core::{
+        inventory::FileIdentity,
+        toolchain_package::{
+            NativePackageRequest, TOOLCHAIN_XZ_DICTIONARY_BYTES, package_native_formats,
+        },
+    };
+    use lzma_rust2::{XzOptions, XzWriter};
+    use std::{fs, io::Write, os::unix::fs::PermissionsExt};
 
     /// The admission job of the qualification workflow names the number of target
     /// libraries itself. It runs last, so a stale number costs a whole three-host run.
@@ -753,9 +767,138 @@ mod tests {
         let workflow = include_str!("../../../../.github/workflows/toolchain-qualify.yml");
         let expected = format!(
             "select($payload.target_libraries.libraries_per_host == {}) |",
-            2 * TARGET_LIBRARY_CRATES.len()
+            AROS_TARGET_NAMES.len() * TARGET_LIBRARY_CRATES.len()
         );
         assert_eq!(workflow.matches("libraries_per_host ==").count(), 1);
         assert!(workflow.contains(&expected), "expected `{expected}`");
+    }
+
+    /// The part of the metadata object of rustc that the comparison reads: the ELF
+    /// header, `.rmeta-link` and the section names.
+    fn rmeta_link_object(machine: u16) -> Vec<u8> {
+        let names = b"\0.rmeta-link\0.shstrtab\0";
+        let content = b"cfg_if-0123456789abcdef";
+        let mut object = b"\x7fELF\x02\x01\x01".to_vec();
+        object.resize(64, 0);
+        let content_offset = object.len();
+        object.extend_from_slice(content);
+        let names_offset = object.len();
+        object.extend_from_slice(names);
+        let table = object.len();
+        for (name, kind, flags, offset, bytes) in [
+            (0_u32, 0_u32, 0_u64, 0, 0),
+            (1, 1, 0x8000_0000, content_offset, content.len()),
+            (13, 3, 0, names_offset, names.len()),
+        ] {
+            let mut row = [0_u8; 64];
+            row[..4].copy_from_slice(&name.to_le_bytes());
+            row[4..8].copy_from_slice(&kind.to_le_bytes());
+            row[8..16].copy_from_slice(&flags.to_le_bytes());
+            row[24..32].copy_from_slice(&(offset as u64).to_le_bytes());
+            row[32..40].copy_from_slice(&(bytes as u64).to_le_bytes());
+            object.extend_from_slice(&row);
+        }
+        for (offset, value) in [
+            (16, 1),
+            (18, machine),
+            (40, u16::try_from(table).unwrap()),
+            (52, 64),
+            (58, 64),
+            (60, 3),
+            (62, 2),
+        ] {
+            object[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+        }
+        object
+    }
+
+    #[test]
+    fn metadata_objects_have_the_machine_of_their_target() {
+        for (target, other) in [
+            ("x86_64-unknown-aros-abi1", 183),
+            ("x86_64-unknown-aros-abi11", 183),
+            ("aarch64-unknown-aros-abi1", 62),
+        ] {
+            let machine = aros_target(target).unwrap().elf_machine;
+            let object = rmeta_link_object(machine);
+            assert_eq!(rmeta_link_section(&object, machine).unwrap(), (64, 23));
+            assert!(rmeta_link_section(&object, other).is_err(), "{target}");
+        }
+    }
+
+    /// The comparison reads what the release packer writes, and no more memory than
+    /// that archive needs.
+    #[test]
+    fn the_comparison_reads_the_packed_archive_and_refuses_a_larger_dictionary() {
+        let root = temporary_root("rlib-dictionary");
+        let prefix = root.join("prefix");
+        let files = [
+            ("lib/libcore.rlib", b"library".as_slice()),
+            ("share/doc/NOTICE", b"notice".as_slice()),
+        ]
+        .map(|(path, raw)| {
+            let file = prefix.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, raw).unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+            FileIdentity {
+                path: path.to_owned(),
+                bytes: raw.len() as u64,
+                sha256: sha256_bytes(raw),
+                mode: Some(0o644),
+            }
+        });
+        let output = root.join("packed");
+        let receipt = package_native_formats(
+            NativePackageRequest {
+                prefix: &prefix,
+                output: &output,
+                host_key: "macos-aarch64",
+                version: "1.2.3",
+                epoch: 1,
+                files: &files,
+            },
+            || Ok(()),
+        )
+        .unwrap();
+        let packed = output.join(&receipt.artifacts[0].path);
+        let host = |direct_archive: PathBuf| HostTargetRlibs {
+            host: "macos-aarch64".to_owned(),
+            direct_archive,
+            archive_bytes: 0,
+            archive_sha256: String::new(),
+            libraries: vec![TargetRlib {
+                path: files[0].path.clone(),
+                bytes: files[0].bytes,
+                sha256: files[0].sha256.clone(),
+            }],
+        };
+        let found = read_direct_archive(&host(packed.clone())).unwrap();
+        assert_eq!(found["lib/libcore.rlib"], b"library");
+
+        let mut tar = Vec::new();
+        XzReader::new_mem_limit(File::open(&packed).unwrap(), false, 64 * 1024)
+            .read_to_end(&mut tar)
+            .expect_err("the packed archive has the large dictionary");
+        XzReader::new_mem_limit(
+            File::open(&packed).unwrap(),
+            false,
+            TOOLCHAIN_XZ_MEMORY_LIMIT_KIB,
+        )
+        .read_to_end(&mut tar)
+        .unwrap();
+
+        // Only the dictionary differs from the archive that was accepted.
+        let mut options = XzOptions::with_preset(6);
+        options.lzma_options.dict_size = 2 * TOOLCHAIN_XZ_DICTIONARY_BYTES;
+        let oversized = root.join("oversized.tar.xz");
+        let mut encoder = XzWriter::new(File::create(&oversized).unwrap(), options).unwrap();
+        encoder.write_all(&tar).unwrap();
+        encoder.finish().unwrap();
+        let refusal = read_direct_archive(&host(oversized))
+            .unwrap_err()
+            .to_string();
+        assert!(refusal.contains("needed memory too big"), "{refusal}");
+        fs::remove_dir_all(root).unwrap();
     }
 }

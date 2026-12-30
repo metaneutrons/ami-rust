@@ -40,7 +40,7 @@ Samples are `i8` or `i16`, and 0 is silence. A stereo sound has two samples for 
 
 A program with a window uses `write` instead of `play`. `Output::signal_mask` is the signal that arrives when a buffer is free again; combine it with the other signals of the program in `aros::wait_signals`, and then call `write` until it returns 0.
 
-The sound has a gap if the program does not fill the next buffer in time. An output has two buffers: while one plays, the program fills the other. The default of 8192 frames gives it about 0.19 seconds at 44100 frames per second. `OutputBuilder::frames` changes that. A call of `write` with few samples uses up a whole buffer, so collect the samples first.
+The sound has a gap if the program does not fill the next buffer in time. An output has two buffers: while one plays, the program fills the other. The default of 8192 frames gives it about 190 ms at 44100 frames per second. `OutputBuilder::frames` changes that. A call of `write` with few samples uses up a whole buffer, so collect the samples first.
 
 ## Without sound hardware
 

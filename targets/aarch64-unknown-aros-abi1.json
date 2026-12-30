@@ -27,7 +27,7 @@
   "linker-flavor": "gnu-lld",
   "linker": "rust-lld",
   "metadata": {
-    "description": "ami-rust native AArch64 AROS ABI-v1 SDK; in development, in no released toolchain",
+    "description": "ami-rust native AArch64 AROS ABI-v1 SDK; checked in QEMU on the Raspberry Pi 3 and 4 models",
     "host_tools": false,
     "std": false
   }

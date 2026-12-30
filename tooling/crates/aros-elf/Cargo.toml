@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.98.1"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/metaneutrons/ami-rust"
-description = "AROS x86-64 ABI-v1 native ELF validation and section compaction"
+description = "AROS x86-64 and AArch64 native ELF validation and section compaction"
 readme = "README.md"
 publish = ["metaneutrons"]
 

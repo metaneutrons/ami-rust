@@ -46,10 +46,10 @@ const WORKFLOWS: [(&str, &str); 3] = [
 ];
 const QUALIFICATION_OBSERVATION_BOUNDARY: (&str, &str) = (
     "toolchain-qualify.yml",
-    "PASS_EXACT_DUAL_ABI_CARGO_BUILD_ON_THREE_HOSTS",
+    "PASS_EXACT_CARGO_BUILD_OF_EVERY_TARGET_ON_THREE_HOSTS",
 );
 const HOSTS: [&str; 3] = ["macos-aarch64", "linux-x86_64", "linux-aarch64"];
-const TARGETS: [&str; 2] = ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"];
+const TARGETS: [&str; 3] = ami_rust_core::aros_targets::AROS_TARGET_NAMES;
 const COMPONENTS: [(&str, &str); 3] = [
     ("rustup-rustc-component", "rustc"),
     ("rustup-cargo-component", "cargo"),
@@ -496,10 +496,11 @@ fn assemble(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
                 }
             }
             host_metadata.sort();
-            let expected_count = 2 * ami_rust_core::native_prefix::TARGET_LIBRARY_CRATES.len();
+            let expected_count =
+                TARGETS.len() * ami_rust_core::native_prefix::TARGET_LIBRARY_CRATES.len();
             if host_rlibs.len() != expected_count || host_metadata.len() != expected_count {
                 return Err(Refusal::new(format!(
-                    "producer target payload lacks the dual-ABI rlib/rmeta set: {host}"
+                    "producer target payload lacks the rlib/rmeta set of every AROS target: {host}"
                 )));
             }
             target_metadata_rows.push(json!({

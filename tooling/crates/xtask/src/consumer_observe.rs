@@ -647,15 +647,39 @@ fn rust_component_executables(triple: &str) -> Vec<String> {
 
 // The C toolchain driver starts its own compiler and assembler, and the
 // collector starts the linker, so each needs an exact-file admission.
-const C_COMPILER_EXECUTABLES: [&str; 6] = [
-    "x86_64-aros-gcc",
-    "libexec/gcc/x86_64-aros/16.2.0/cc1",
-    "x86_64-aros/bin/as",
-    "x86_64-aros-ld",
-    "x86_64-aros-objcopy",
-    "x86_64-aros-strip",
-];
-const COLLECTOR_EXECUTABLE: &str = "x86_64-aros-collect-aros";
+const C_COMPILER_TRIPLES: [&str; 2] = ["x86_64-aros", "aarch64-aros"];
+
+/// The triple of the C compiler in the toolchain component.
+///
+/// Every compiler of a toolchain has a directory of its own, so exactly one
+/// driver identifies the compiler of the observed build.
+fn c_compiler_triple(root: &Path) -> Result<&'static str> {
+    let present = C_COMPILER_TRIPLES
+        .into_iter()
+        .filter(|triple| root.join(format!("{triple}-gcc")).is_file())
+        .collect::<Vec<_>>();
+    match present.as_slice() {
+        [triple] => Ok(triple),
+        _ => Err(Refusal::new(
+            "toolchain component does not contain exactly one known C compiler",
+        )),
+    }
+}
+
+fn c_compiler_executables(triple: &str) -> Vec<String> {
+    vec![
+        format!("{triple}-gcc"),
+        format!("libexec/gcc/{triple}/16.2.0/cc1"),
+        format!("{triple}/bin/as"),
+        format!("{triple}-ld"),
+        format!("{triple}-objcopy"),
+        format!("{triple}-strip"),
+    ]
+}
+
+fn collector_executable(triple: &str) -> String {
+    format!("{triple}-collect-aros")
+}
 
 fn component_inputs(
     record: &Path,
@@ -685,14 +709,15 @@ fn component_inputs(
         ("linux", "aarch64") => "aarch64-unknown-linux-gnu",
         _ => return Err(Refusal::new("unsupported consumer observation host")),
     };
+    let compiler = c_compiler_triple(&canonical_dir(&path(&components["toolchain"])?)?)?;
     for (kind, component) in components {
         let root = canonical_dir(&path(component)?)?;
         reads.insert(root.clone());
         let relative = match kind.as_str() {
             "cargo" => vec!["bin/cargo".to_owned()],
             "rust" => rust_component_executables(triple),
-            "toolchain" => C_COMPILER_EXECUTABLES.map(str::to_owned).to_vec(),
-            "collector" => vec![COLLECTOR_EXECUTABLE.to_owned()],
+            "toolchain" => c_compiler_executables(compiler),
+            "collector" => vec![collector_executable(compiler)],
             _ => Vec::new(),
         };
         for item in relative {
@@ -1286,6 +1311,12 @@ mod tests {
 
     #[test]
     fn component_inventory_requires_host_specific_implicit_compiler_tools() {
+        for compiler in C_COMPILER_TRIPLES {
+            require_implicit_compiler_tools(compiler);
+        }
+    }
+
+    fn require_implicit_compiler_tools(compiler: &str) {
         let fixture = Fixture::new();
         let triple = match (std::env::consts::OS, std::env::consts::ARCH) {
             ("macos", "aarch64") => "aarch64-apple-darwin",
@@ -1296,13 +1327,10 @@ mod tests {
         let mut components = serde_json::Map::new();
         for (kind, relative) in [
             ("cargo", vec!["bin/cargo".to_owned()]),
-            ("collector", vec![COLLECTOR_EXECUTABLE.to_owned()]),
+            ("collector", vec![collector_executable(compiler)]),
             ("csdk", vec![]),
             ("rust", rust_component_executables(triple)),
-            (
-                "toolchain",
-                C_COMPILER_EXECUTABLES.map(str::to_owned).to_vec(),
-            ),
+            ("toolchain", c_compiler_executables(compiler)),
             ("vendor", vec![]),
         ] {
             let root = fixture.root.join(kind);
@@ -1337,7 +1365,19 @@ mod tests {
             );
             fs::write(rust_bin.join("rust-objcopy"), b"tool identity fixture").unwrap();
         }
-        for tool in C_COMPILER_EXECUTABLES {
+        // The driver of the other compiler makes the component ambiguous.
+        for other in C_COMPILER_TRIPLES
+            .iter()
+            .filter(|other| **other != compiler)
+        {
+            let driver = fixture.root.join(format!("toolchain/{other}-gcc"));
+            fs::write(&driver, b"tool identity fixture").unwrap();
+            assert!(
+                component_inputs(&record, &mut executables, &mut libraries, &mut reads).is_err()
+            );
+            fs::remove_file(driver).unwrap();
+        }
+        for tool in c_compiler_executables(compiler) {
             let tool = fixture.root.join("toolchain").join(tool);
             assert!(executables.contains(&tool), "{}", tool.display());
             fs::remove_file(&tool).unwrap();
