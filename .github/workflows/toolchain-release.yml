@@ -513,7 +513,7 @@ jobs:
       # Repeating a request changes nothing. Once a newer version is published,
       # the hub refuses an older one before it writes, so recovering an old
       # release fails here and leaves index and page as they are.
-      - uses: metaneutrons/release-hub/request@cbe6965ee4d868111179418080f396c37209cf1a # main
+      - uses: metaneutrons/release-hub/request@e1f3061ad37c4092c01c429bcf90b8aaae011128 # main
         with:
           channel: registry
           project: ami-rust
