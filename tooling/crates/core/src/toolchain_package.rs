@@ -25,6 +25,15 @@ use tar::{Builder, EntryType, Header};
 const MAX_ENTRIES: usize = 20_000;
 const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
+/// XZ dictionary of the toolchain and component archives. The same libraries
+/// recur once per AROS target, farther apart than the 8 MiB of preset 6 reach.
+/// The official Rust archives use 128 MiB, so rustup reads this size.
+pub const TOOLCHAIN_XZ_DICTIONARY_BYTES: u32 = 64 * 1024 * 1024;
+
+/// Decoder ceiling for readers of these archives: the dictionary and 1 MiB for
+/// the decoder state.
+pub const TOOLCHAIN_XZ_MEMORY_LIMIT_KIB: u32 = TOOLCHAIN_XZ_DICTIONARY_BYTES / 1024 + 1024;
+
 pub struct RustupPackageRequest<'a> {
     pub prefix: &'a Path,
     pub output: &'a Path,
@@ -253,6 +262,7 @@ pub fn package_native_formats(
         write_inventory_archive(
             &prefix,
             &direct_path,
+            toolchain_xz_options(),
             &format!("libexec/ami-rust/{}", request.version),
             request.files,
             request.epoch,
@@ -279,6 +289,7 @@ pub fn package_native_formats(
         write_inventory_archive(
             &prefix,
             &notices_path,
+            XzOptions::with_preset(6),
             &format!("ami-rust-{}-notices", request.version),
             &notices,
             request.epoch,
@@ -323,10 +334,17 @@ fn package_identity(role: &str, path: &Path, name: String) -> Result<PackagedArt
     })
 }
 
+fn toolchain_xz_options() -> XzOptions {
+    let mut options = XzOptions::with_preset(6);
+    options.lzma_options.dict_size = TOOLCHAIN_XZ_DICTIONARY_BYTES;
+    options
+}
+
 #[allow(clippy::too_many_arguments)]
 fn write_inventory_archive(
     prefix: &Path,
     destination: &Path,
+    options: XzOptions,
     archive_root: &str,
     files: &[FileIdentity],
     epoch: u64,
@@ -337,7 +355,7 @@ fn write_inventory_archive(
         .create_new(true)
         .write(true)
         .open(destination)?;
-    let xz = XzWriter::new(output, XzOptions::with_preset(6))
+    let xz = XzWriter::new(output, options)
         .map_err(|error| Refusal::new(format!("could not create package XZ stream: {error}")))?;
     let mut builder = Builder::new(xz);
     let mut directories = BTreeSet::new();
@@ -463,7 +481,7 @@ fn write_component_archive(
         .create_new(true)
         .write(true)
         .open(destination)?;
-    let xz = XzWriter::new(output, XzOptions::with_preset(6))
+    let xz = XzWriter::new(output, toolchain_xz_options())
         .map_err(|error| Refusal::new(format!("could not create rustup XZ stream: {error}")))?;
     let mut builder = Builder::new(xz);
     let payload_root = format!("{archive_root}/{component}");

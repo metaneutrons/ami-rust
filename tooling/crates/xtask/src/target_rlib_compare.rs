@@ -10,6 +10,7 @@ use ami_rust_core::{
     aros_targets::{AROS_TARGET_NAMES, aros_target},
     digest::{is_sha256_digest, sha256_bytes, sha256_file},
     native_prefix::TARGET_LIBRARY_CRATES,
+    toolchain_package::TOOLCHAIN_XZ_MEMORY_LIMIT_KIB,
 };
 use lzma_rust2::XzReader;
 use serde_json::{Value, json};
@@ -168,7 +169,11 @@ fn read_direct_archive(host: &HostTargetRlibs) -> Result<BTreeMap<String, Vec<u8
             host.host
         )));
     }
-    let decoder = XzReader::new_mem_limit(File::open(&host.direct_archive)?, false, 64 * 1024);
+    let decoder = XzReader::new_mem_limit(
+        File::open(&host.direct_archive)?,
+        false,
+        TOOLCHAIN_XZ_MEMORY_LIMIT_KIB,
+    );
     let mut archive = tar::Archive::new(decoder);
     let mut found = BTreeMap::new();
     for entry in archive
@@ -745,6 +750,15 @@ fn identity_json(identity: &TargetRlib) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::temporary_root;
+    use ami_rust_core::{
+        inventory::FileIdentity,
+        toolchain_package::{
+            NativePackageRequest, TOOLCHAIN_XZ_DICTIONARY_BYTES, package_native_formats,
+        },
+    };
+    use lzma_rust2::{XzOptions, XzWriter};
+    use std::{fs, io::Write, os::unix::fs::PermissionsExt};
 
     /// The admission job of the qualification workflow names the number of target
     /// libraries itself. It runs last, so a stale number costs a whole three-host run.
@@ -810,5 +824,81 @@ mod tests {
             assert_eq!(rmeta_link_section(&object, machine).unwrap(), (64, 23));
             assert!(rmeta_link_section(&object, other).is_err(), "{target}");
         }
+    }
+
+    /// The comparison reads what the release packer writes, and no more memory than
+    /// that archive needs.
+    #[test]
+    fn the_comparison_reads_the_packed_archive_and_refuses_a_larger_dictionary() {
+        let root = temporary_root("rlib-dictionary");
+        let prefix = root.join("prefix");
+        let files = [
+            ("lib/libcore.rlib", b"library".as_slice()),
+            ("share/doc/NOTICE", b"notice".as_slice()),
+        ]
+        .map(|(path, raw)| {
+            let file = prefix.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, raw).unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+            FileIdentity {
+                path: path.to_owned(),
+                bytes: raw.len() as u64,
+                sha256: sha256_bytes(raw),
+                mode: Some(0o644),
+            }
+        });
+        let output = root.join("packed");
+        let receipt = package_native_formats(
+            NativePackageRequest {
+                prefix: &prefix,
+                output: &output,
+                host_key: "macos-aarch64",
+                version: "1.2.3",
+                epoch: 1,
+                files: &files,
+            },
+            || Ok(()),
+        )
+        .unwrap();
+        let packed = output.join(&receipt.artifacts[0].path);
+        let host = |direct_archive: PathBuf| HostTargetRlibs {
+            host: "macos-aarch64".to_owned(),
+            direct_archive,
+            archive_bytes: 0,
+            archive_sha256: String::new(),
+            libraries: vec![TargetRlib {
+                path: files[0].path.clone(),
+                bytes: files[0].bytes,
+                sha256: files[0].sha256.clone(),
+            }],
+        };
+        let found = read_direct_archive(&host(packed.clone())).unwrap();
+        assert_eq!(found["lib/libcore.rlib"], b"library");
+
+        let mut tar = Vec::new();
+        XzReader::new_mem_limit(File::open(&packed).unwrap(), false, 64 * 1024)
+            .read_to_end(&mut tar)
+            .expect_err("the packed archive has the large dictionary");
+        XzReader::new_mem_limit(
+            File::open(&packed).unwrap(),
+            false,
+            TOOLCHAIN_XZ_MEMORY_LIMIT_KIB,
+        )
+        .read_to_end(&mut tar)
+        .unwrap();
+
+        // Only the dictionary differs from the archive that was accepted.
+        let mut options = XzOptions::with_preset(6);
+        options.lzma_options.dict_size = 2 * TOOLCHAIN_XZ_DICTIONARY_BYTES;
+        let oversized = root.join("oversized.tar.xz");
+        let mut encoder = XzWriter::new(File::create(&oversized).unwrap(), options).unwrap();
+        encoder.write_all(&tar).unwrap();
+        encoder.finish().unwrap();
+        let refusal = read_direct_archive(&host(oversized))
+            .unwrap_err()
+            .to_string();
+        assert!(refusal.contains("needed memory too big"), "{refusal}");
+        fs::remove_dir_all(root).unwrap();
     }
 }
