@@ -185,6 +185,19 @@ int sdk_entry_info(uint64_t,const uint8_t *,SdkEntry *,SdkError *);
 int sdk_make_dir(uint64_t,const uint8_t *,SdkError *);
 int sdk_delete(uint64_t,const uint8_t *,SdkError *);
 int sdk_rename(uint64_t,const uint8_t *,const uint8_t *,SdkError *);
+uint64_t sdk_watch_new(uint64_t,const uint8_t *,uint32_t *,SdkError *);
+int sdk_watch_changed(uint64_t,uint64_t,SdkError *);
+int sdk_watch_end(uint64_t,uint64_t,SdkError *);
+#define SDK_ASSIGN_SET 0
+#define SDK_ASSIGN_LATE 1
+#define SDK_ASSIGN_PATH 2
+#define SDK_ASSIGN_ADD 3
+#define SDK_ASSIGN_REMOVE 4
+#define SDK_ASSIGN_REMOVE_ONE 5
+typedef struct { int32_t kind;uint32_t name_length;uint8_t name[256]; } SdkAssign;
+int sdk_assign_change(uint64_t,int32_t,const uint8_t *,const uint8_t *,SdkError *);
+int sdk_assign_at(uint64_t,size_t,SdkAssign *,SdkError *);
+int64_t sdk_assign_target(uint64_t,const uint8_t *,size_t,uint8_t *,size_t,SdkError *);
 int64_t sdk_cwd_get(uint64_t,uint8_t *,size_t,SdkError *);
 int sdk_cwd_set(uint64_t,const uint8_t *,SdkError *);
 int64_t sdk_var_get(uint64_t,const uint8_t *,uint8_t *,size_t,int32_t,SdkError *);
@@ -209,6 +222,7 @@ uint32_t sdk_gfx_rastport_style(const void *);
 typedef struct { const char *name;uint32_t height,width,baseline;uint8_t style,flags,first,last; } SdkFontInfo;
 int sdk_gfx_font_info(const void *,SdkFontInfo *);
 #define SDK_OBJECT_FONT 0
+#define SDK_OBJECT_DATATYPE 1
 uint64_t sdk_object_register(uint64_t,int32_t,void *,void *,SdkError *);
 int sdk_object_release(uint64_t,uint64_t,SdkError *);
 size_t sdk_object_count(void);

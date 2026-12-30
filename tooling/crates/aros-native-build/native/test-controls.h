@@ -190,6 +190,8 @@ static TEST_NOINLINE void test_closedevice(struct IORequest *io){if(backend_rele
 static TEST_NOINLINE BPTR test_lock(CONST_STRPTR name,LONG mode){BPTR l=test_hit(17)?BNULL:Lock(name,mode);if(l)backend_acquire(7,(uintptr_t)l,0);return l;}
 static TEST_NOINLINE BPTR test_createdir(CONST_STRPTR name){BPTR l=CreateDir(name);if(l)backend_acquire(7,(uintptr_t)l,0);return l;}
 static TEST_NOINLINE BOOL test_unlock(BPTR l){if(!backend_release(7,(uintptr_t)l,0))return FALSE;return UnLock(l);}
+/* A lock that DOS keeps from now on, such as that of an assign. */
+static TEST_NOINLINE void test_lock_given(BPTR l){(void)backend_release(7,(uintptr_t)l,0);}
 static TEST_NOINLINE APTR test_allocdosobject(ULONG type,struct TagItem *tags){APTR o=test_hit(18)?NULL:AllocDosObject(type,tags);if(o)backend_acquire(8,(uintptr_t)o,0);return o;}
 static TEST_NOINLINE void test_freedosobject(ULONG type,APTR o){if(backend_release(8,(uintptr_t)o,0))FreeDosObject(type,o);}
 #ifndef AMI_RUST_ABI11

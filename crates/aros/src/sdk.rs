@@ -176,6 +176,16 @@ pub enum Operation {
     FilePosition = 51,
     /// Reading a file's size.
     FileSize = 52,
+    /// Starting to watch a file or directory.
+    WatchNew = 53,
+    /// Checking a watched file or directory for a change.
+    WatchCheck = 54,
+    /// Setting an assign or adding a directory to it.
+    AssignSet = 55,
+    /// Removing an assign or one of its directories.
+    AssignRemove = 56,
+    /// Reading an assign.
+    AssignGet = 57,
 }
 
 /// Allocation-free error returned by a safe SDK operation.
@@ -1444,10 +1454,14 @@ unsafe extern "C" fn callback_trampoline(user_data: *mut c_void, input: u64) -> 
 }
 
 mod args;
+mod assign;
 mod device;
 mod env;
 mod fs;
+mod watch;
 pub use args::*;
+pub use assign::*;
 pub use device::*;
 pub use env::*;
 pub use fs::*;
+pub use watch::*;

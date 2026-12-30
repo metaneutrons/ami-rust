@@ -290,8 +290,8 @@ compile_error!("aros-sys requires AROS ABI-v1 or ABI-v11");
 
 mod generated;
 pub use generated::{
-    asl, cybergraphics, diskfont, dos, exec, graphics, icon, intuition, locale, timer, utility,
-    workbench,
+    asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale, timer,
+    utility, workbench,
 };
 
 /// The C bridge's error record (`native` holds the immediately captured
@@ -358,6 +358,43 @@ pub struct SdkStats {
     pub wbports: usize,
     /// Workbench application windows, icons and menu items that are currently registered.
     pub wbobjects: usize,
+}
+
+/// [`sdk_assign_change`]: replaces the assign by a directory.
+pub const ASSIGN_SET: i32 = 0;
+/// [`sdk_assign_change`]: replaces the assign by a path that is looked up at its first use. Also a
+/// kind in [`SdkAssign`].
+pub const ASSIGN_LATE: i32 = 1;
+/// [`sdk_assign_change`]: replaces the assign by a path that is looked up at each use. Also a kind in
+/// [`SdkAssign`].
+pub const ASSIGN_PATH: i32 = 2;
+/// [`sdk_assign_change`]: adds a directory to the assign.
+pub const ASSIGN_ADD: i32 = 3;
+/// [`sdk_assign_change`]: removes the assign.
+pub const ASSIGN_REMOVE: i32 = 4;
+/// [`sdk_assign_change`]: removes one directory from the assign.
+pub const ASSIGN_REMOVE_ONE: i32 = 5;
+
+/// One assign as filled in by the native bridge.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SdkAssign {
+    /// [`ASSIGN_LATE`], [`ASSIGN_PATH`] or, for directories, [`ASSIGN_SET`].
+    pub kind: i32,
+    /// Number of valid bytes in `name`.
+    pub name_length: u32,
+    /// The name without a colon.
+    pub name: [u8; 256],
+}
+
+impl Default for SdkAssign {
+    fn default() -> Self {
+        Self {
+            kind: 0,
+            name_length: 0,
+            name: [0; 256],
+        }
+    }
 }
 
 /// One directory entry as filled in by the native bridge. `name_length` bytes
@@ -682,6 +719,9 @@ pub const IO_KIND_CLIP: i32 = 2;
 /// Object kind of a font from `OpenFont` or `OpenDiskFont`, given back with `CloseFont`; its library is
 /// `graphics.library`.
 pub const OBJECT_FONT: i32 = 0;
+/// Object kind of a datatype object from `NewDTObjectA`, given back with `DisposeDTObject`; its library
+/// is `datatypes.library`.
+pub const OBJECT_DATATYPE: i32 = 1;
 
 /// The longest name of an ARexx port, in bytes.
 pub const REXX_NAME_MAX: usize = 63;
@@ -3318,6 +3358,70 @@ unsafe extern "C" {
     /// `from` and `to` must be valid for reads up to their NUL, and `error` must be null or valid for a
     /// write of an `SdkError`.
     pub fn sdk_rename(context: u64, from: *const u8, to: *const u8, error: *mut SdkError) -> c_int;
+    /// Starts file notification for a path and returns a handle, or 0. `mask` receives the signal that a
+    /// change sets on the owner task.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be valid for reads up to its NUL, `mask` for a write, and `error` null or valid for a
+    /// write.
+    pub fn sdk_watch_new(
+        context: u64,
+        path: *const u8,
+        mask: *mut u32,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Takes the signal: returns 1 if there was a change since the last call, 0 if not and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_watch_changed(context: u64, watch: u64, error: *mut SdkError) -> c_int;
+    /// Ends a notification and frees its signal.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_watch_end(context: u64, watch: u64, error: *mut SdkError) -> c_int;
+    /// Changes the assign `name`, which has no colon, as `action` says ([`ASSIGN_SET`] and the following).
+    /// `target` is the directory or path, and is not read for [`ASSIGN_REMOVE`].
+    ///
+    /// # Safety
+    ///
+    /// `name` and `target` must be valid for reads up to their NUL, and `error` null or valid for a write.
+    pub fn sdk_assign_change(
+        context: u64,
+        action: i32,
+        name: *const u8,
+        target: *const u8,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns 1 and the assign with this number, 0 after the last one and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `out` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_assign_at(
+        context: u64,
+        index: usize,
+        out: *mut SdkAssign,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Writes the path of directory `index` of an assign with a NUL into `out` and returns its length, 0
+    /// after the last one and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `name` must be valid for reads up to its NUL, `out` for writes of `capacity` bytes, and `error` null
+    /// or valid for a write.
+    pub fn sdk_assign_target(
+        context: u64,
+        name: *const u8,
+        index: usize,
+        out: *mut u8,
+        capacity: usize,
+        error: *mut SdkError,
+    ) -> i64;
     /// Writes the full path of the current directory into `out` and returns its length.
     ///
     /// `out` must not be null and `capacity` must be 2 to 4096, otherwise `ERROR_KIND_INPUT`. The path is

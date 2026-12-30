@@ -60,6 +60,21 @@
         "name": "audio-forgotten"
       },
       {
+        "name": "datatypes"
+      },
+      {
+        "name": "datatypes-forgotten"
+      },
+      {
+        "name": "watch"
+      },
+      {
+        "name": "watch-forgotten"
+      },
+      {
+        "name": "assigns"
+      },
+      {
         "name": "churn"
       },
       {

@@ -283,6 +283,87 @@ pub mod cybergraphics {
     }
 }
 
+/// Raw calls through the DataTypes vector table: 5 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod datatypes {
+    use super::*;
+
+    /// Raw `ObtainDataTypeA` call through DataTypes vector 6 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn obtain_data_type_a(
+        base: *mut Library,
+        kind: u32,
+        handle: *mut c_void,
+        attributes: *const TagItem,
+    ) -> *mut c_void {
+        type Function =
+            unsafe extern "C" fn(u32, *mut c_void, *const TagItem, *mut Library) -> *mut c_void;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 6)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(kind, handle, attributes, base) }
+    }
+
+    /// Raw `ReleaseDataType` call through DataTypes vector 7 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn release_data_type(base: *mut Library, data_type: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 7)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(data_type, base) }
+    }
+
+    /// Raw `NewDTObjectA` call through DataTypes vector 8 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn new_dt_object_a(
+        base: *mut Library,
+        name: *mut c_void,
+        attributes: *const TagItem,
+    ) -> *mut c_void {
+        type Function =
+            unsafe extern "C" fn(*mut c_void, *const TagItem, *mut Library) -> *mut c_void;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 8)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(name, attributes, base) }
+    }
+
+    /// Raw `DisposeDTObject` call through DataTypes vector 9 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn dispose_dt_object(base: *mut Library, object: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 9)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(object, base) }
+    }
+
+    /// Raw `GetDTAttrsA` call through DataTypes vector 11 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn get_dt_attrs_a(
+        base: *mut Library,
+        object: *mut c_void,
+        attributes: *const TagItem,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(*mut c_void, *const TagItem, *mut Library) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 11)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(object, attributes, base) }
+    }
+}
+
 /// Raw calls through the Diskfont vector table: 2 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod diskfont {
