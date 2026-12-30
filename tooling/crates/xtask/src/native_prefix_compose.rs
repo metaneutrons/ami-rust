@@ -63,7 +63,7 @@ macro_rules! source_pins {
 
 const SOURCE_PINS: &[SourcePin] = source_pins! {
     "tooling/crates/core/src/aros_targets.rs"
-        => "76a2969704360f83c847cedcf338fe14eef28468cf56ff2b83d1d620f7dc8579",
+        => "09733b3e840679e24dd80f49d0c3928dc0e2992730ae2d2958c686c2356f8247",
     "tooling/crates/core/src/native_prefix.rs"
         => "ffb1ede17e4768313875a86ad3df376d54ac72aaf74038d3ae96bb052ae15a43",
     "tooling/crates/aros-native-build/src/inputs.rs"

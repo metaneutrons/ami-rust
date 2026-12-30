@@ -7,7 +7,7 @@
 
 use ami_rust_core::{
     Refusal, Result,
-    aros_targets::AROS_TARGET_NAMES,
+    aros_targets::{AROS_TARGET_NAMES, aros_target},
     digest::{is_sha256_digest, sha256_bytes, sha256_file},
     native_prefix::TARGET_LIBRARY_CRATES,
 };
@@ -314,6 +314,9 @@ fn compare_rlib(
         name_mappings.push((left.name.clone(), right.name.clone()));
     }
 
+    let machine = aros_target(&baseline.target)
+        .ok_or_else(|| Refusal::new("target library belongs to an unknown target"))?
+        .elf_machine;
     let mut lib_rmeta = 0_u64;
     let mut filename_metadata = Vec::new();
     let mut native_records = 0_u64;
@@ -334,6 +337,7 @@ fn compare_rlib(
             compare_filename_metadata(
                 left,
                 right,
+                machine,
                 &name_mappings,
                 &baseline.crate_name,
                 &baseline.disambiguator,
@@ -485,6 +489,7 @@ fn resolve_long_name(table: &[u8], offset: usize) -> Result<String> {
 fn compare_filename_metadata(
     left: &ArRecord<'_>,
     right: &ArRecord<'_>,
+    machine: u16,
     mappings: &[(String, String)],
     crate_name: &str,
     left_hash: &str,
@@ -496,8 +501,8 @@ fn compare_filename_metadata(
         )));
     }
     let (section_start, section_len) = if left.name == "lib.rmeta-link" {
-        let left_section = rmeta_link_section(left.payload)?;
-        let right_section = rmeta_link_section(right.payload)?;
+        let left_section = rmeta_link_section(left.payload, machine)?;
+        let right_section = rmeta_link_section(right.payload, machine)?;
         if left_section != right_section {
             return Err(Refusal::new(format!(
                 "{crate_name} rmeta-link section layout differs"
@@ -552,12 +557,12 @@ fn compare_filename_metadata(
     Ok(())
 }
 
-fn rmeta_link_section(payload: &[u8]) -> Result<(usize, usize)> {
+fn rmeta_link_section(payload: &[u8], machine: u16) -> Result<(usize, usize)> {
     if payload.len() < 64 || payload.get(..7) != Some(b"\x7fELF\x02\x01\x01".as_slice()) {
         return Err(Refusal::new("rmeta-link member is not ELF64 little-endian"));
     }
     if read_u16(payload, 16)? != 1
-        || read_u16(payload, 18)? != 62
+        || read_u16(payload, 18)? != machine
         || read_u16(payload, 52)? != 64
         || read_u16(payload, 56)? != 0
         || read_u16(payload, 58)? != 64
@@ -752,5 +757,58 @@ mod tests {
         );
         assert_eq!(workflow.matches("libraries_per_host ==").count(), 1);
         assert!(workflow.contains(&expected), "expected `{expected}`");
+    }
+
+    /// The part of the metadata object of rustc that the comparison reads: the ELF
+    /// header, `.rmeta-link` and the section names.
+    fn rmeta_link_object(machine: u16) -> Vec<u8> {
+        let names = b"\0.rmeta-link\0.shstrtab\0";
+        let content = b"cfg_if-0123456789abcdef";
+        let mut object = b"\x7fELF\x02\x01\x01".to_vec();
+        object.resize(64, 0);
+        let content_offset = object.len();
+        object.extend_from_slice(content);
+        let names_offset = object.len();
+        object.extend_from_slice(names);
+        let table = object.len();
+        for (name, kind, flags, offset, bytes) in [
+            (0_u32, 0_u32, 0_u64, 0, 0),
+            (1, 1, 0x8000_0000, content_offset, content.len()),
+            (13, 3, 0, names_offset, names.len()),
+        ] {
+            let mut row = [0_u8; 64];
+            row[..4].copy_from_slice(&name.to_le_bytes());
+            row[4..8].copy_from_slice(&kind.to_le_bytes());
+            row[8..16].copy_from_slice(&flags.to_le_bytes());
+            row[24..32].copy_from_slice(&(offset as u64).to_le_bytes());
+            row[32..40].copy_from_slice(&(bytes as u64).to_le_bytes());
+            object.extend_from_slice(&row);
+        }
+        for (offset, value) in [
+            (16, 1),
+            (18, machine),
+            (40, u16::try_from(table).unwrap()),
+            (52, 64),
+            (58, 64),
+            (60, 3),
+            (62, 2),
+        ] {
+            object[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+        }
+        object
+    }
+
+    #[test]
+    fn metadata_objects_have_the_machine_of_their_target() {
+        for (target, other) in [
+            ("x86_64-unknown-aros-abi1", 183),
+            ("x86_64-unknown-aros-abi11", 183),
+            ("aarch64-unknown-aros-abi1", 62),
+        ] {
+            let machine = aros_target(target).unwrap().elf_machine;
+            let object = rmeta_link_object(machine);
+            assert_eq!(rmeta_link_section(&object, machine).unwrap(), (64, 23));
+            assert!(rmeta_link_section(&object, other).is_err(), "{target}");
+        }
     }
 }

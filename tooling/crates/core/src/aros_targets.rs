@@ -16,6 +16,8 @@ pub struct ArosTarget {
     pub specification_role: &'static str,
     /// Production-contract role of the target pin.
     pub definition_role: &'static str,
+    /// `e_machine` of the ELF objects of the target.
+    pub elf_machine: u16,
     /// Directory of the C compiler below the toolchain root.
     pub compiler_prefix: &'static str,
     /// Directory of the C SDK below the toolchain root.
@@ -40,6 +42,7 @@ pub const AROS_TARGETS: [ArosTarget; 3] = [
         abi: "AROS ABI-v1",
         specification_role: "target-specification-abi1",
         definition_role: "target-definition-abi1",
+        elf_machine: 62,
         compiler_prefix: X86_64_COMPILER_PREFIX,
         csdk_prefix: ABI1_CSDK_PREFIX,
     },
@@ -48,6 +51,7 @@ pub const AROS_TARGETS: [ArosTarget; 3] = [
         abi: "AROS ABI-v11",
         specification_role: "target-specification-abi11",
         definition_role: "target-definition-abi11",
+        elf_machine: 62,
         compiler_prefix: X86_64_COMPILER_PREFIX,
         csdk_prefix: ABI11_CSDK_PREFIX,
     },
@@ -56,6 +60,7 @@ pub const AROS_TARGETS: [ArosTarget; 3] = [
         abi: "AROS ABI-v1",
         specification_role: "target-specification-aarch64-abi1",
         definition_role: "target-definition-aarch64-abi1",
+        elf_machine: 183,
         compiler_prefix: AARCH64_COMPILER_PREFIX,
         csdk_prefix: AARCH64_CSDK_PREFIX,
     },
