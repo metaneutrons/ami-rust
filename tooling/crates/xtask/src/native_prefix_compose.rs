@@ -123,7 +123,7 @@ const SOURCE_PINS: &[SourcePin] = source_pins! {
     "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11-libraries.json"
         => "7393125d4c93a1db1a06438c0d50e8057b4135439df3099aa9a189eee5501d77",
     "tooling/crates/aros-native-build/pins/aarch64-unknown-aros-abi1-libraries.json"
-        => "d7799380efaf50f2fd39adebca09fa6eabc6bdec9bdb823aad3bf8ae2f2ef851",
+        => "1737b23952acfeed43bd7c09a0f8897a5042662772eebff05680c4a65e180c48",
     "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json"
         => "df318be66d2bef228612471d6a27ec25dfce4995afea52d09c616139c8716cdf",
     "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json"
