@@ -39,7 +39,7 @@ A refusal ends the build with a message of the form `AROS native bridge: Refusal
 
 | Message | Cause |
 | --- | --- |
-| `native bridge requires a supported AROS target` | The Cargo target is not `x86_64-unknown-aros-abi1`, `x86_64-unknown-aros-abi11` or, in toolchains after 0.4.0, `aarch64-unknown-aros-abi1`. |
+| `native bridge requires a supported AROS target` | The Cargo target is not `x86_64-unknown-aros-abi1`, `x86_64-unknown-aros-abi11` or, in toolchains from 0.5.0, `aarch64-unknown-aros-abi1`. |
 | `Cargo host does not match the admitted native tools` | The build host is not one of the three qualified hosts. |
 | `RUST_TARGET_PATH must be unset or empty for the selected toolchain` | `RUST_TARGET_PATH` is set. The toolchain supplies its own target specification. |
 | `AROS target flags must not override the selected sysroot or target` | `--sysroot` or `--target` appears in your rustflags. |

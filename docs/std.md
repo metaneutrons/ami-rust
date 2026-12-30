@@ -5,7 +5,7 @@ description: What the Rust standard library does on AROS, how to build a std pro
 
 ami-rust has two ways to write a program. The `no_std` way, with the `aros` crates and `entry!`, is the supported baseline and what the rest of this documentation describes. The `std` way lets you write an ordinary `fn main` with `std::fs`, `std::thread` and the rest of the standard library. It is **experimental**: it works on both ABIs and is tested, but its surface can still change, and the [known issues](#known-issues) below are real.
 
-Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
+Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for every [target](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
 
 ## Which one should I use?
 
@@ -22,7 +22,7 @@ A program is one or the other. `aros::entry!` installs a panic handler, `std` al
 Install the toolchain, 0.4.0 or later, as described under [install and build](/quickstart-toolchain/). Then a `std` program is built like any other ami-rust program, with the same `.cargo/config.toml` (the linker `aros-link` for each target) and the same two-line `build.rs` that calls `aros_native_build::prepare` (see the [build system](/build-system/) page). `Cargo.toml` needs no `aros` dependency unless the program uses one. The only differences are in the source and in the profile:
 
 - the program does not use `#![no_std]` or `#![no_main]`, and has an ordinary `fn main`;
-- the release profile sets `panic = "abort"`, because AROS has no unwinding.
+- the release profile sets `panic = "abort"`, because the toolchain does not support unwinding on AROS.
 
 Crates from crates.io that use `std` build without a change to their source, as long as they need only what `std` supports on AROS. Toolchain 0.3.0 required `#![feature(restricted_std)]` in the program and in every such dependency. Later toolchains still accept the attribute, so programs that declare it build as before.
 
@@ -89,7 +89,7 @@ The `aros` crate works as a library from a `fn main` program: `aros::dispatch` h
 
 ## What is supported
 
-The results are the same on ABI-v1 and ABI-v11 except where a row says otherwise.
+The results are the same on ABI-v1 and ABI-v11 except where a row says otherwise. The experimental [AArch64 target](/targets-and-abis/#aarch64) uses ABI-v1 and passed the same tests as ABI-v1, in QEMU only.
 
 | Area | State |
 | --- | --- |
