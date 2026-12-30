@@ -4,11 +4,12 @@ title: Platform roadmap
 
 ## Releases so far
 
-Versions 0.1.0, 0.2.0, 0.3.0 and 0.4.0 target PC x86-64 AROS ABI-v1 and ABI-v11 through the canonical
+Every release so far targets PC x86-64 AROS ABI-v1 and ABI-v11 through the canonical
 `x86_64-unknown-aros-abi1` and `x86_64-unknown-aros-abi11` targets. The
 supported cross-development hosts are macOS Apple Silicon, Linux x86-64, and
-Linux ARM64. All three hosts produce both AROS targets from the same pinned
-input contract.
+Linux ARM64. All three hosts produce every AROS target from the same pinned
+input contract. Since 0.5.0 the toolchain also contains the experimental target
+`aarch64-unknown-aros-abi1`.
 
 ## Next targets
 
@@ -20,11 +21,10 @@ Additional AROS targets are independent ports, not aliases of x86-64:
 4. extend rustup distribution metadata without changing existing toolchain
    identities.
 
-AArch64 with ABI-v1 is the next target, `aarch64-unknown-aros-abi1`. The toolchain built from the source
-tree contains it: a GCC and a C SDK of its own next to those for x86-64, and the compiled `core`, `alloc`
-and `std`. The `std` programs and the qualification fixture ran on the upstream AROS system image for the
-Raspberry Pi in QEMU (`raspi3b` and `raspi4b`). No released toolchain contains the target yet, and it has
-not been tested on Raspberry Pi hardware. RV32 remains exploratory until AROS itself
+AArch64 with ABI-v1, `aarch64-unknown-aros-abi1`, is part of the toolchain since 0.5.0 and experimental. It
+has a GCC and a C SDK of its own next to those for x86-64, and the compiled `core`, `alloc`
+and `std`. The examples and the qualification fixture ran on the upstream AROS system image for the
+Raspberry Pi in QEMU (`raspi4b`). It has not been tested on Raspberry Pi hardware, which is the next step. RV32 remains exploratory until AROS itself
 has a stable ABI and bootable baseline for it.
 
 ## Rust `std`

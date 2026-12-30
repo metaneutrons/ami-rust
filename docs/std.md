@@ -5,7 +5,7 @@ description: What the Rust standard library does on AROS, how to build a std pro
 
 ami-rust has two ways to write a program. The `no_std` way, with the `aros` crates and `entry!`, is the supported baseline and what the rest of this documentation describes. The `std` way lets you write an ordinary `fn main` with `std::fs`, `std::thread` and the rest of the standard library. It is **experimental**: it works on both ABIs and is tested, but its surface can still change, and the [known issues](#known-issues) below are real.
 
-Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for both [targets](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
+Release 0.3.0 is the first whose toolchain ships `std`; toolchains up to and including 0.2.0 do not. The toolchain has the compiled standard library for every [target](/targets-and-abis/) in its target library directory, next to `core` and `alloc`, so building a `std` program needs no `-Zbuild-std` and no source of the standard library.
 
 ## Which one should I use?
 

@@ -3,7 +3,7 @@ title: Targets and ABIs
 description: What ABI-v1 and ABI-v11 are, how they differ, and how to choose the target that matches your AROS.
 ---
 
-ami-rust builds for two x86-64 AROS ABI profiles. ABI-v1 is the upstream AROS standard and the reference profile; ABI-v11 is Deadwood's AROS port, which defines its own ABI, and ami-rust supports it alongside. They have different binary conventions, so a program built for one does not run on the other. **Your source code does not change:** the Cargo target selects the ABI, and the nine safe crates offer the same items on both, with the one difference in behaviour described under large files below.
+ami-rust builds for two x86-64 AROS ABI profiles. ABI-v1 is the upstream AROS standard and the reference profile; ABI-v11 is Deadwood's AROS port, which defines its own ABI, and ami-rust supports it alongside. They have different binary conventions, so a program built for one does not run on the other. **Your source code does not change:** the Cargo target selects the ABI, and the safe crates offer the same items on both, with the one difference in behaviour described under large files below.
 
 | Property | ABI-v1 | ABI-v11 |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ The differences sit below the safe API.
 
 ## AArch64
 
-The source tree builds a third target, `aarch64-unknown-aros-abi1`, for the upstream AROS port to the Raspberry Pi. It uses ABI-v1 as described above: the library base is the last ordinary argument. No release up to 0.4.0 contains it, and the [compatibility](/compatibility/) page does not list it as supported. The [platform roadmap](/platform-roadmap/) says what has been tested.
+Since 0.5.0 the toolchain contains a third target, `aarch64-unknown-aros-abi1`, for the upstream AROS port to the Raspberry Pi. It uses ABI-v1 as described above: the library base is the last ordinary argument. It is experimental and tested only in QEMU, not on Raspberry Pi hardware. Shortly after the system has started, a sleep can end late there. The [platform roadmap](/platform-roadmap/) says what has been tested.
 
 ## Checking the system you have
 
