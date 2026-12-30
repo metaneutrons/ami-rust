@@ -22,7 +22,7 @@ The rustup catalog is rooted at an immutable, reviewed Git commit; its component
 
 ```sh
 version=0.5.0
-catalog_commit=a42dc15e2d3a9523a7ddfec4a31cd868d32af6b4
+catalog_commit=634a9de524e47f5f5ba0aa9e033ce1ee83d0a8da
 export RUSTUP_DIST_SERVER="https://raw.githubusercontent.com/metaneutrons/ami-rust/$catalog_commit/distribution/rustup/$version"
 rustup toolchain install "$version" --profile minimal --no-self-update
 toolchain="$version"
