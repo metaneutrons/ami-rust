@@ -53,7 +53,8 @@ test('the proposed pin file is what a matching build is checked against, byte fo
 
 test('the pin files in the repository have the format that --write produces', () => {
   const pins = path.join(import.meta.dirname, '..', 'tooling', 'crates', 'aros-native-build', 'pins');
-  for (const name of ['x86_64-unknown-aros-abi1-libraries.json', 'x86_64-unknown-aros-abi11-libraries.json']) {
+  const targets = ['x86_64-unknown-aros-abi1', 'x86_64-unknown-aros-abi11', 'aarch64-unknown-aros-abi1'];
+  for (const name of ['', 'linux-x86_64/', 'linux-aarch64/'].flatMap((host) => targets.map((target) => `${host}${target}-libraries.json`))) {
     const raw = readFileSync(path.join(pins, name), 'utf8');
     const pin = JSON.parse(raw);
     const directory = mkdtempSync(path.join(tmpdir(), 'ami-libs-'));

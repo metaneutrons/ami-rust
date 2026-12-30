@@ -1090,10 +1090,10 @@ mod tests {
         .expect("real M7 contract must pass");
         assert_eq!(
             summary.manifest_sha256,
-            "e5b75f4edb479a3f1fd1193335ccf81cf779404e3c3cdb342a4416b0aaa9ade5"
+            "874d3b3f175f423781111dd2a280c55a19f6a05de841587107f61d8cd9b9ca4d"
         );
-        assert_eq!(summary.inputs, 41);
-        assert_eq!(summary.outputs, 19);
+        assert_eq!(summary.inputs, 43);
+        assert_eq!(summary.outputs, 21);
         assert_eq!(summary.portable_csdk_members, 214);
         assert_eq!(summary.aros_toolchains, "PINNED");
         assert_eq!(summary.hosts.len(), 3);

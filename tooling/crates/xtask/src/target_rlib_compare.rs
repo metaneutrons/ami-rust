@@ -748,7 +748,7 @@ mod tests {
         let workflow = include_str!("../../../../.github/workflows/toolchain-qualify.yml");
         let expected = format!(
             "select($payload.target_libraries.libraries_per_host == {}) |",
-            2 * TARGET_LIBRARY_CRATES.len()
+            AROS_TARGET_NAMES.len() * TARGET_LIBRARY_CRATES.len()
         );
         assert_eq!(workflow.matches("libraries_per_host ==").count(), 1);
         assert!(workflow.contains(&expected), "expected `{expected}`");

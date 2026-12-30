@@ -1,4 +1,4 @@
-//! Ordinary Cargo build-script integration for the pinned AROS x86-64 target.
+//! Ordinary Cargo build-script integration for the pinned AROS targets.
 //!
 //! Call [`prepare`] from an application's additive `build.rs`. Cargo continues
 //! to resolve dependencies and select the Rust toolchain. The focused

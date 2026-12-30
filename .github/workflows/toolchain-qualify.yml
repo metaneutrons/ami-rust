@@ -352,6 +352,10 @@ jobs:
           linker = "$sysroot/bin/aros-link"
           rustflags = ["-Zunstable-options", "--remap-path-prefix=$RUNNER_TEMP=/build", "--remap-path-prefix=$GITHUB_WORKSPACE=/ami-rust-source", "--remap-path-prefix=$vendor=/cargo-registry"]
 
+          [target.aarch64-unknown-aros-abi1]
+          linker = "$sysroot/bin/aros-link"
+          rustflags = ["-Zunstable-options", "--remap-path-prefix=$RUNNER_TEMP=/build", "--remap-path-prefix=$GITHUB_WORKSPACE=/ami-rust-source", "--remap-path-prefix=$vendor=/cargo-registry"]
+
           [target.$HOST_TRIPLE]
           linker = "$host_linker"
 
@@ -359,25 +363,32 @@ jobs:
           SOURCE_DATE_EPOCH = { value = "$source_date_epoch", force = true }
           EOF
 
-          components="$RUNNER_TEMP/rp4-observer-inputs/components.json"
-          toolchain_root="$sysroot/libexec/aros/gnu"
-          csdk="$sysroot/lib/aros/c-sdk"
-          jq -n --arg sysroot "$sysroot" --arg toolchain "$toolchain_root" \
-            --arg csdk "$csdk" --arg vendor "$vendor" \
-            '{components:{cargo:$sysroot,rust:$sysroot,toolchain:$toolchain,collector:$toolchain,csdk:$csdk,vendor:$vendor}}' \
-            > "$components"
           sha256() { shasum -a 256 "$1" | awk '{print $1}'; }
-          executables="$(jq -n \
-            --arg host_linker "$host_linker" \
-            --arg linker "$sysroot/bin/aros-link" \
-            --arg collector "$toolchain_root/x86_64-aros-collect-aros" \
-            --arg ld "$toolchain_root/x86_64-aros-ld" \
-            --arg strip "$toolchain_root/x86_64-aros-strip" \
-            '[$host_linker,$linker,$collector,$ld,$strip]')"
           observer="$RUNNER_TEMP/rp4-maintainer/target/release/ami-rust-xtask"
           applications='[]'
           build_observations='[]'
-          for target_name in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11; do
+          for target_name in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11 aarch64-unknown-aros-abi1; do
+            # Each target has a compiler and a C SDK of its own; an observed build
+            # may start only the programs of the compiler for its target.
+            case "$target_name" in
+              x86_64-unknown-aros-abi1) gnu=gnu; tool=x86_64-aros; sdk=c-sdk ;;
+              x86_64-unknown-aros-abi11) gnu=gnu; tool=x86_64-aros; sdk=c-sdk-abi11 ;;
+              aarch64-unknown-aros-abi1) gnu="gnu-aarch64"; tool=aarch64-aros; sdk=c-sdk-aarch64 ;;
+              *) exit 1 ;;
+            esac
+            toolchain_root="$sysroot/libexec/aros/$gnu"
+            components="$RUNNER_TEMP/rp4-observer-inputs/components-$target_name.json"
+            jq -n --arg sysroot "$sysroot" --arg toolchain "$toolchain_root" \
+              --arg csdk "$sysroot/lib/aros/$sdk" --arg vendor "$vendor" \
+              '{components:{cargo:$sysroot,rust:$sysroot,toolchain:$toolchain,collector:$toolchain,csdk:$csdk,vendor:$vendor}}' \
+              > "$components"
+            executables="$(jq -n \
+              --arg host_linker "$host_linker" \
+              --arg linker "$sysroot/bin/aros-link" \
+              --arg collector "$toolchain_root/$tool-collect-aros" \
+              --arg ld "$toolchain_root/$tool-ld" \
+              --arg strip "$toolchain_root/$tool-strip" \
+              '[$host_linker,$linker,$collector,$ld,$strip]')"
             managed="$RUNNER_TEMP/rp4-observed/$target_name"
             target_dir="$managed/target"
             home="$managed/home"
@@ -483,7 +494,7 @@ jobs:
           mapfile -t records < <(find "$RUNNER_TEMP/rp4-qualified" -name host-qualification.json -type f | sort)
           test "${#records[@]}" = 3
           jq -s -e '
-            ["x86_64-unknown-aros-abi1","x86_64-unknown-aros-abi11"] as $targets |
+            ["x86_64-unknown-aros-abi1","x86_64-unknown-aros-abi11","aarch64-unknown-aros-abi1"] as $targets |
             . as $records |
             ([$records[] | .host as $host | .applications[] | . + {host:$host}]
               | sort_by(.target,.host) | group_by(.target)) as $applications |
@@ -504,20 +515,20 @@ jobs:
                   (.adapter_sha256 | test("^[0-9a-f]{64}$")) and
                   (.observation_sha256 | test("^[0-9a-f]{64}$")))
               ) and
-              ($applications | map(.[0].target)) == $targets and
+              ($applications | map(.[0].target)) == ($targets | sort) and
               all($applications[];
                 length == 3 and
                 ([.[].host] | sort) == ["linux-aarch64","linux-x86_64","macos-aarch64"])
             )
           ' "${records[@]}" > "$RUNNER_TEMP/rp4-hosts.json"
           target_payload="$(jq -cer '
-            ["x86_64-unknown-aros-abi1","x86_64-unknown-aros-abi11"] as $targets |
+            ["x86_64-unknown-aros-abi1","x86_64-unknown-aros-abi11","aarch64-unknown-aros-abi1"] as $targets |
             . as $inventory |
             .three_host_target_payload as $payload |
             select($inventory.targets == $targets) |
             select($payload.invariant_file_count > 0) |
             select($payload.target_libraries.targets == $targets) |
-            select($payload.target_libraries.libraries_per_host == 28) |
+            select($payload.target_libraries.libraries_per_host == 42) |
             select($payload.target_libraries.native_object_and_symbol_index_records_equal == true) |
             select($payload.target_libraries.compiler_outputs_mutated == false) |
             select($payload.host_metadata_mutated == false) |
@@ -535,11 +546,11 @@ jobs:
             --argjson applications "$applications" \
             --argjson target_payload "$target_payload" \
             --slurpfile hosts "$RUNNER_TEMP/rp4-hosts.json" \
-            '{schema:"ami-rust-m7-three-host-admission-v1",status:"PASS",$version,$source_commit,hosts:$hosts[0],$applications,application_identity_policy:"PER_HOST_EXACT_IDENTITY",build_observation:{status:"PASS_EXACT_DUAL_ABI_CARGO_BUILD_ON_THREE_HOSTS"},$target_payload,publication_authorized:false}' \
+            '{schema:"ami-rust-m7-three-host-admission-v1",status:"PASS",$version,$source_commit,hosts:$hosts[0],$applications,application_identity_policy:"PER_HOST_EXACT_IDENTITY",build_observation:{status:"PASS_EXACT_CARGO_BUILD_OF_EVERY_TARGET_ON_THREE_HOSTS"},$target_payload,publication_authorized:false}' \
             > "$RUNNER_TEMP/rp4-admission/three-host-admission.json"
           for record in "${records[@]}"; do
             host="$(jq -er '.host' "$record")"
-            for target_name in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11; do
+            for target_name in x86_64-unknown-aros-abi1 x86_64-unknown-aros-abi11 aarch64-unknown-aros-abi1; do
               app_sha="$(jq -er --arg target "$target_name" '.applications[] | select(.target == $target) | .sha256' "$record")"
               app="ami-rust-sha256sum-$target_name"
               retained="$app-$host"
