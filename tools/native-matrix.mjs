@@ -5,9 +5,9 @@
 // ami-rust toolchain and writes the native evidence of a release,
 // docs/evidence/native-<version>.json.
 //
-// - The qualification fixture is built for each ABI and every mode runs in a
-//   boot of its own, after the mode `files`, as the fixture expects.
-// - Each application is built for each ABI and run once. An application with a
+// - The qualification fixture is built for each platform of the manifest and every mode
+//   runs in a boot of its own, after the mode `files`, as the fixture expects.
+// - Each application is built for each platform and run once. An application with a
 //   `run` block in the manifest runs every mode in a boot of its own: with its set-up
 //   (stack, working directory, clock), its expected return code and the lines that
 //   its output must contain (see runModes).
@@ -21,15 +21,17 @@
 // The programs run on AROS inside an emulator. The runner is not part of this
 // repository: AMI_RUST_NATIVE_RUNNER (or --runner) names an executable with the
 // interface `run-on-aros [--timeout SECONDS] [--rtc SPEC] [--add FILE=NAME] --script FILE
-// ABI BINARY`, which prints `OUT=DIRECTORY`; the directory has `serial.log` and
-// `screen.png`. A boot that dies in the kernel before the script finishes is
+// PLATFORM BINARY`, which prints `OUT=DIRECTORY` and `IMAGE_SHA256=DIGEST`. The directory has
+// `serial.log` and `screen.png`. The digest is the one of the AROS image the runner booted; a
+// run on another image than the one the manifest pins for the platform is refused. A boot that dies in the kernel before the script finishes is
 // repeated up to three times and the attempts are recorded.
 //
 // usage: native-matrix.mjs --toolchain NAME [--runner PATH] [--output FILE]
 //          [--work DIR] [--only fixture,applications,compile-fail,host-checks]
-//          [--application PATH,...] [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
+//          [--application PATH,...] [--platform NAME,...] [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
 //
-// With --only the other groups of an existing output file are kept.
+// With --only the other groups of an existing output file are kept, and with --platform the
+// results of the other platforms, so that several runs may fill one file one after another.
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -38,7 +40,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const repository = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const ABIS = ['abi1', 'abi11'];
 const GROUPS = ['fixture', 'applications', 'compile-fail', 'host-checks'];
 const ATTEMPTS = 3;
 
@@ -51,31 +52,51 @@ export const packageName = (manifestPath) => {
   return match[1];
 };
 
+const readManifest = () => JSON.parse(readFileSync(path.join(repository, 'tests/programs.json'), 'utf8'));
+
+// The rows of a group after a run: those of the platforms that ran are replaced, the others kept.
+export const mergeRows = (existing = [], rows, platforms) => {
+  const names = platforms.map((platform) => platform.name);
+  return [...existing.filter((row) => !names.includes(row.abi)), ...rows];
+};
+
+// Refuses a boot of another AROS image than the pinned one. Returns the digest.
+export const checkedImage = (platform, runnerOutput) => {
+  const found = /^IMAGE_SHA256=([0-9a-f]{64})$/m.exec(runnerOutput)?.[1];
+  if (found !== platform.image.sha256) {
+    throw new Error(`${platform.name}: the runner booted the image ${found ?? '(no digest)'}, the manifest pins ${platform.image.sha256}`);
+  }
+  return found;
+};
+
 const options = () => {
   const argv = process.argv.slice(2);
   const value = (name) => { const at = argv.indexOf(name); return at < 0 ? undefined : argv[at + 1]; };
   const version = readFileSync(path.join(repository, 'version.txt'), 'utf8').trim();
   const only = value('--only')?.split(',') ?? GROUPS;
   const applications = value('--application')?.split(',');
+  const { platforms: known } = readManifest();
+  const names = value('--platform')?.split(',') ?? known.map((platform) => platform.name);
+  const strangers = names.filter((name) => !known.some((platform) => platform.name === name));
   const unknown = only.filter((group) => !GROUPS.includes(group));
   const toolchain = value('--toolchain');
   const runner = value('--runner') ?? process.env.AMI_RUST_NATIVE_RUNNER;
-  if (!toolchain || unknown.length || (only.some((g) => g === 'fixture' || g === 'applications') && !runner)) {
-    console.error(`usage: native-matrix.mjs --toolchain NAME [--runner PATH] [--output FILE] [--work DIR] [--only ${GROUPS.join(',')}]
+  if (!toolchain || unknown.length || strangers.length || (only.some((g) => g === 'fixture' || g === 'applications') && !runner)) {
+    console.error(`usage: native-matrix.mjs --toolchain NAME [--runner PATH] [--output FILE] [--work DIR] [--only ${GROUPS.join(',')}] [--platform ${known.map((platform) => platform.name).join(',')}]
           [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
 The native groups need a runner: --runner or AMI_RUST_NATIVE_RUNNER.`);
     process.exit(2);
   }
   return {
-    version, toolchain, runner, only, applications,
+    version, toolchain, runner, only, applications, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
     output: path.resolve(value('--output') ?? path.join(repository, `docs/evidence/native-${version}.json`)),
     work: path.resolve(value('--work') ?? mkdtempSync(path.join(tmpdir(), 'ami-rust-native-matrix-'))),
     mui: { abi1Source: value('--abi1-source'), abi11Source: value('--abi11-source'), abi11Sdk: value('--abi11-sdk') },
   };
 };
 
-const build = ({ toolchain, work }, directory, abi, extra = []) => {
-  const target = `x86_64-unknown-aros-${abi}`;
+const build = ({ toolchain, work }, directory, platform, extra = []) => {
+  const { target } = platform;
   const targetDirectory = path.join(work, 'target');
   const result = spawnSync('cargo', [`+${toolchain}`, 'build', '--release', '--locked', '--offline', '--target', target, ...extra], {
     cwd: path.join(repository, directory), encoding: 'utf8',
@@ -83,7 +104,7 @@ const build = ({ toolchain, work }, directory, abi, extra = []) => {
   });
   const binary = path.join(targetDirectory, target, 'release', packageName(path.join(repository, directory, 'Cargo.toml')));
   if (result.status !== 0 || !existsSync(binary)) {
-    throw new Error(`${directory} (${abi}) does not build:\n${(result.stderr || '').split('\n').filter((l) => /^error/.test(l)).slice(0, 3).join('\n')}`);
+    throw new Error(`${directory} (${platform.name}) does not build:\n${(result.stderr || '').split('\n').filter((l) => /^error/.test(l)).slice(0, 3).join('\n')}`);
   }
   return binary;
 };
@@ -138,7 +159,7 @@ export const outputProblems = (output, { expect = [], pattern = [], allowFail = 
 };
 
 // One boot. Returns the return code printed by `marker`, or null when none was.
-const boot = ({ runner, work }, { abi, binary, lines, marker, add = [], stack, cwd, rtc, timeout = 150 }) => {
+const boot = ({ runner, work, images }, { platform, binary, lines, marker, add = [], stack, cwd, rtc, timeout = 150 }) => {
   let attempts = 0;
   let outDirectory;
   let returnCode = null;
@@ -147,8 +168,9 @@ const boot = ({ runner, work }, { abi, binary, lines, marker, add = [], stack, c
   while (attempts < ATTEMPTS) {
     attempts += 1;
     const script = path.join(work, 'boot.script');
-    writeFileSync(script, bootScript({ abi, stack, cwd, lines }));
-    const run = spawnSync(runner, ['--timeout', String(timeout), ...(rtc ? ['--rtc', rtc] : []), ...add.flatMap((entry) => ['--add', entry]), '--script', script, abi, binary], { encoding: 'utf8' });
+    writeFileSync(script, bootScript({ abi: platform.abi, stack, cwd, lines }));
+    const run = spawnSync(runner, ['--timeout', String(timeout), ...(rtc ? ['--rtc', rtc] : []), ...add.flatMap((entry) => ['--add', entry]), '--script', script, platform.name, binary], { encoding: 'utf8' });
+    images[platform.name] = checkedImage(platform, `${run.stdout}${run.stderr}`);
     timedOut = run.status === 124;
     outDirectory = /^OUT=(.*)$/m.exec(`${run.stdout}${run.stderr}`)?.[1];
     const serial = outDirectory && existsSync(path.join(outDirectory, 'serial.log')) ? readFileSync(path.join(outDirectory, 'serial.log'), 'latin1') : '';
@@ -169,11 +191,12 @@ const boot = ({ runner, work }, { abi, binary, lines, marker, add = [], stack, c
 };
 
 const runFixture = (context) => {
-  const manifest = JSON.parse(readFileSync(path.join(repository, 'tests/programs.json'), 'utf8'));
+  const manifest = readManifest();
   const catalog = path.join(repository, manifest.fixture.path, 'fixtures/Catalogs/deutsch/ami-rust-m8.catalog');
   const rows = [];
-  for (const abi of ABIS) {
-    const binary = build(context, manifest.fixture.path, abi);
+  for (const platform of context.platforms) {
+    const { abi, name } = platform;
+    const binary = build(context, manifest.fixture.path, platform);
     for (const mode of manifest.fixture.modes) {
       if (mode.abis && !mode.abis.includes(abi)) continue;
       const argumentText = (mode.arguments ?? mode.name).replace('{ABI}', abi.toUpperCase());
@@ -183,29 +206,30 @@ const runFixture = (context) => {
         `Echo "MODE-${mode.name}-RC=$RC" >NRDBG:`,
       ];
       const result = boot(context, {
-        abi, binary, lines, marker: `MODE-${mode.name}-RC`,
+        platform, binary, lines, marker: `MODE-${mode.name}-RC`,
         add: mode.catalog ? [`${catalog}=Catalogs/deutsch/ami-rust-m8.catalog`] : [],
       });
-      rows.push({ abi, mode: mode.name, return_code: result.returnCode, attempts: result.attempts, binary_sha256: sha256(binary), serial_log_sha256: result.serialSha, ...(result.failures ? { failure: result.failures } : {}) });
-      console.log(`fixture ${abi} ${mode.name}: ${result.returnCode ?? 'no return code'} (${result.attempts} boot${result.attempts > 1 ? 's' : ''})`);
+      rows.push({ abi: name, mode: mode.name, return_code: result.returnCode, attempts: result.attempts, binary_sha256: sha256(binary), serial_log_sha256: result.serialSha, ...(result.failures ? { failure: result.failures } : {}) });
+      console.log(`fixture ${name} ${mode.name}: ${result.returnCode ?? 'no return code'} (${result.attempts} boot${result.attempts > 1 ? 's' : ''})`);
     }
   }
   return rows;
 };
 
-// The modes of an application with a `run` block: one boot per mode and ABI. The set-up
+// The modes of an application with a `run` block: one boot per mode and platform. The set-up
 // (`stack`, `cwd`, `rtc`) is the block's, a mode may name its own `rtc`. A mode passes when
 // its return code is `expected_return_code`, its output has every string of `expect`, matches
 // every regular expression of `expect_pattern` and has no RESULT line that says FAIL (unless
 // `allow_fail`). `add` of the block lists extra files for the delivery volume (see `addArguments`). `before` lists shell lines that run first, `{host-seconds}` in `arguments` is the
 // host's Unix time. A mode with `expect_timeout` passes when the boot ran into its timeout (a
 // mode that waits for a person by design).
-export const modeRows = (context, application, abi, binary) => {
+export const modeRows = (context, application, platform, binary) => {
   const { run } = application;
+  const { abi, name } = platform;
   return run.modes.filter((mode) => !mode.abis || mode.abis.includes(abi)).map((mode) => {
     const marker = `MODE-${mode.name}-RC`;
     const result = boot(context, {
-      abi, binary, marker, stack: run.stack, cwd: run.cwd, rtc: mode.rtc ?? run.rtc, add: addArguments(run.add),
+      platform, binary, marker, stack: run.stack, cwd: run.cwd, rtc: mode.rtc ?? run.rtc, add: addArguments(run.add),
       timeout: mode.timeout ?? run.timeout,
       lines: [...(mode.before ?? []), `NATIVERUN:prog ${(mode.arguments ?? mode.name).replace('{host-seconds}', () => String(Math.floor(Date.now() / 1000)))} >NRDBG:`, `Echo "${marker}=$RC" >NRDBG:`],
     });
@@ -215,9 +239,9 @@ export const modeRows = (context, application, abi, binary) => {
         ...(result.returnCode === mode.expected_return_code ? [] : [`return code ${result.returnCode ?? 'none'}, expected ${mode.expected_return_code}`]),
         ...outputProblems(result.output, { expect: mode.expect, pattern: mode.expect_pattern, allowFail: mode.allow_fail }),
       ];
-    console.log(`application ${abi} ${application.path} ${mode.name}: ${mode.expect_timeout ? (result.timedOut ? 'timeout (expected)' : 'ended') : (result.returnCode ?? 'no return code')} ${problems.length ? `PROBLEM ${problems[0]}` : 'ok'}`);
+    console.log(`application ${name} ${application.path} ${mode.name}: ${mode.expect_timeout ? (result.timedOut ? 'timeout (expected)' : 'ended') : (result.returnCode ?? 'no return code')} ${problems.length ? `PROBLEM ${problems[0]}` : 'ok'}`);
     return {
-      abi, path: application.path, mode: mode.name, return_code: result.returnCode, attempts: result.attempts,
+      abi: name, path: application.path, mode: mode.name, return_code: result.returnCode, attempts: result.attempts,
       timed_out: result.timedOut, output_matched: problems.length === 0, ...(problems.length ? { problems: problems.slice(0, 3) } : {}),
       binary_sha256: sha256(binary), serial_log_sha256: result.serialSha,
       output_sha256: createHash('sha256').update(result.output).digest('hex'), output_tail: result.output.slice(-400),
@@ -226,26 +250,27 @@ export const modeRows = (context, application, abi, binary) => {
 };
 
 const runApplications = (context) => {
-  const manifest = JSON.parse(readFileSync(path.join(repository, 'tests/programs.json'), 'utf8'));
+  const manifest = readManifest();
   const rows = [];
-  for (const abi of ABIS) {
+  for (const platform of context.platforms) {
+    const { name } = platform;
     for (const application of manifest.applications) {
       if (context.applications && !context.applications.includes(application.path)) continue;
-      const binary = build(context, application.path, abi);
-      if (application.run) { rows.push(...modeRows(context, application, abi, binary)); continue; }
-      const result = boot(context, { abi, binary, marker: 'APP-RC', lines: ['NATIVERUN:prog >NRDBG:', 'Echo "APP-RC=$RC" >NRDBG:'] });
+      const binary = build(context, application.path, platform);
+      if (application.run) { rows.push(...modeRows(context, application, platform, binary)); continue; }
+      const result = boot(context, { platform, binary, marker: 'APP-RC', lines: ['NATIVERUN:prog >NRDBG:', 'Echo "APP-RC=$RC" >NRDBG:'] });
       rows.push({
-        abi, path: application.path, return_code: result.returnCode, attempts: result.attempts, binary_sha256: sha256(binary),
+        abi: name, path: application.path, return_code: result.returnCode, attempts: result.attempts, binary_sha256: sha256(binary),
         serial_log_sha256: result.serialSha, ...(application.expected_return_code === null ? { screenshot_sha256: result.screenshotSha } : {}),
       });
-      console.log(`application ${abi} ${application.path}: ${result.returnCode ?? 'no return code'}`);
+      console.log(`application ${name} ${application.path}: ${result.returnCode ?? 'no return code'}`);
     }
   }
   return rows;
 };
 
 const runCompileFail = ({ toolchain, work }) => {
-  const manifest = JSON.parse(readFileSync(path.join(repository, 'tests/programs.json'), 'utf8')).compile_fail;
+  const manifest = readManifest().compile_fail;
   return manifest.fixtures.map(({ bin }) => {
     const result = spawnSync('cargo', [`+${toolchain}`, 'check', '--offline', '--locked', '--target', manifest.target, '--bin', bin], {
       cwd: path.join(repository, manifest.path), encoding: 'utf8',
@@ -270,7 +295,7 @@ export const resolveArguments = (template, values) => template.map((argument) =>
 });
 
 const runHostChecks = ({ toolchain, work, mui }) => {
-  const manifest = JSON.parse(readFileSync(path.join(repository, 'tests/programs.json'), 'utf8'));
+  const manifest = readManifest();
   return manifest.host_checks.map(({ name, script, arguments: template }) => {
     const resolved = resolveArguments(template, {
       work: path.join(work, name), toolchain, 'abi1-source': mui.abi1Source, 'abi11-source': mui.abi11Source, 'abi11-sdk': mui.abi11Sdk,
@@ -284,22 +309,26 @@ const runHostChecks = ({ toolchain, work, mui }) => {
 const main = () => {
   const context = options();
   mkdirSync(context.work, { recursive: true });
-  const evidence = existsSync(context.output) ? JSON.parse(readFileSync(context.output, 'utf8')) : {};
   const git = (...args) => spawnSync('git', ['-C', repository, ...args], { encoding: 'utf8' }).stdout.trim();
-  Object.assign(evidence, {
+  const head = {
     schema: 'ami-rust-native-evidence-v1',
     version: context.version,
     toolchain: context.toolchain,
     source_commit: git('rev-parse', 'HEAD'),
     source_clean: git('status', '--porcelain', '--untracked-files=no') === '',
-  });
+  };
   mkdirSync(path.dirname(context.output), { recursive: true });
-  const save = () => writeFileSync(context.output, `${JSON.stringify(evidence, null, 2)}\n`);
   // Each group is saved when it is done, so a failure later does not lose an hour of boots.
-  if (context.only.includes('fixture')) { evidence.fixture = runFixture(context); save(); }
-  if (context.only.includes('applications')) { evidence.applications = runApplications(context); save(); }
-  if (context.only.includes('compile-fail')) { evidence.compile_fail = runCompileFail(context); save(); }
-  if (context.only.includes('host-checks')) { evidence.host_checks = runHostChecks(context); save(); }
+  // The file is read again before each save: a run for another platform may have written to it.
+  const save = (change = () => ({})) => {
+    const evidence = existsSync(context.output) ? JSON.parse(readFileSync(context.output, 'utf8')) : {};
+    Object.assign(evidence, head, change(evidence), { images: { ...evidence.images, ...context.images } });
+    writeFileSync(context.output, `${JSON.stringify(evidence, null, 2)}\n`);
+  };
+  if (context.only.includes('fixture')) { const rows = runFixture(context); save((old) => ({ fixture: mergeRows(old.fixture, rows, context.platforms) })); }
+  if (context.only.includes('applications')) { const rows = runApplications(context); save((old) => ({ applications: mergeRows(old.applications, rows, context.platforms) })); }
+  if (context.only.includes('compile-fail')) { const rows = runCompileFail(context); save(() => ({ compile_fail: rows })); }
+  if (context.only.includes('host-checks')) { const rows = runHostChecks(context); save(() => ({ host_checks: rows })); }
   save();
   console.log(`wrote ${context.output}`);
 };

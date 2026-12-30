@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "ami-rust-dependencies"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-native-build",
@@ -16,7 +16,7 @@ dependencies = [
 
 [[package]]
 name = "ami-rust-minimal"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-native-build",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "ami-rust-qualification"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-asl",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "ami-rust-sha256sum"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-native-build",
@@ -57,14 +57,14 @@ dependencies = [
 
 [[package]]
 name = "aros"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros-sys",
 ]
 
 [[package]]
 name = "aros-asl"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-intuition",
@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "aros-audio"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -81,14 +81,14 @@ dependencies = [
 
 [[package]]
 name = "aros-clipboard"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
 ]
 
 [[package]]
 name = "aros-commodities"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "aros-cybergraphics"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-graphics",
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "aros-datatypes"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "aros-elf"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -122,7 +122,7 @@ dependencies = [
 
 [[package]]
 name = "aros-font"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-graphics",
@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "aros-graphics"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "aros-icon"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "aros-intuition"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-graphics",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "aros-locale"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "aros-mui"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-mui-sys",
@@ -173,14 +173,14 @@ dependencies = [
 
 [[package]]
 name = "aros-mui-sys"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros-sys",
 ]
 
 [[package]]
 name = "aros-native-build"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros-elf",
  "libc",
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "aros-rexx"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -199,11 +199,11 @@ dependencies = [
 
 [[package]]
 name = "aros-sys"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "aros-timer"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-sys",
@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "aros-workbench"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aros",
  "aros-icon",

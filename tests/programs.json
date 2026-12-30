@@ -1,6 +1,42 @@
 {
   "schema": "ami-rust-test-programs-v1",
   "description": "Every test program of the repository, and how a release shows that it still works. tools/check-orphans.mjs refuses a program that is not listed here, a listed program that does not exist, and a release whose native evidence does not cover everything listed. tools/native-matrix.mjs produces the evidence.",
+  "platforms": [
+    {
+      "name": "abi1",
+      "abi": "abi1",
+      "target": "x86_64-unknown-aros-abi1",
+      "machine": "QEMU pc-i440fx",
+      "image": {
+        "source": "https://downloads.sourceforge.net/project/aros/nightly2/20261211/Binaries/AROS-20261211-pc-x86_64-boot-iso.zip",
+        "file": "aros-pc-x86_64.iso",
+        "sha256": "0dadb8fb9030cb68570bbb6f4cc350ed0f0eae146afd0117ecf8b2631c8ae33e"
+      }
+    },
+    {
+      "name": "abi11",
+      "abi": "abi11",
+      "target": "x86_64-unknown-aros-abi11",
+      "machine": "QEMU pc-i440fx",
+      "image": {
+        "source": "https://github.com/deadwood2/AROS/releases/tag/ABIv11_2026.09 (AROS-202609-pc-x86_64-boot-iso.zip)",
+        "file": "aros-pc-x86_64.iso",
+        "sha256": "2228f09c73f8c7650372543e9a97f93020a1fab7ebbf4865b194c5aa9cc8ccd7"
+      }
+    },
+    {
+      "name": "aarch64-abi1",
+      "abi": "abi1",
+      "target": "aarch64-unknown-aros-abi1",
+      "machine": "QEMU raspi4b",
+      "image": {
+        "source": "https://downloads.sourceforge.net/project/aros/nightly2/20261229/Binaries/AROS-20261229-raspi-aarch64-system.tar.bz2",
+        "file": "AROS-20261229-raspi-aarch64-system.tar.bz2",
+        "sha256": "da0266686b5a5001879c066824bd0737a107ebce8794520a3eea0ec91e68e62b"
+      },
+      "note": "The runner makes an SD card image from the archive. It leaves out the drivers for the sound hardware of the Raspberry Pi, which stop in QEMU, and enables the silent VOID mode of AHI instead."
+    }
+  ],
   "fixture": {
     "path": "tests/qualification",
     "modes": [
@@ -586,6 +622,9 @@
           },
           {
             "name": "sleep",
+            "before": [
+              "Wait 12"
+            ],
             "expected_return_code": 0,
             "expect": [
               "RESULT sleep"

@@ -29,8 +29,8 @@
 //
 // With --evidence the check also reads docs/evidence/native-<version>.json, the
 // evidence tools/native-matrix.mjs writes, and refuses a release whose evidence
-// is missing, is for another version or source state, or does not cover every
-// mode, application, compile-fail fixture and host check in the manifest with
+// is missing, is for another version, source state or AROS image, or does not cover every
+// platform, mode, application, compile-fail fixture and host check in the manifest with
 // the expected result. The release workflow runs it with --evidence.
 //
 // usage: check-orphans.mjs [--evidence] [--check-issues] [--version X.Y.Z] [--repository DIR]
@@ -136,6 +136,21 @@ const programProblems = (repository, manifest, version) => {
   return problems;
 };
 
+const platformProblems = (manifest) => {
+  const problems = [];
+  const names = new Set();
+  if (!manifest.platforms?.length) problems.push('tests/programs.json names no platform to test on');
+  for (const { name, abi, target, image } of manifest.platforms ?? []) {
+    const label = `tests/programs.json: the platform ${JSON.stringify(name ?? null)}`;
+    if (names.has(name)) problems.push(`${label} is listed twice`);
+    names.add(name);
+    if (!['abi1', 'abi11'].includes(abi)) problems.push(`${label} needs the abi abi1 or abi11`);
+    if (typeof target !== 'string' || !target.endsWith(`-unknown-aros-${abi}`)) problems.push(`${label} names the target ${target}, which is not one of ${abi}`);
+    if (!/^[0-9a-f]{64}$/.test(image?.sha256 ?? '')) problems.push(`${label} does not pin its AROS image by SHA-256`);
+  }
+  return problems;
+};
+
 const looseProblems = (repository) => {
   const problems = [];
   for (const root of ['tests', 'scripts']) {
@@ -195,11 +210,15 @@ const evidenceProblems = (repository, manifest, version) => {
   if (evidence.version !== version) problems.push(`${name} is for ${evidence.version}, not ${version}`);
   if (evidence.source_clean !== true) problems.push(`${name} was produced from a source tree with uncommitted changes`);
 
-  const abis = ['abi1', 'abi11'];
+  const { platforms } = manifest;
+  for (const platform of platforms) {
+    const image = evidence.images?.[platform.name];
+    if (image !== platform.image.sha256) problems.push(`${name}: ${platform.name} was tested on the image ${image ?? '(not recorded)'}, the manifest pins ${platform.image.sha256}`);
+  }
   const known = new Set();
-  for (const abi of abis) {
+  for (const { name: abi, abi: abiOf } of platforms) {
     for (const mode of manifest.fixture.modes) {
-      if (mode.abis && !mode.abis.includes(abi)) continue;
+      if (mode.abis && !mode.abis.includes(abiOf)) continue;
       known.add(`${abi} ${mode.name}`);
       const row = (evidence.fixture ?? []).find((entry) => entry.abi === abi && entry.mode === mode.name);
       if (!row) problems.push(`${name}: no result for fixture mode ${mode.name} on ${abi}`);
@@ -211,11 +230,11 @@ const evidenceProblems = (repository, manifest, version) => {
   }
 
   const applications = new Set();
-  for (const abi of abis) {
+  for (const { name: abi, abi: abiOf } of platforms) {
     for (const application of manifest.applications) {
       if (application.run) {
         for (const mode of application.run.modes) {
-          if (mode.abis && !mode.abis.includes(abi)) continue;
+          if (mode.abis && !mode.abis.includes(abiOf)) continue;
           applications.add(`${abi} ${application.path} ${mode.name}`);
           const found = (evidence.applications ?? []).find((entry) => entry.abi === abi && entry.path === application.path && entry.mode === mode.name);
           const label = `${application.path} mode ${mode.name} on ${abi}`;
@@ -314,6 +333,7 @@ export const check = ({ repository, evidence = false, version: requested, issueS
     ...(crates !== null && isOlder(crates, released) ? [`the workspace crates have version ${crates}, older than version.txt (${released})`] : []),
     ...(crates !== null && requested !== undefined && crates !== requested ? [`the workspace crates have version ${crates}, but the version is ${requested}`] : []),
     ...programProblems(repository, manifest, requested ?? crates ?? released),
+    ...platformProblems(manifest),
     ...looseProblems(repository),
     ...scriptProblems(repository, manifest),
   ];

@@ -19,7 +19,13 @@ const put = (file, text) => {
   writeFileSync(path.join(repository, file), text);
 };
 
+const image = (byte) => ({ source: 'https://example.org/aros.iso', file: 'aros.iso', sha256: byte.repeat(32) });
+
 const manifest = () => ({
+  platforms: [
+    { name: 'abi1', abi: 'abi1', target: 'x86_64-unknown-aros-abi1', image: image('a1') },
+    { name: 'abi11', abi: 'abi11', target: 'x86_64-unknown-aros-abi11', image: image('b2') },
+  ],
   fixture: { path: 'tests/fixture', modes: [{ name: 'alloc' }, { name: 'big', abis: ['abi11'] }] },
   applications: [
     { path: 'examples/app', expected_return_code: 0 },
@@ -39,6 +45,7 @@ const evidence = () => ({
   schema: 'ami-rust-native-evidence-v1',
   version: '1.2.3',
   source_clean: true,
+  images: { abi1: 'a1'.repeat(32), abi11: 'b2'.repeat(32) },
   fixture: [
     { abi: 'abi1', mode: 'alloc', return_code: 0 },
     { abi: 'abi11', mode: 'alloc', return_code: 0 },
@@ -278,6 +285,40 @@ describe('release evidence', () => {
     const list = problems({ evidence: true }).join('\n');
     assert.match(list, /is for 1\.2\.2, not 1\.2\.3/);
     assert.match(list, /uncommitted changes/);
+  });
+
+  it('counter-probe: evidence from another AROS image, or without a recorded image, is refused', () => {
+    const value = evidence();
+    value.images = { abi1: 'cc'.repeat(32) };
+    writeEvidence(value);
+    const list = problems({ evidence: true }).join('\n');
+    assert.match(list, /abi1 was tested on the image (cc){32}, the manifest pins (a1){32}/);
+    assert.match(list, /abi11 was tested on the image \(not recorded\)/);
+  });
+
+  it('a second platform with the same ABI needs results of its own and follows the modes of that ABI', () => {
+    const list = manifest();
+    list.platforms.push({ name: 'aarch64-abi1', abi: 'abi1', target: 'aarch64-unknown-aros-abi1', image: image('c3') });
+    put('tests/programs.json', JSON.stringify(list));
+    writeEvidence({ ...evidence(), images: { ...evidence().images, 'aarch64-abi1': 'c3'.repeat(32) } });
+    const missing = problems({ evidence: true }).join('\n');
+    assert.match(missing, /no result for fixture mode alloc on aarch64-abi1/);
+    assert.match(missing, /no result for examples\/app on aarch64-abi1/);
+    assert.doesNotMatch(missing, /mode big on aarch64-abi1/);
+  });
+
+  it('counter-probe: a platform without a pinned image, with a target of the other ABI or listed twice is refused', () => {
+    const list = manifest();
+    delete list.platforms[0].image.sha256;
+    list.platforms[1].target = 'x86_64-unknown-aros-abi1';
+    list.platforms.push({ ...list.platforms[1] });
+    put('tests/programs.json', JSON.stringify(list));
+    const found = problems().join('\n');
+    assert.match(found, /platform "abi1" does not pin its AROS image/);
+    assert.match(found, /platform "abi11" names the target x86_64-unknown-aros-abi1, which is not one of abi11/);
+    assert.match(found, /platform "abi11" is listed twice/);
+    put('tests/programs.json', JSON.stringify({ ...manifest(), platforms: [] }));
+    assert.match(problems().join('\n'), /names no platform/);
   });
 
   it('counter-probe: a missing or failing mode is refused, and the ABI-v11-only mode is not needed on ABI-v1', () => {

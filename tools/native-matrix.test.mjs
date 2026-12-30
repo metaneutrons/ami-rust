@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addArguments, bootScript, guestOutput, outputProblems, resolveArguments } from './native-matrix.mjs';
+import { addArguments, bootScript, checkedImage, guestOutput, mergeRows, outputProblems, resolveArguments } from './native-matrix.mjs';
 
 describe('resolveArguments', () => {
   const values = { work: '/w/check', toolchain: '0.2.0', 'abi1-source': '/src/nx' };
@@ -104,5 +104,26 @@ describe('addArguments', () => {
       { from: 'examples/x/a=b', name: 'a' },
       { from: 'examples/x/a' },
     ]) assert.throws(() => addArguments([entry], '/repo'), /add:/, JSON.stringify(entry));
+  });
+});
+
+describe('checkedImage', () => {
+  const platform = { name: 'aarch64-abi1', image: { sha256: 'ab'.repeat(32) } };
+
+  it('accepts the pinned image and returns its digest', () => {
+    assert.equal(checkedImage(platform, `RC=0\nIMAGE_SHA256=${'ab'.repeat(32)}\nOUT=/x\n`), 'ab'.repeat(32));
+  });
+
+  it('counter-probe: another image and a runner that names none are refused', () => {
+    assert.throws(() => checkedImage(platform, `IMAGE_SHA256=${'cd'.repeat(32)}\n`), /booted the image (cd){32}, the manifest pins (ab){32}/);
+    assert.throws(() => checkedImage(platform, 'RC=0\nOUT=/x\n'), /booted the image \(no digest\)/);
+  });
+});
+
+describe('mergeRows', () => {
+  it('replaces the rows of the platforms that ran and keeps the others', () => {
+    const old = [{ abi: 'abi1', mode: 'a', n: 1 }, { abi: 'aarch64-abi1', mode: 'a', n: 1 }, { abi: 'aarch64-abi1', mode: 'gone', n: 1 }];
+    assert.deepEqual(mergeRows(old, [{ abi: 'aarch64-abi1', mode: 'a', n: 2 }], [{ name: 'aarch64-abi1' }]), [old[0], { abi: 'aarch64-abi1', mode: 'a', n: 2 }]);
+    assert.deepEqual(mergeRows(undefined, [old[0]], [{ name: 'abi1' }]), [old[0]]);
   });
 });
