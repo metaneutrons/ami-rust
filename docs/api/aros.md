@@ -148,6 +148,65 @@ value is at most 4096 bytes and cannot contain a NUL byte. When a value does not
 fit the buffer you give `var`, the result is a native error
 (`ERROR_BUFFER_OVERFLOW`, 303), not a truncated string.
 
+### Watching files
+
+`Watch::new(context, path)` asks the file system to report changes of a file or
+directory. It is available since 0.5.0.
+
+| Item | Use |
+| --- | --- |
+| `Watch::new` | Starts to watch. The object need not exist yet. |
+| `wait` | Waits for a change. |
+| `changed` | Tells whether there was one, without waiting. |
+| `signal_mask` | The signal for `wait_signals`, to wait for other events at the same time. |
+
+```rust
+use aros::{BytePath, Context, Error, Watch};
+
+fn follow(context: &Context) -> Result<(), Error> {
+    let settings = Watch::new(context, &BytePath::new(b"ENV:Example.prefs")?)?;
+    for change in 1..=3 {
+        settings.wait()?;
+        context.diagnostic(b"settings changed", change);
+    }
+    Ok(())
+}
+```
+
+Several changes in a row can arrive as one, so read the whole file again after
+each. Not every file system can report changes. On one that cannot,
+`Watch::new` fails with `ERROR_ACTION_NOT_KNOWN` (209).
+
+### Assigns
+
+An assign is a name such as `LIBS:` that stands for one or more directories.
+Assigns belong to the whole system and stay when the program ends. These
+functions are available since 0.5.0.
+
+| Item | Use |
+| --- | --- |
+| `assign`, `add_to_assign` | Set an assign to a directory, or add one to it. |
+| `assign_late`, `assign_path` | Set an assign to a path that is looked up at the first use, or at each use. |
+| `remove_assign`, `remove_from_assign` | Remove an assign, or one of its directories. |
+| `Assigns::new(context)` | Iterates over all assigns: `Assign` with `name` and `kind`. |
+| `assign_target(context, name, index, out)` | The path of one directory of an assign. |
+
+```rust
+use aros::{BytePath, Context, Error, assign, assign_target, remove_assign};
+
+fn with_data(context: &Context) -> Result<(), Error> {
+    assign(context, b"ExampleData:", &BytePath::new(b"PROGDIR:Data")?)?;
+    let mut path = [0; 256];
+    if let Some(length) = assign_target(context, b"ExampleData:", 0, &mut path)? {
+        context.diagnostic(&path[..length], 0);
+    }
+    remove_assign(context, b"ExampleData:")
+}
+```
+
+A name has at most 30 bytes (`MAX_ASSIGN_NAME_BYTES`), because DOS does not find
+longer ones in a path. An assign cannot take the name of a device or volume.
+
 ### Argument templates
 
 `Template` follows `ReadArgs`. `FROM/A/M,TO/K,ALL/S,COUNT/N`, for example, has a
