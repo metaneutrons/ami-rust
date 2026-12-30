@@ -129,13 +129,13 @@ const SOURCE_PINS: &[SourcePin] = source_pins! {
     "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json"
         => "0811c93857709d405a228d7707ac2e5161de630c65209dcf1e07e483b7fffb18",
     "tooling/crates/aros-native-build/pins/linux-x86_64/aarch64-unknown-aros-abi1-libraries.json"
-        => "820108088707c0294401cae1a6d3f91d291f1c805cbdb42f2fd6b3249a0b25de",
+        => "a6b026b45316542af9db5fb8d98c7f12a506ca2c82847f643a7996b6f3251b9f",
     "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json"
         => "ab98a80f7c4c824d74f339354d5f79cefa999c243c24ce2eb7f33b999ca587bf",
     "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json"
         => "17a53f2d3141a39a99fe6f7abb904abea045258fbb70b1bbbece21d01f43d60e",
     "tooling/crates/aros-native-build/pins/linux-aarch64/aarch64-unknown-aros-abi1-libraries.json"
-        => "9be456a5811b5c2f79c2e072810e32978b5858a21bbd47d215e07725f8110510",
+        => "df0978c003d09851dc0b3863229e77c15bca94048a98b0ae8f61198282338593",
     "targets/x86_64-unknown-aros-abi1.json"
         => "a8f8150a1b6773101ff5690046d9a31a87690d53eb191e8838160d2e1d72c7f5",
     "targets/x86_64-unknown-aros-abi11.json"
