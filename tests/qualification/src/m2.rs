@@ -43,6 +43,8 @@ fn cleanup_tree(context: &Context) {
         b"RAM:m2dir/a.txt",
         b"RAM:m2dir/b.bin",
         b"RAM:m2dir/c.txt",
+        // Left by `env_cases`, which ends with its current directory in the tree.
+        b"RAM:m2dir/file.txt",
         b"RAM:m2dir",
     ] {
         if let Some(path) = byte_path(name) {
