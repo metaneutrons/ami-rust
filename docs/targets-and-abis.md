@@ -44,6 +44,10 @@ The differences sit below the safe API.
 - The experimental [`std`](/std/): the same surface on both ABIs, with the exceptions that its page lists (the source of random numbers, and two known issues that affect only ABI-v1).
 - The build workflow: install one toolchain, add one linker configuration, choose `--target`.
 
+## AArch64
+
+The source tree builds a third target, `aarch64-unknown-aros-abi1`, for the upstream AROS port to the Raspberry Pi. It uses ABI-v1 as described above: the library base is the last ordinary argument. No release up to 0.4.0 contains it, and the [compatibility](/compatibility/) page does not list it as supported. The [platform roadmap](/platform-roadmap/) says what has been tested.
+
 ## Checking the system you have
 
 A program refuses to start, with return code 20, unless the system reports `exec.library` 51 and `dos.library` 50; on ABI-v1 it also requires a task stack of exactly 128 KiB. See [Run on AROS](/run-on-aros/). Those checks guard against an incompatible system. They do not tell you *which* ABI a system implements, so keep the ABI of your image and the target of your build paired.

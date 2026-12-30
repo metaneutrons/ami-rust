@@ -44,8 +44,9 @@ selected runtime scope; it is not a claim to review every host-tool dependency.
 
 ## GNU compiler component
 
-The SDK contains GCC 16.2.0 and binutils 2.47 programs, modified for AROS and
-built by the aros-toolchains release that `release/aros-toolchains.json` names.
+The SDK contains GCC 16.2.0 and binutils 2.47 programs, modified for AROS, once
+for x86-64 AROS in `libexec/aros/gnu` and once for AArch64 AROS in
+`libexec/aros/gnu-aarch64`. Both are built from the same sources by the aros-toolchains release that `release/aros-toolchains.json` names.
 GMP 6.3.0, which is linked into the GCC programs, is modified as well. The
 modifications are these patches of upstream AROS, at the commit that the same
 file names:
@@ -66,12 +67,13 @@ licence texts are in `share/doc/ami-rust`:
   License, version 3 or later (`LGPL-3.0.txt` with `GPL-3.0.txt`).
 - isl, linked into the GCC programs: MIT licence (`ISL.txt`).
 - Zstandard, linked into the GCC programs: BSD licence, delivered with the
-  compiler in `libexec/aros/gnu/share/licenses/zstd/LICENSE`.
+  compiler in `share/licenses/zstd/LICENSE` of its directory.
 
-The collector `x86_64-aros-collect-aros` is a program of aros-tools under
-the GNU General Public License, version 3 or later (`GPL-3.0.txt`). It contains Rust
-packages under permissive licences. The compiler delivers their licence texts, the list of the packages and the complete GNU licence texts
-in `libexec/aros/gnu/share/licenses`.
+The collectors `x86_64-aros-collect-aros` and `aarch64-aros-collect-aros` are
+builds of one program of aros-tools under the GNU General Public License,
+version 3 or later (`GPL-3.0.txt`). It contains Rust packages under permissive
+licences. Each compiler delivers their licence texts, the list of the packages
+and the complete GNU licence texts in `share/licenses` of its directory.
 
 AROS executables can contain parts of `libgcc`. It is licensed under the GPL,
 version 3 or later, with the GCC Runtime Library Exception, version 3.1
@@ -89,7 +91,9 @@ the `sources` asset of the same aros-toolchains release.
 Most of the C SDK is AROS code under the AROS Public License. The projects below
 have their own terms. The licence texts are in `share/doc/ami-rust`;
 `C-SDK-NOTICES.txt` holds the original notices of the code that is compiled
-into the static libraries, with the source file of each one.
+into the static libraries, with the source file of each one. The C SDK for
+AArch64 contains the same projects; `C-SDK-NOTICES.txt` marks the notices that
+only its static libraries need.
 
 A program that is linked with one of these static libraries contains its code,
 so the terms of that code also apply when the program is passed on.
@@ -140,7 +144,7 @@ aros-toolchains release named above.
 
 ## Complete C-SDK prerequisites
 
-The ABI-v1 C SDK and the compilers are assets of one
+The two ABI-v1 C SDKs, for x86-64 and AArch64, and the compilers are assets of one
 [aros-toolchains](https://github.com/metaneutrons/aros-toolchains) release,
 built from upstream AROS at one exact commit. That build does
 not change the AROS source.

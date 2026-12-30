@@ -479,7 +479,7 @@
       }
     },
     {
-      "bytes": 18564,
+      "bytes": 18894,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -492,7 +492,7 @@
         "notices"
       ],
       "role": "project-third-party-notices",
-      "sha256": "12b3a3a2d969fdfabb228763bfffdf20dee43d7cc9ce9a03a9c27d85a7692073",
+      "sha256": "36bda43013e07eaf8410652dc71cc92209e5bbafda4e9d2371f057d44f940886",
       "source": {
         "path": "release/bundle-assets/THIRD_PARTY_NOTICES.md"
       }
@@ -669,7 +669,7 @@
       }
     },
     {
-      "bytes": 92131,
+      "bytes": 100722,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -682,13 +682,13 @@
         "notices"
       ],
       "role": "csdk-third-party-notices",
-      "sha256": "3fc755ec256a4e531c59f9957e5245b3c0026cd0e0ff688be89aa159ef74a662",
+      "sha256": "48b41a4299d99864d71ddf5b9df818ce807798e66178b47cd9c4cd40400b4453",
       "source": {
         "path": "release/licences/C-SDK-NOTICES.txt"
       }
     },
     {
-      "bytes": 1762,
+      "bytes": 1783,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -701,7 +701,7 @@
         "notices"
       ],
       "role": "csdk-source-availability",
-      "sha256": "fe9520e6b38ba20286d94f6c4f46c454ef6193b39288a64c1876fa4768871085",
+      "sha256": "70b1362f1675a4094ff64a0ef4e13a127eee173c7a19ef9e8d44e64a0285b0e2",
       "source": {
         "path": "release/SOURCE-AVAILABILITY.md"
       }

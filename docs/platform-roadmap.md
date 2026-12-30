@@ -20,10 +20,11 @@ Additional AROS targets are independent ports, not aliases of x86-64:
 4. extend rustup distribution metadata without changing existing toolchain
    identities.
 
-AArch64 with ABI-v1 is the next target. The raw crates, the native bridge and the `std` patch support
-it in the source tree, and the `std` programs and the qualification fixture ran on the upstream AROS
-system image for the Raspberry Pi in QEMU (`raspi3b` and `raspi4b`). No released toolchain contains the
-target yet, and it has not been tested on Raspberry Pi hardware. RV32 remains exploratory until AROS itself
+AArch64 with ABI-v1 is the next target, `aarch64-unknown-aros-abi1`. The toolchain built from the source
+tree contains it: a GCC and a C SDK of its own next to those for x86-64, and the compiled `core`, `alloc`
+and `std`. The `std` programs and the qualification fixture ran on the upstream AROS system image for the
+Raspberry Pi in QEMU (`raspi3b` and `raspi4b`). No released toolchain contains the target yet, and it has
+not been tested on Raspberry Pi hardware. RV32 remains exploratory until AROS itself
 has a stable ABI and bootable baseline for it.
 
 ## Rust `std`
