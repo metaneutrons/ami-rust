@@ -17,6 +17,7 @@ extern crate alloc;
 mod m10;
 mod m11;
 mod m12;
+mod m13;
 mod m2;
 mod m3;
 mod m4;
@@ -2736,6 +2737,20 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-commodities-forgotten", 1)
             } else {
                 fatal(context, 121)
+            }
+        }
+        Some("audio") => {
+            if m13::audio(context) {
+                success(context, b"qualification-audio", 6)
+            } else {
+                fatal(context, 122)
+            }
+        }
+        Some("audio-forgotten") => {
+            if m13::audio_forgotten(context) {
+                success(context, b"qualification-audio-forgotten", 1)
+            } else {
+                fatal(context, 123)
             }
         }
         Some("clipboard-forgotten") => {
