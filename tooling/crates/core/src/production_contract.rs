@@ -6,6 +6,7 @@
 
 use crate::{
     Refusal, Result,
+    aros_targets::AROS_TARGETS,
     digest::{is_sha256_digest, sha256_file},
     json::{JsonProfile, read_json},
 };
@@ -37,6 +38,7 @@ const REQUIRED_INPUTS: &[&str] = &[
     "rust-src",
     "std-aros-patch",
     "std-aros-source",
+    "target-definition-aarch64-abi1",
     "target-definition-abi1",
     "target-definition-abi11",
     "target-specification-abi1",
@@ -44,8 +46,10 @@ const REQUIRED_INPUTS: &[&str] = &[
     "target-vendor-archive",
 ];
 const REQUIRED_OUTPUTS: &[&str] = &[
+    "aarch64-csdk-sysroot",
     "abi1-csdk-sysroot",
     "abi11-csdk-sysroot",
+    "aros-aarch64-abi1-target-sysroot",
     "aros-abi1-target-sysroot",
     "aros-abi11-target-sysroot",
     "artifact-signature",
@@ -528,18 +532,10 @@ fn verify_targets(targets: &[Target]) -> Result<()> {
             ))
         })
         .collect::<Result<BTreeSet<_>>>()?;
-    let expected = BTreeSet::from([
-        (
-            "x86_64-unknown-aros-abi1",
-            "AROS ABI-v1",
-            "target-specification-abi1",
-        ),
-        (
-            "x86_64-unknown-aros-abi11",
-            "AROS ABI-v11",
-            "target-specification-abi11",
-        ),
-    ]);
+    let expected = AROS_TARGETS
+        .iter()
+        .map(|target| (target.name, target.abi, target.specification_role))
+        .collect::<BTreeSet<_>>();
     if actual != expected || targets.len() != expected.len() {
         return Err(Refusal::new(
             "production contract target matrix differs from M7",
@@ -615,9 +611,7 @@ fn verify_inputs(
         {
             return Err(Refusal::new("production input role or identity is invalid"));
         }
-        if input.role.starts_with("native-link-tools-")
-            || ["abi1-csdk-archive", "aros-toolchains-sources"].contains(&input.role.as_str())
-        {
+        if crate::aros_toolchains::owns_role(&input.role) {
             return Err(Refusal::new(format!(
                 "production input {} belongs to release/aros-toolchains.json",
                 input.role
@@ -1121,13 +1115,25 @@ mod tests {
                 .iter()
                 .find(|input| input.role == format!("native-link-tools-{host}"))
                 .expect("the plan contains the compiler of its host");
-            assert!(
-                compiler
-                    .url
-                    .as_deref()
-                    .is_some_and(|url| url.contains("/aros-toolchains/releases/download/v0.4.0/")),
-                "{host}"
-            );
+            let aarch64 = |role: &str| {
+                plan.inputs
+                    .iter()
+                    .find(|input| input.role == role)
+                    .expect("the plan contains the AArch64 inputs of its host")
+            };
+            for input in [
+                compiler,
+                aarch64(&format!("aarch64-link-tools-{host}")),
+                aarch64("aarch64-csdk-archive"),
+            ] {
+                assert!(
+                    input.url.as_deref().is_some_and(
+                        |url| url.contains("/aros-toolchains/releases/download/v0.4.0/")
+                    ),
+                    "{host}: {}",
+                    input.role
+                );
+            }
         }
     }
 
@@ -1151,19 +1157,27 @@ mod tests {
         )
         .unwrap();
         assert!(verify_contract(&root, &contract).is_ok());
-        let mut compiler = contract
+        let compiler = contract
             .inputs
             .iter()
             .find(|input| input.role == "upstream-cargo-linux-x86_64")
             .unwrap()
             .clone();
-        compiler.role = "native-link-tools-linux-x86_64".to_owned();
-        contract.inputs.push(compiler);
-        let error = verify_contract(&root, &contract).unwrap_err().to_string();
-        assert!(
-            error.contains("belongs to release/aros-toolchains.json"),
-            "{error}"
-        );
+        for role in [
+            "native-link-tools-linux-x86_64",
+            "aarch64-link-tools-linux-x86_64",
+            "aarch64-csdk-archive",
+        ] {
+            let mut compiler = compiler.clone();
+            compiler.role = role.to_owned();
+            contract.inputs.push(compiler);
+            let error = verify_contract(&root, &contract).unwrap_err().to_string();
+            assert!(
+                error.contains("belongs to release/aros-toolchains.json"),
+                "{error}"
+            );
+            contract.inputs.pop();
+        }
     }
 
     #[test]

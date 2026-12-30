@@ -1,8 +1,9 @@
 //! ABI-v1 compiler and C-SDK inputs from an aros-toolchains release.
 //!
 //! `release/aros-toolchains.json` names the aros-toolchains release whose
-//! compilers and `pc-x86_64` SDK ami-rust consumes, and the upstream AROS
-//! commit both were built from. ami-rust builds no AROS SDK of its own.
+//! compilers and ABI-v1 C SDKs ami-rust consumes, for x86-64 and for AArch64,
+//! and the upstream AROS commit all of them were built from. ami-rust builds
+//! no AROS SDK of its own.
 //!
 //! The compiler family is GNU (GCC 16.2.0) first, because aros-toolchains
 //! releases GNU compilers from upstream AROS before LLVM. LLVM 23.1.0 follows
@@ -23,13 +24,58 @@ use std::{collections::BTreeMap, path::Path};
 
 /// Repository-relative path of the manifest.
 pub const MANIFEST_PATH: &str = "release/aros-toolchains.json";
-const SCHEMA: &str = "ami-rust-aros-toolchains-inputs-v1";
+const SCHEMA: &str = "ami-rust-aros-toolchains-inputs-v2";
 const AWAITING: &str = "AWAITING_AROS_TOOLCHAINS_RELEASE";
 const PINNED: &str = "PINNED";
 const PRODUCER_REPOSITORY: &str = "metaneutrons/aros-toolchains";
 const UPSTREAM_REPOSITORY: &str = "aros-development-team/AROS";
-const PROFILE: &str = "pc-x86_64";
-const SDK_TARGET: &str = "x86_64-unknown-aros-abi1";
+
+/// The release assets of one target: a compiler for each host and one SDK.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TargetAssets {
+    /// Rust target that links with these assets.
+    pub target: &'static str,
+    /// Profile of the compiler, as aros-toolchains names it.
+    pub compiler_profile: &'static str,
+    /// Production-plan role of the compiler, followed by `-{host}`.
+    pub compiler_role: &'static str,
+    /// Profile of the SDK, as aros-toolchains names it.
+    pub sdk_profile: &'static str,
+    /// Production-plan role of the SDK.
+    pub sdk_role: &'static str,
+}
+
+/// Targets whose compiler and SDK the manifest names.
+pub const TARGET_ASSETS: [TargetAssets; 2] = [
+    TargetAssets {
+        target: "x86_64-unknown-aros-abi1",
+        compiler_profile: "pc-x86_64",
+        compiler_role: "native-link-tools",
+        sdk_profile: "pc-x86_64",
+        sdk_role: "abi1-csdk-archive",
+    },
+    TargetAssets {
+        target: "aarch64-unknown-aros-abi1",
+        compiler_profile: "rpi-aarch64",
+        compiler_role: "aarch64-link-tools",
+        sdk_profile: "raspi-aarch64",
+        sdk_role: "aarch64-csdk-archive",
+    },
+];
+/// Production-plan role of the corresponding source of every asset.
+pub const SOURCES_ROLE: &str = "aros-toolchains-sources";
+
+/// Whether `role` names an input that only this manifest may declare.
+pub fn owns_role(role: &str) -> bool {
+    role == SOURCES_ROLE
+        || TARGET_ASSETS.iter().any(|assets| {
+            role == assets.sdk_role
+                || role
+                    .strip_prefix(assets.compiler_role)
+                    .is_some_and(|host| host.starts_with('-'))
+        })
+}
+
 /// Compiler families and the exact version admitted for each.
 const COMPILER_FAMILIES: [(CompilerFamily, &str, &str); 2] = [
     (CompilerFamily::Gnu, "gnu", "16.2.0"),
@@ -77,9 +123,18 @@ pub struct PinnedInputs {
     pub upstream_commit: String,
     pub compiler_family: CompilerFamily,
     pub compiler_version: String,
+    /// The assets of every row of [`TARGET_ASSETS`], in the same order.
+    pub targets: Vec<PinnedTarget>,
+    pub sources: Asset,
+}
+
+/// The pinned assets of one target.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PinnedTarget {
+    pub assets: TargetAssets,
+    /// Compiler of each host.
     pub compilers: BTreeMap<String, Asset>,
     pub sdk: Asset,
-    pub sources: Asset,
 }
 
 /// The manifest as checked: pinned, or waiting with the missing inputs named.
@@ -98,33 +153,35 @@ pub struct RemoteInput<'a> {
 }
 
 impl PinnedInputs {
-    /// Production-plan inputs: `native-link-tools-{host}` for each compiler,
-    /// `abi1-csdk-archive` for the SDK and `aros-toolchains-sources` for the
-    /// corresponding source.
+    /// Production-plan inputs: for each target the compiler of each host
+    /// (`native-link-tools-{host}`, `aarch64-link-tools-{host}`) and the SDK
+    /// (`abi1-csdk-archive`, `aarch64-csdk-archive`), and
+    /// `aros-toolchains-sources` for the corresponding source of all of them.
     pub fn remote_inputs(&self) -> Vec<RemoteInput<'_>> {
-        let mut inputs = self
-            .compilers
-            .iter()
-            .map(|(host, asset)| RemoteInput {
-                role: format!("native-link-tools-{host}"),
-                hosts: HOSTS
-                    .iter()
-                    .copied()
-                    .filter(|candidate| candidate == host)
-                    .collect(),
-                asset,
-            })
-            .collect::<Vec<_>>();
-        for (role, asset) in [
-            ("abi1-csdk-archive", &self.sdk),
-            ("aros-toolchains-sources", &self.sources),
-        ] {
+        let mut inputs = Vec::new();
+        for target in &self.targets {
+            inputs.extend(target.compilers.iter().map(|(host, asset)| {
+                RemoteInput {
+                    role: format!("{}-{host}", target.assets.compiler_role),
+                    hosts: HOSTS
+                        .iter()
+                        .copied()
+                        .filter(|candidate| candidate == host)
+                        .collect(),
+                    asset,
+                }
+            }));
             inputs.push(RemoteInput {
-                role: role.to_owned(),
+                role: target.assets.sdk_role.to_owned(),
                 hosts: HOSTS.to_vec(),
-                asset,
+                asset: &target.sdk,
             });
         }
+        inputs.push(RemoteInput {
+            role: SOURCES_ROLE.to_owned(),
+            hosts: HOSTS.to_vec(),
+            asset: &self.sources,
+        });
         inputs
     }
 }
@@ -163,7 +220,7 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
     keys(
         root,
         &[
-            "compiler", "producer", "schema", "sdk", "sources", "status", "upstream",
+            "compiler", "producer", "schema", "sdks", "sources", "status", "upstream",
         ],
         "manifest",
     )?;
@@ -201,14 +258,7 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
     }
 
     let compiler = object(field(root, "compiler")?, "compiler")?;
-    keys(
-        compiler,
-        &["family", "hosts", "profile", "version"],
-        "compiler",
-    )?;
-    if text(compiler, "profile")? != PROFILE {
-        return Err(refuse("compiler is not a pc-x86_64 group"));
-    }
+    keys(compiler, &["family", "profiles", "version"], "compiler")?;
     let family_name = text(compiler, "family")?;
     let compiler_version = text(compiler, "version")?;
     let Some((compiler_family, _, _)) = COMPILER_FAMILIES
@@ -220,14 +270,14 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
         )));
     };
     let compiler_family = *compiler_family;
-    let hosts = object(field(compiler, "hosts")?, "compiler hosts")?;
-    keys(hosts, &HOSTS, "compiler hosts")?;
-
-    let sdk = object(field(root, "sdk")?, "sdk")?;
-    keys(sdk, &["archive", "profile", "target"], "sdk")?;
-    if text(sdk, "target")? != SDK_TARGET || text(sdk, "profile")? != PROFILE {
-        return Err(refuse("sdk is not the ABI-v1 pc-x86_64 SDK"));
-    }
+    let profiles = object(field(compiler, "profiles")?, "compiler profiles")?;
+    keys(
+        profiles,
+        &TARGET_ASSETS.map(|assets| assets.compiler_profile),
+        "compiler profiles",
+    )?;
+    let sdks = object(field(root, "sdks")?, "sdks")?;
+    keys(sdks, &TARGET_ASSETS.map(|assets| assets.target), "sdks")?;
 
     let mut missing = Vec::new();
     if release.is_none() {
@@ -236,22 +286,45 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
     if commit.is_none() {
         missing.push("upstream.commit".to_owned());
     }
-    let mut compilers = BTreeMap::new();
-    for host in HOSTS {
-        match asset(
-            field(hosts, host)?,
-            release,
-            &format!("compiler.hosts.{host}"),
-        )? {
-            Some(asset) => {
-                compilers.insert(host.to_owned(), asset);
+    let mut targets = Vec::new();
+    for assets in TARGET_ASSETS {
+        let profile = assets.compiler_profile;
+        let label = format!("compiler.profiles.{profile}");
+        let hosts = object(field(profiles, profile)?, &label)?;
+        keys(hosts, &HOSTS, &label)?;
+        let mut compilers = BTreeMap::new();
+        for host in HOSTS {
+            let label = format!("{label}.{host}");
+            match asset(field(hosts, host)?, release, &label)? {
+                Some(asset) => {
+                    // The two compilers of a host differ only in this suffix.
+                    require_name_suffix(&asset, &format!("-{host}-{profile}"), &label)?;
+                    compilers.insert(host.to_owned(), asset);
+                }
+                None => missing.push(label),
             }
-            None => missing.push(format!("compiler.hosts.{host}")),
         }
-    }
-    let sdk_asset = asset(field(sdk, "archive")?, release, "sdk.archive")?;
-    if sdk_asset.is_none() {
-        missing.push("sdk.archive".to_owned());
+        let label = format!("sdks.{}", assets.target);
+        let sdk = object(field(sdks, assets.target)?, &label)?;
+        keys(sdk, &["archive", "profile"], &label)?;
+        if text(sdk, "profile")? != assets.sdk_profile {
+            return Err(refuse(format!(
+                "{label} is not the {} SDK",
+                assets.sdk_profile
+            )));
+        }
+        let label = format!("{label}.archive");
+        match asset(field(sdk, "archive")?, release, &label)? {
+            Some(sdk) => {
+                require_name_suffix(&sdk, &format!("-{}", assets.sdk_profile), &label)?;
+                targets.push(PinnedTarget {
+                    assets,
+                    compilers,
+                    sdk,
+                });
+            }
+            None => missing.push(label),
+        }
     }
     let sources = asset(field(root, "sources")?, release, "sources")?;
     if sources.is_none() {
@@ -264,8 +337,7 @@ pub fn parse(bytes: &[u8]) -> Result<Inputs> {
             upstream_commit: commit.unwrap_or_default().to_owned(),
             compiler_family,
             compiler_version: compiler_version.to_owned(),
-            compilers,
-            sdk: sdk_asset.expect("checked above"),
+            targets,
             sources: sources.expect("checked above"),
         }))),
         (PINNED, false) => Err(refuse(format!(
@@ -325,6 +397,22 @@ fn asset(value: &Value, release: Option<&str>, label: &str) -> Result<Option<Ass
         archive_root: archive_root.to_owned(),
         format,
     }))
+}
+
+fn require_name_suffix(asset: &Asset, suffix: &str, label: &str) -> Result<()> {
+    let stem = asset
+        .name
+        .strip_suffix(&format!(".{}", asset.format))
+        .unwrap_or_default();
+    if stem.ends_with(suffix) {
+        Ok(())
+    } else {
+        Err(refuse(format!(
+            "{label} names {}, which is not an asset for {}",
+            asset.name,
+            &suffix[1..]
+        )))
+    }
 }
 
 fn check_release_tag(tag: &str) -> Result<()> {
@@ -407,6 +495,22 @@ mod tests {
         })
     }
 
+    const X86_64: &str = "x86_64-unknown-aros-abi1";
+    const AARCH64: &str = "aarch64-unknown-aros-abi1";
+
+    fn compilers(profile: &str) -> Value {
+        HOSTS
+            .iter()
+            .map(|host| {
+                (
+                    (*host).to_owned(),
+                    asset_row(&format!("gnu-{host}-{profile}.tar.xz")),
+                )
+            })
+            .collect::<Map<_, _>>()
+            .into()
+    }
+
     fn pinned() -> Value {
         json!({
             "schema": SCHEMA,
@@ -416,14 +520,15 @@ mod tests {
             "compiler": {
                 "family": "gnu",
                 "version": "16.2.0",
-                "profile": "pc-x86_64",
-                "hosts": {
-                    "linux-aarch64": asset_row("gnu-linux-aarch64.tar.xz"),
-                    "linux-x86_64": asset_row("gnu-linux-x86_64.tar.xz"),
-                    "macos-aarch64": asset_row("gnu-macos-aarch64.tar.xz")
+                "profiles": {
+                    "pc-x86_64": compilers("pc-x86_64"),
+                    "rpi-aarch64": compilers("rpi-aarch64")
                 }
             },
-            "sdk": {"target": SDK_TARGET, "profile": "pc-x86_64", "archive": asset_row("sdk-pc-x86_64.tar.xz")},
+            "sdks": {
+                (X86_64): {"profile": "pc-x86_64", "archive": asset_row("sdk-pc-x86_64.tar.xz")},
+                (AARCH64): {"profile": "raspi-aarch64", "archive": asset_row("sdk-raspi-aarch64.tar.xz")}
+            },
             "sources": asset_row("sources.tar.xz")
         })
     }
@@ -440,7 +545,10 @@ mod tests {
             .unwrap();
         let inputs = require_pinned(&root).unwrap();
         assert_eq!(inputs.compiler_family, CompilerFamily::Gnu);
-        assert_eq!(inputs.compilers.len(), 3);
+        assert_eq!(inputs.targets.len(), 2);
+        for target in &inputs.targets {
+            assert_eq!(target.compilers.len(), 3, "{}", target.assets.target);
+        }
         let release = "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.4.0/";
         for input in inputs.remote_inputs() {
             assert!(input.asset.url.starts_with(release), "{}", input.asset.url);
@@ -451,9 +559,11 @@ mod tests {
     fn a_waiting_manifest_refuses_production() {
         let mut value = pinned();
         value["status"] = json!(AWAITING);
-        value["sdk"]["archive"] = Value::Null;
+        value["sdks"][AARCH64]["archive"] = Value::Null;
         let inputs = check(&value).unwrap();
-        assert!(matches!(&inputs, Inputs::Awaiting { missing } if *missing == ["sdk.archive"]));
+        assert!(
+            matches!(&inputs, Inputs::Awaiting { missing } if *missing == ["sdks.aarch64-unknown-aros-abi1.archive"])
+        );
         let error = inputs.require_pinned().unwrap_err().to_string();
         assert!(
             error.contains("waits for an aros-toolchains release"),
@@ -466,7 +576,10 @@ mod tests {
         let Inputs::Pinned(inputs) = check(&pinned()).unwrap() else {
             panic!("pinned manifest was not admitted");
         };
-        assert_eq!(inputs.compilers.len(), 3);
+        assert_eq!(inputs.targets.len(), 2);
+        for target in &inputs.targets {
+            assert_eq!(target.compilers.len(), 3, "{}", target.assets.target);
+        }
         assert_eq!(inputs.compiler_family, CompilerFamily::Gnu);
         let roles = inputs
             .remote_inputs()
@@ -480,11 +593,21 @@ mod tests {
                 ("native-link-tools-linux-x86_64".to_owned(), 1),
                 ("native-link-tools-macos-aarch64".to_owned(), 1),
                 ("abi1-csdk-archive".to_owned(), 3),
+                ("aarch64-link-tools-linux-aarch64".to_owned(), 1),
+                ("aarch64-link-tools-linux-x86_64".to_owned(), 1),
+                ("aarch64-link-tools-macos-aarch64".to_owned(), 1),
+                ("aarch64-csdk-archive".to_owned(), 3),
                 ("aros-toolchains-sources".to_owned(), 3),
             ]
         );
+        for input in inputs.remote_inputs() {
+            assert!(owns_role(&input.role), "{}", input.role);
+        }
+        for role in ["native-link-tools", "aarch64-link-toolset", "rust-src", ""] {
+            assert!(!owns_role(role), "{role}");
+        }
         assert_eq!(
-            inputs.sdk.url,
+            inputs.targets[0].sdk.url,
             "https://github.com/metaneutrons/aros-toolchains/releases/download/v0.2.0/sdk-pc-x86_64.tar.xz"
         );
     }
@@ -514,10 +637,68 @@ mod tests {
 
     #[test]
     fn refuses_a_pinned_status_with_a_missing_input() {
+        for pointer in [
+            "/compiler/profiles/pc-x86_64/linux-aarch64",
+            "/compiler/profiles/rpi-aarch64/linux-aarch64",
+            "/compiler/profiles/rpi-aarch64/macos-aarch64",
+            "/sdks/x86_64-unknown-aros-abi1/archive",
+            "/sdks/aarch64-unknown-aros-abi1/archive",
+        ] {
+            let mut value = pinned();
+            *value.pointer_mut(pointer).unwrap() = Value::Null;
+            let error = check(&value).unwrap_err().to_string();
+            assert!(
+                error.contains(&pointer[1..].replace('/', ".")),
+                "{pointer}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_a_manifest_without_the_aarch64_assets() {
         let mut value = pinned();
-        value["compiler"]["hosts"]["linux-aarch64"] = Value::Null;
-        let error = check(&value).unwrap_err().to_string();
-        assert!(error.contains("compiler.hosts.linux-aarch64"), "{error}");
+        value["compiler"]["profiles"]
+            .as_object_mut()
+            .unwrap()
+            .remove("rpi-aarch64");
+        assert!(check(&value).is_err());
+        let mut value = pinned();
+        value["sdks"].as_object_mut().unwrap().remove(AARCH64);
+        assert!(check(&value).is_err());
+    }
+
+    #[test]
+    fn refuses_assets_of_another_target_or_host() {
+        for (pointer, name) in [
+            (
+                "/compiler/profiles/rpi-aarch64/linux-x86_64/name",
+                "gnu-linux-x86_64-pc-x86_64.tar.xz",
+            ),
+            (
+                "/compiler/profiles/rpi-aarch64/linux-x86_64/name",
+                "gnu-linux-aarch64-rpi-aarch64.tar.xz",
+            ),
+            (
+                "/compiler/profiles/pc-x86_64/macos-aarch64/name",
+                "gnu-macos-aarch64-rpi-aarch64.tar.xz",
+            ),
+            (
+                "/sdks/aarch64-unknown-aros-abi1/archive/name",
+                "sdk-pc-x86_64.tar.xz",
+            ),
+            (
+                "/sdks/x86_64-unknown-aros-abi1/archive/name",
+                "sdk-raspi-aarch64.tar.xz",
+            ),
+        ] {
+            let mut value = pinned();
+            *value.pointer_mut(pointer).unwrap() = json!(name);
+            let error = check(&value).unwrap_err().to_string();
+            assert!(error.contains("is not an asset for"), "{pointer}: {error}");
+        }
+        let mut value = pinned();
+        value["sdks"][AARCH64]["profile"] = json!("pc-x86_64");
+        assert!(check(&value).is_err());
     }
 
     #[test]
@@ -551,20 +732,41 @@ mod tests {
     #[test]
     fn refuses_malformed_assets_and_unknown_keys() {
         for (pointer, replacement) in [
-            ("/sdk/archive/sha256", json!("A".repeat(64))),
-            ("/sdk/archive/name", json!("../escape.tar.xz")),
-            ("/sdk/archive/name", json!("sdk.zip")),
-            ("/sdk/archive/archive_root", json!("a/b")),
-            ("/sdk/archive/bytes", json!(0)),
+            (
+                "/sdks/x86_64-unknown-aros-abi1/archive/sha256",
+                json!("A".repeat(64)),
+            ),
+            (
+                "/sdks/x86_64-unknown-aros-abi1/archive/name",
+                json!("../escape.tar.xz"),
+            ),
+            (
+                "/sdks/x86_64-unknown-aros-abi1/archive/name",
+                json!("sdk.zip"),
+            ),
+            (
+                "/sdks/x86_64-unknown-aros-abi1/archive/archive_root",
+                json!("a/b"),
+            ),
+            ("/sdks/x86_64-unknown-aros-abi1/archive/bytes", json!(0)),
             ("/upstream/commit", json!("4c877d0553")),
             ("/producer/release", json!("latest")),
         ] {
             let mut value = pinned();
             *value.pointer_mut(pointer).unwrap() = replacement;
             assert!(check(&value).is_err(), "{pointer} was admitted");
+            let Some(aarch64) = pointer
+                .strip_prefix("/sdks/x86_64-unknown-aros-abi1")
+                .map(|rest| format!("/sdks/{AARCH64}{rest}"))
+            else {
+                continue;
+            };
+            let mut other = pinned();
+            *other.pointer_mut(&aarch64).unwrap() = value.pointer(pointer).unwrap().clone();
+            assert!(check(&other).is_err(), "{aarch64} was admitted");
         }
         let mut value = pinned();
-        value["compiler"]["hosts"]["macos-x86_64"] = Value::Null;
+        value["compiler"]["profiles"]["rpi-aarch64"]["macos-x86_64"] = Value::Null;
         assert!(check(&value).is_err());
         let mut value = pinned();
         value["extra"] = json!(1);

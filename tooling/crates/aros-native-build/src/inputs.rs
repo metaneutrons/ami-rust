@@ -12,7 +12,7 @@ use crate::portable_view::{
 use crate::public_view::{PUBLIC_VIEW_JSON, PublicViewPolicy};
 use crate::recipe::{ArosAbi, NativeBuildRecipe, NativeCompiler, NativeRecipePaths, TargetArch};
 use crate::{Refusal, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -22,25 +22,149 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const ABI1_TARGET: &str = "x86_64-unknown-aros-abi1";
-const ABI11_TARGET: &str = "x86_64-unknown-aros-abi11";
 const RUST_CARGO_PATH: &str = "bin/cargo";
 const SOURCE_LINKER_PATH: &str = "bin/aros-link";
 const SOURCE_LINKER_LIMIT: u64 = 128 * 1024 * 1024;
-const COMPILER_ROOT: &str = "libexec/aros/gnu";
-const CSDK_ROOT: &str = "lib/aros/c-sdk";
-const ABI11_CSDK_ROOT: &str = "lib/aros/c-sdk-abi11";
 const COMPOSED_CARGO_PATH: &str = "bin/cargo";
-const COLLECTOR_NAME: &str = "x86_64-aros-collect-aros";
 const LEGACY_TARGET_ALIAS_PATH: &str = "lib/rustlib/x86_64-aros/target.json";
-const ABI1_TARGET_SPEC_PATH: &str =
-    "lib/rustlib/x86_64-unknown-aros-abi1/x86_64-unknown-aros-abi1.json";
-const ABI11_TARGET_SPEC_PATH: &str =
-    "lib/rustlib/x86_64-unknown-aros-abi11/x86_64-unknown-aros-abi11.json";
-const ABI1_TARGET_ALIAS_PATH: &str = "lib/rustlib/x86_64-unknown-aros-abi1/target.json";
-const ABI11_TARGET_ALIAS_PATH: &str = "lib/rustlib/x86_64-unknown-aros-abi11/target.json";
-const ABI1_TARGET_LIBRARY_ROOT: &str = "lib/rustlib/x86_64-unknown-aros-abi1/lib";
-const ABI11_TARGET_LIBRARY_ROOT: &str = "lib/rustlib/x86_64-unknown-aros-abi11/lib";
+
+/// One AROS target of the composed prefix.
+///
+/// The variants are the only pairs of processor and ABI for which the prefix
+/// has a compiler, a C SDK, target libraries and a target specification.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum ArosTarget {
+    /// `x86_64-unknown-aros-abi1`
+    #[serde(rename = "x86_64-unknown-aros-abi1")]
+    X86_64Abi1,
+    /// `x86_64-unknown-aros-abi11`
+    #[serde(rename = "x86_64-unknown-aros-abi11")]
+    X86_64Abi11,
+    /// `aarch64-unknown-aros-abi1`
+    #[serde(rename = "aarch64-unknown-aros-abi1")]
+    Aarch64Abi1,
+}
+
+impl ArosTarget {
+    /// Every target of the prefix, in the order of its component tables.
+    pub const ALL: [Self; 3] = [Self::X86_64Abi1, Self::X86_64Abi11, Self::Aarch64Abi1];
+
+    /// The target with this Rust target name, if the prefix has it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|target| target.name() == name)
+    }
+
+    /// Rust target name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::X86_64Abi1 => "x86_64-unknown-aros-abi1",
+            Self::X86_64Abi11 => "x86_64-unknown-aros-abi11",
+            Self::Aarch64Abi1 => "aarch64-unknown-aros-abi1",
+        }
+    }
+
+    /// AROS ABI of the target.
+    pub fn abi(self) -> ArosAbi {
+        match self {
+            Self::X86_64Abi1 | Self::Aarch64Abi1 => ArosAbi::Abi1,
+            Self::X86_64Abi11 => ArosAbi::Abi11,
+        }
+    }
+
+    /// Processor of the target.
+    pub fn arch(self) -> TargetArch {
+        match self {
+            Self::X86_64Abi1 | Self::X86_64Abi11 => TargetArch::X86_64,
+            Self::Aarch64Abi1 => TargetArch::Aarch64,
+        }
+    }
+
+    fn compiler(self) -> &'static CompilerComponent {
+        match self.arch() {
+            TargetArch::X86_64 => &COMPILERS[0],
+            TargetArch::Aarch64 => &COMPILERS[1],
+        }
+    }
+
+    fn csdk(self) -> &'static CsdkComponent {
+        match self {
+            Self::X86_64Abi1 => &CSDKS[0],
+            Self::X86_64Abi11 => &CSDKS[1],
+            Self::Aarch64Abi1 => &CSDKS[2],
+        }
+    }
+
+    fn specification(self) -> &'static [u8] {
+        match self {
+            Self::X86_64Abi1 => include_bytes!("../data/x86_64-unknown-aros-abi1.json"),
+            Self::X86_64Abi11 => include_bytes!("../data/x86_64-unknown-aros-abi11.json"),
+            Self::Aarch64Abi1 => include_bytes!("../data/aarch64-unknown-aros-abi1.json"),
+        }
+    }
+
+    fn specification_path(self) -> String {
+        format!("lib/rustlib/{0}/{0}.json", self.name())
+    }
+
+    fn alias_path(self) -> String {
+        format!("lib/rustlib/{}/target.json", self.name())
+    }
+
+    fn library_root(self) -> String {
+        format!("lib/rustlib/{}/lib", self.name())
+    }
+}
+
+/// A C compiler of the prefix. GCC finds its programs relative to its driver,
+/// so each compiler has a directory of its own.
+struct CompilerComponent {
+    /// Name in the public-view policy and in the input identity.
+    component: &'static str,
+    root: &'static str,
+    collector: &'static str,
+    label: &'static str,
+}
+
+const COMPILERS: [CompilerComponent; 2] = [
+    CompilerComponent {
+        component: "gnu",
+        root: "libexec/aros/gnu",
+        collector: "x86_64-aros-collect-aros",
+        label: "C compiler",
+    },
+    CompilerComponent {
+        component: "gnu-aarch64",
+        root: "libexec/aros/gnu-aarch64",
+        collector: "aarch64-aros-collect-aros",
+        label: "AArch64 C compiler",
+    },
+];
+
+/// A C SDK of the prefix, one for each target.
+struct CsdkComponent {
+    /// Name in the input identity.
+    component: &'static str,
+    root: &'static str,
+    label: &'static str,
+}
+
+const CSDKS: [CsdkComponent; 3] = [
+    CsdkComponent {
+        component: "csdk",
+        root: "lib/aros/c-sdk",
+        label: "ABI1 C SDK",
+    },
+    CsdkComponent {
+        component: "abi11-csdk",
+        root: "lib/aros/c-sdk-abi11",
+        label: "ABI11 C SDK",
+    },
+    CsdkComponent {
+        component: "aarch64-csdk",
+        root: "lib/aros/c-sdk-aarch64",
+        label: "AArch64 C SDK",
+    },
+];
 
 /// A verified toolchain prefix used by the native build crate.
 ///
@@ -52,8 +176,6 @@ pub struct Toolchain {
     root: PathBuf,
     rustc: PathBuf,
     cargo: PathBuf,
-    toolchain_root: PathBuf,
-    collector: PathBuf,
     linker_identity: PortableFile,
     host: &'static str,
     source_date_epoch: u64,
@@ -78,8 +200,6 @@ impl Toolchain {
         Ok(Self {
             rustc: root.join("bin/rustc"),
             cargo: root.join(COMPOSED_CARGO_PATH),
-            toolchain_root: root.join(COMPILER_ROOT),
-            collector: root.join(COMPILER_ROOT).join(COLLECTOR_NAME),
             linker_identity,
             root,
             host,
@@ -162,52 +282,46 @@ impl Toolchain {
         &self.cargo
     }
 
-    /// Return the exact C compiler component root.
-    pub fn toolchain_root(&self) -> &Path {
-        &self.toolchain_root
+    /// Return the exact C compiler component root for one target.
+    pub fn toolchain_root(&self, target: ArosTarget) -> PathBuf {
+        self.root.join(target.compiler().root)
     }
 
-    /// Return the exact C SDK root selected for one admitted AROS ABI.
-    pub fn sdk_root(&self, abi: ArosAbi) -> PathBuf {
-        self.root.join(match abi {
-            ArosAbi::Abi1 => CSDK_ROOT,
-            ArosAbi::Abi11 => ABI11_CSDK_ROOT,
-        })
+    /// Return the exact C SDK root for one target.
+    pub fn sdk_root(&self, target: ArosTarget) -> PathBuf {
+        self.root.join(target.csdk().root)
     }
 
-    /// Return the pinned AROS collector path.
-    pub fn collector(&self) -> &Path {
-        &self.collector
+    /// Return the pinned AROS collector path for one target.
+    pub fn collector(&self, target: ArosTarget) -> PathBuf {
+        self.toolchain_root(target)
+            .join(target.compiler().collector)
     }
 
-    /// Select all verified inputs for this ABI's native compile and link recipe.
+    /// Select all verified inputs for this target's native compile and link recipe.
     pub(crate) fn recipe(
         &self,
-        abi: ArosAbi,
+        target: ArosTarget,
         source_root: PathBuf,
         testing: bool,
     ) -> NativeBuildRecipe {
         NativeBuildRecipe {
             paths: NativeRecipePaths {
                 source_root,
-                toolchain_root: self.toolchain_root.clone(),
-                sdk_root: self.sdk_root(abi),
-                collector: self.collector.clone(),
+                toolchain_root: self.toolchain_root(target),
+                sdk_root: self.sdk_root(target),
+                collector: self.collector(target),
             },
-            // The prefix has a compiler and an SDK only for x86-64.
-            arch: TargetArch::X86_64,
-            abi,
+            arch: target.arch(),
+            abi: target.abi(),
             compiler: NativeCompiler::Gnu,
             testing,
         }
     }
 
-    /// Return the pinned target specification path selected for one AROS ABI.
-    pub fn target_spec(&self, abi: ArosAbi) -> PathBuf {
-        self.root.join(match abi {
-            ArosAbi::Abi1 => ABI1_TARGET_SPEC_PATH,
-            ArosAbi::Abi11 => ABI11_TARGET_SPEC_PATH,
-        })
+    /// Return the pinned target specification path for one target.
+    pub fn target_spec(&self, target: ArosTarget) -> PathBuf {
+        self.root.join(target.specification_path())
     }
 
     /// Return the pinned source-date epoch for reproducible native outputs.
@@ -280,17 +394,17 @@ struct TargetLibrariesPin {
 struct EmbeddedPins {
     rust: &'static str,
     cargo: &'static str,
-    compiler: &'static str,
-    csdk: &'static str,
-    abi11_csdk: &'static str,
-    abi1_target: &'static str,
-    abi11_target: &'static str,
-    abi1_target_libraries: &'static str,
-    abi11_target_libraries: &'static str,
+    /// In the order of [`COMPILERS`].
+    compilers: [&'static str; COMPILERS.len()],
+    /// In the order of [`CSDKS`].
+    csdks: [&'static str; CSDKS.len()],
+    /// In the order of [`ArosTarget::ALL`].
+    targets: [&'static str; ArosTarget::ALL.len()],
+    target_libraries: [&'static str; ArosTarget::ALL.len()],
 }
 
 struct TargetInputs {
-    name: String,
+    target: ArosTarget,
     libraries: Inventory,
     spec_sha256: String,
 }
@@ -298,10 +412,12 @@ struct TargetInputs {
 struct Pins {
     rust: Inventory,
     cargo: Inventory,
-    compiler: Inventory,
-    csdk: Inventory,
-    abi11_csdk: Inventory,
-    targets: [TargetInputs; 2],
+    /// In the order of [`COMPILERS`].
+    compilers: Vec<Inventory>,
+    /// In the order of [`CSDKS`].
+    csdks: Vec<Inventory>,
+    /// In the order of [`ArosTarget::ALL`].
+    targets: Vec<TargetInputs>,
     source_date_epoch: u64,
     identity: String,
     public_view: PublicViewPolicy,
@@ -317,38 +433,47 @@ impl Pins {
             &public_view,
         )?;
         let cargo = parse_inventory("Cargo", embedded.cargo)?;
-        let compiler = public_inventory(
-            parse_inventory("C compiler", embedded.compiler)?,
-            "gnu",
-            &public_view,
-        )?;
-        let csdk = parse_inventory("C SDK", embedded.csdk)?;
-        let abi11_csdk = parse_inventory("ABI11 C SDK", embedded.abi11_csdk)?;
-        let (abi1, abi1_epoch) = parse_target_inputs(
-            ABI1_TARGET,
-            embedded.abi1_target,
-            embedded.abi1_target_libraries,
-        )?;
-        let (abi11, abi11_epoch) = parse_target_inputs(
-            ABI11_TARGET,
-            embedded.abi11_target,
-            embedded.abi11_target_libraries,
-        )?;
-        if abi1_epoch != abi11_epoch {
-            return Err(Refusal::new(
-                "embedded ABI target pins use different source-date epochs",
-            ));
+        let compilers = COMPILERS
+            .iter()
+            .zip(embedded.compilers)
+            .map(|(compiler, raw)| {
+                public_inventory(
+                    parse_inventory(compiler.label, raw)?,
+                    compiler.component,
+                    &public_view,
+                )
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let csdks = CSDKS
+            .iter()
+            .zip(embedded.csdks)
+            .map(|(csdk, raw)| parse_inventory(csdk.label, raw))
+            .collect::<Result<Vec<_>>>()?;
+        let mut targets = Vec::new();
+        let mut epochs = BTreeSet::new();
+        for ((target, raw), libraries) in ArosTarget::ALL
+            .into_iter()
+            .zip(embedded.targets)
+            .zip(embedded.target_libraries)
+        {
+            let (inputs, epoch) = parse_target_inputs(target, raw, libraries)?;
+            targets.push(inputs);
+            epochs.insert(epoch);
         }
+        let (Some(&source_date_epoch), 1) = (epochs.first(), epochs.len()) else {
+            return Err(Refusal::new(
+                "embedded AROS target pins use different source-date epochs",
+            ));
+        };
 
         let identity = input_identity(host, &embedded);
         Ok(Self {
             rust,
             cargo,
-            compiler,
-            csdk,
-            abi11_csdk,
-            targets: [abi1, abi11],
-            source_date_epoch: abi1_epoch,
+            compilers,
+            csdks,
+            targets,
+            source_date_epoch,
             identity,
             public_view,
         })
@@ -356,13 +481,13 @@ impl Pins {
 }
 
 fn parse_target_inputs(
-    expected_target: &str,
+    expected_target: ArosTarget,
     target_raw: &str,
     libraries_raw: &str,
 ) -> Result<(TargetInputs, u64)> {
     let target: TargetPin = parse_pin("target", target_raw)?;
     let libraries: TargetLibrariesPin = parse_pin("target libraries", libraries_raw)?;
-    if target.schema != "aros-native-build-target-v1" || target.target != expected_target {
+    if target.schema != "aros-native-build-target-v1" || target.target != expected_target.name() {
         return Err(Refusal::new(
             "embedded native-build target pin has an unsupported schema or target",
         ));
@@ -373,7 +498,8 @@ fn parse_target_inputs(
         ));
     }
     validate_sha256(&target.spec_sha256, "target specification pin")?;
-    if libraries.schema != "aros-target-library-candidate-v1" || libraries.target != expected_target
+    if libraries.schema != "aros-target-library-candidate-v1"
+        || libraries.target != expected_target.name()
     {
         return Err(Refusal::new(
             "embedded target-library pin has an unsupported schema or target",
@@ -381,7 +507,7 @@ fn parse_target_inputs(
     }
     Ok((
         TargetInputs {
-            name: target.target,
+            target: expected_target,
             libraries: Inventory {
                 files: libraries.files,
                 symlinks: libraries.symlinks,
@@ -392,51 +518,52 @@ fn parse_target_inputs(
     ))
 }
 
+/// Pin files of one host. `$libraries` is the directory of its target-library pins.
+macro_rules! host_pins {
+    ($host:literal, $rust:literal, $libraries:literal) => {
+        EmbeddedPins {
+            rust: include_str!(concat!("../pins/", $host, "/", $rust)),
+            cargo: include_str!(concat!("../pins/", $host, "/cargo.json")),
+            compilers: [
+                include_str!(concat!("../pins/", $host, "/toolchain.json")),
+                include_str!(concat!("../pins/", $host, "/toolchain-aarch64.json")),
+            ],
+            csdks: [
+                include_str!(concat!("../pins/", $host, "/csdk.json")),
+                include_str!("../data/abi11-csdk-profile.json"),
+                include_str!("../pins/csdk-aarch64.json"),
+            ],
+            targets: [
+                include_str!("../pins/x86_64-unknown-aros-abi1.json"),
+                include_str!("../pins/x86_64-unknown-aros-abi11.json"),
+                include_str!("../pins/aarch64-unknown-aros-abi1.json"),
+            ],
+            target_libraries: [
+                include_str!(concat!(
+                    "../pins/",
+                    $libraries,
+                    "x86_64-unknown-aros-abi1-libraries.json"
+                )),
+                include_str!(concat!(
+                    "../pins/",
+                    $libraries,
+                    "x86_64-unknown-aros-abi11-libraries.json"
+                )),
+                include_str!(concat!(
+                    "../pins/",
+                    $libraries,
+                    "aarch64-unknown-aros-abi1-libraries.json"
+                )),
+            ],
+        }
+    };
+}
+
 fn embedded_pins_for_host(host: &str) -> Result<EmbeddedPins> {
     match host {
-        "macos-aarch64" => Ok(EmbeddedPins {
-            rust: include_str!("../pins/macos-aarch64/rust-runtime-v2.json"),
-            cargo: include_str!("../pins/macos-aarch64/cargo.json"),
-            compiler: include_str!("../pins/macos-aarch64/toolchain.json"),
-            csdk: include_str!("../pins/macos-aarch64/csdk.json"),
-            abi11_csdk: include_str!("../data/abi11-csdk-profile.json"),
-            abi1_target: include_str!("../pins/x86_64-unknown-aros-abi1.json"),
-            abi11_target: include_str!("../pins/x86_64-unknown-aros-abi11.json"),
-            abi1_target_libraries: include_str!("../pins/x86_64-unknown-aros-abi1-libraries.json"),
-            abi11_target_libraries: include_str!(
-                "../pins/x86_64-unknown-aros-abi11-libraries.json"
-            ),
-        }),
-        "linux-x86_64" => Ok(EmbeddedPins {
-            rust: include_str!("../pins/linux-x86_64/rust.json"),
-            cargo: include_str!("../pins/linux-x86_64/cargo.json"),
-            compiler: include_str!("../pins/linux-x86_64/toolchain.json"),
-            csdk: include_str!("../pins/linux-x86_64/csdk.json"),
-            abi11_csdk: include_str!("../data/abi11-csdk-profile.json"),
-            abi1_target: include_str!("../pins/x86_64-unknown-aros-abi1.json"),
-            abi11_target: include_str!("../pins/x86_64-unknown-aros-abi11.json"),
-            abi1_target_libraries: include_str!(
-                "../pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json"
-            ),
-            abi11_target_libraries: include_str!(
-                "../pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json"
-            ),
-        }),
-        "linux-aarch64" => Ok(EmbeddedPins {
-            rust: include_str!("../pins/linux-aarch64/rust.json"),
-            cargo: include_str!("../pins/linux-aarch64/cargo.json"),
-            compiler: include_str!("../pins/linux-aarch64/toolchain.json"),
-            csdk: include_str!("../pins/linux-aarch64/csdk.json"),
-            abi11_csdk: include_str!("../data/abi11-csdk-profile.json"),
-            abi1_target: include_str!("../pins/x86_64-unknown-aros-abi1.json"),
-            abi11_target: include_str!("../pins/x86_64-unknown-aros-abi11.json"),
-            abi1_target_libraries: include_str!(
-                "../pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json"
-            ),
-            abi11_target_libraries: include_str!(
-                "../pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json"
-            ),
-        }),
+        "macos-aarch64" => Ok(host_pins!("macos-aarch64", "rust-runtime-v2.json", "")),
+        "linux-x86_64" => Ok(host_pins!("linux-x86_64", "rust.json", "linux-x86_64/")),
+        "linux-aarch64" => Ok(host_pins!("linux-aarch64", "rust.json", "linux-aarch64/")),
         _ => Err(Refusal::new(
             "no native-build input pins are embedded for this host",
         )),
@@ -487,21 +614,25 @@ fn input_identity_with_views(
     public_view: &str,
     portable_view: &str,
 ) -> String {
-    let inputs = [
-        ("rust", pins.rust),
-        ("cargo", pins.cargo),
-        ("gnu", pins.compiler),
-        ("csdk", pins.csdk),
-        ("abi11-csdk", pins.abi11_csdk),
-        ("abi1-target", pins.abi1_target),
-        ("abi11-target", pins.abi11_target),
-        ("abi1-target-libraries", pins.abi1_target_libraries),
-        ("abi11-target-libraries", pins.abi11_target_libraries),
-        ("public-view", public_view),
-        ("portable-view", portable_view),
+    let mut inputs = vec![
+        ("rust".to_owned(), pins.rust),
+        ("cargo".to_owned(), pins.cargo),
     ];
+    for (compiler, raw) in COMPILERS.iter().zip(pins.compilers) {
+        inputs.push((compiler.component.to_owned(), raw));
+    }
+    for (csdk, raw) in CSDKS.iter().zip(pins.csdks) {
+        inputs.push((csdk.component.to_owned(), raw));
+    }
+    for (index, target) in ArosTarget::ALL.into_iter().enumerate() {
+        let name = target.name();
+        inputs.push((format!("{name}-target"), pins.targets[index]));
+        inputs.push((format!("{name}-libraries"), pins.target_libraries[index]));
+    }
+    inputs.push(("public-view".to_owned(), public_view));
+    inputs.push(("portable-view".to_owned(), portable_view));
     let mut digest = Sha256::new();
-    digest.update(b"aros-native-build-input-identity-v5\0");
+    digest.update(b"aros-native-build-input-identity-v6\0");
     for (label, bytes) in inputs {
         digest.update((label.len() as u64).to_be_bytes());
         digest.update(label.as_bytes());
@@ -510,7 +641,8 @@ fn input_identity_with_views(
     }
     let final_digest = digest.finalize();
     format!(
-        "{host}:{ABI1_TARGET}+{ABI11_TARGET}:sha256:{}",
+        "{host}:{}:sha256:{}",
+        ArosTarget::ALL.map(ArosTarget::name).join("+"),
         hex_digest(&final_digest)
     )
 }
@@ -524,8 +656,13 @@ fn verify_prefix(
     for excluded in pins.public_view.exclusions() {
         let path = match excluded.component.as_str() {
             "rust" => excluded.path.clone(),
-            "gnu" => format!("{COMPILER_ROOT}/{}", excluded.path),
-            _ => return Err(Refusal::new("unsupported public-view component")),
+            name => {
+                let compiler = COMPILERS
+                    .iter()
+                    .find(|compiler| compiler.component == name)
+                    .ok_or_else(|| Refusal::new("unsupported public-view component"))?;
+                format!("{}/{}", compiler.root, excluded.path)
+            }
         };
         refuse_reintroduced_public_helper(root, &path)?;
     }
@@ -538,21 +675,18 @@ fn verify_prefix(
     }
 
     let portable = compose_portable_inventory(pins, &linker_identity)?;
-    const EXACT_TREES: [(&str, &str); 5] = [
-        (COMPILER_ROOT, "C compiler"),
-        (CSDK_ROOT, "ABI1 C SDK"),
-        (ABI11_CSDK_ROOT, "ABI11 C SDK"),
-        (ABI1_TARGET_LIBRARY_ROOT, "ABI1 target libraries"),
-        (ABI11_TARGET_LIBRARY_ROOT, "ABI11 target libraries"),
-    ];
+    let exact_trees = exact_trees();
     verify_inventory_members(
         root,
         &portable,
         "native build input",
-        &EXACT_TREES.map(|(prefix, _)| prefix),
+        &exact_trees
+            .iter()
+            .map(|(prefix, _)| prefix.as_str())
+            .collect::<Vec<_>>(),
     )?;
 
-    for (prefix, label) in EXACT_TREES {
+    for (prefix, label) in &exact_trees {
         let component_root = ensure_directory_chain(root, prefix, label)?;
         let inventory = inventory_under_prefix(&portable, prefix, label)?;
         verify_exact_tree(&component_root, &inventory, label)?;
@@ -560,6 +694,23 @@ fn verify_prefix(
     verify_materialized_link_modes(root, &portable)?;
 
     Ok(linker_identity)
+}
+
+/// Directories of the prefix that hold exactly the pinned files and nothing else.
+fn exact_trees() -> Vec<(String, String)> {
+    let compilers = COMPILERS
+        .iter()
+        .map(|compiler| (compiler.root.to_owned(), compiler.label.to_owned()));
+    let csdks = CSDKS
+        .iter()
+        .map(|csdk| (csdk.root.to_owned(), csdk.label.to_owned()));
+    let libraries = ArosTarget::ALL.into_iter().map(|target| {
+        (
+            target.library_root(),
+            format!("{} target libraries", target.name()),
+        )
+    });
+    compilers.chain(csdks).chain(libraries).collect()
 }
 
 fn compose_portable_inventory(
@@ -571,10 +722,13 @@ fn compose_portable_inventory(
     expected_entries(&pins.rust, "Rust sysroot")?;
     unique_file_pin(&pins.rust, RUST_CARGO_PATH, "Rust sysroot")?;
     expected_entries(&pins.cargo, "Cargo")?;
-    expected_entries(&pins.compiler, "C compiler")?;
-    unique_file_pin(&pins.compiler, COLLECTOR_NAME, "C compiler")?;
-    expected_entries(&pins.csdk, "ABI1 C SDK")?;
-    expected_entries(&pins.abi11_csdk, "ABI11 C SDK")?;
+    for (compiler, inventory) in COMPILERS.iter().zip(&pins.compilers) {
+        expected_entries(inventory, compiler.label)?;
+        unique_file_pin(inventory, compiler.collector, compiler.label)?;
+    }
+    for (csdk, inventory) in CSDKS.iter().zip(&pins.csdks) {
+        expected_entries(inventory, csdk.label)?;
+    }
     for target in &pins.targets {
         expected_entries(&target.libraries, "AROS target libraries")?;
     }
@@ -602,32 +756,26 @@ fn compose_portable_inventory(
     let cargo = unique_file_pin(&pins.cargo, COMPOSED_CARGO_PATH, "Cargo")?;
     files.push(portable_file(cargo, COMPOSED_CARGO_PATH.to_owned()));
 
-    append_files(&mut files, &pins.compiler.files, COMPILER_ROOT);
-    append_links(&mut links, &pins.compiler.symlinks, COMPILER_ROOT);
-    append_files(&mut files, &pins.csdk.files, CSDK_ROOT);
-    append_links(&mut links, &pins.csdk.symlinks, CSDK_ROOT);
-    append_files(&mut files, &pins.abi11_csdk.files, ABI11_CSDK_ROOT);
-    append_links(&mut links, &pins.abi11_csdk.symlinks, ABI11_CSDK_ROOT);
-    for (target, prefix) in pins
-        .targets
+    let components = COMPILERS
         .iter()
-        .zip([ABI1_TARGET_LIBRARY_ROOT, ABI11_TARGET_LIBRARY_ROOT])
-    {
-        append_files(&mut files, &target.libraries.files, prefix);
-        append_links(&mut links, &target.libraries.symlinks, prefix);
+        .map(|compiler| compiler.root)
+        .zip(&pins.compilers)
+        .chain(CSDKS.iter().map(|csdk| csdk.root).zip(&pins.csdks));
+    for (root, inventory) in components {
+        append_files(&mut files, &inventory.files, root);
+        append_links(&mut links, &inventory.symlinks, root);
+    }
+    for inputs in &pins.targets {
+        let root = inputs.target.library_root();
+        append_files(&mut files, &inputs.libraries.files, &root);
+        append_links(&mut links, &inputs.libraries.symlinks, &root);
+        links.push(PortableLink {
+            path: inputs.target.alias_path(),
+            target: format!("{}.json", inputs.target.name()),
+        });
     }
 
     files.extend(target_spec_identities(pins)?);
-    links.extend([
-        PortableLink {
-            path: ABI1_TARGET_ALIAS_PATH.to_owned(),
-            target: format!("{ABI1_TARGET}.json"),
-        },
-        PortableLink {
-            path: ABI11_TARGET_ALIAS_PATH.to_owned(),
-            target: format!("{ABI11_TARGET}.json"),
-        },
-    ]);
     files.push(linker_identity.clone());
 
     derive_portable_inventory(&files, &links)
@@ -663,32 +811,19 @@ fn append_links(output: &mut Vec<PortableLink>, links: &[SymlinkPin], prefix: &s
 }
 
 fn target_spec_identities(pins: &Pins) -> Result<Vec<PortableFile>> {
-    let definitions: [(&str, &str, &[u8]); 2] = [
-        (
-            ABI1_TARGET,
-            ABI1_TARGET_SPEC_PATH,
-            include_bytes!("../data/x86_64-unknown-aros-abi1.json"),
-        ),
-        (
-            ABI11_TARGET,
-            ABI11_TARGET_SPEC_PATH,
-            include_bytes!("../data/x86_64-unknown-aros-abi11.json"),
-        ),
-    ];
-    definitions
-        .into_iter()
-        .zip(&pins.targets)
-        .map(|((name, path, bytes), pin)| {
-            let actual_sha256 = hex_digest(&Sha256::digest(bytes));
-            if pin.name != name || actual_sha256 != pin.spec_sha256 {
+    pins.targets
+        .iter()
+        .map(|inputs| {
+            let bytes = inputs.target.specification();
+            if hex_digest(&Sha256::digest(bytes)) != inputs.spec_sha256 {
                 return Err(Refusal::new(
                     "embedded target specification does not match its fixed target pin",
                 ));
             }
             Ok(PortableFile {
-                path: path.to_owned(),
+                path: inputs.target.specification_path(),
                 bytes: bytes.len() as u64,
-                sha256: pin.spec_sha256.clone(),
+                sha256: inputs.spec_sha256.clone(),
                 mode: None,
             })
         })
@@ -774,7 +909,7 @@ fn refuse_reintroduced_public_helper(root: &Path, relative: &str) -> Result<()> 
     Ok(())
 }
 
-/// Verify regular-view rows outside the three separately exact subtrees.
+/// Verify regular-view rows outside the separately exact subtrees.
 /// Rust root membership deliberately permits unrelated rustup administration
 /// files to coexist with the pinned SDK rows.
 fn verify_inventory_members(
@@ -1526,13 +1661,14 @@ fn hex_digest(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        ABI1_TARGET_SPEC_PATH, FilePin, Inventory, Pins, SymlinkPin, Toolchain,
-        embedded_pins_for_host, expected_entries, host_for_target, input_identity,
-        parse_relative_path, verify_exact_tree, verify_file_with_mode,
+        ArosTarget, FilePin, Inventory, Pins, SymlinkPin, Toolchain, embedded_pins_for_host,
+        expected_entries, host_for_target, input_identity, parse_relative_path, verify_exact_tree,
+        verify_file_with_mode,
     };
     use crate::portable_view::{
         PORTABLE_VIEW_JSON, PortableFile, PortableInventory, PortableLink, ResolvedLink,
     };
+    use crate::recipe::TargetArch;
     use sha2::{Digest, Sha256};
     use std::{
         fs,
@@ -1591,22 +1727,37 @@ mod tests {
             (
                 "C compiler",
                 "e491e007759e334ed641a715b12b3919a8c56693c096a2d618ee7168fe747826",
-                arm.compiler,
+                arm.compilers[0],
             ),
             (
                 "C SDK",
                 "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
-                arm.csdk,
+                arm.csdks[0],
             ),
             (
                 "target",
                 "76a48903f4bde78aee187a0e07adc8308239be7f9b8e3716c07ad08b0e97986c",
-                arm.abi1_target,
+                arm.targets[0],
+            ),
+            (
+                "AArch64 C compiler",
+                "50d704e25c4b4586cb407ce12743b89283a9854dbbb4f5d0dcca4cdbfb93689c",
+                arm.compilers[1],
+            ),
+            (
+                "AArch64 C SDK",
+                "c84fa2e87a388f9d97437124e1065d03672cb5e6b261f2f17c5a375fc2040bf5",
+                arm.csdks[2],
+            ),
+            (
+                "AArch64 target",
+                "e8fa8d094752a82f42f3f7f569d90133ed6a0b96db80a72a36f76a0cc1781a37",
+                arm.targets[2],
             ),
             (
                 "target libraries",
                 "ab98a80f7c4c824d74f339354d5f79cefa999c243c24ce2eb7f33b999ca587bf",
-                arm.abi1_target_libraries,
+                arm.target_libraries[0],
             ),
         ];
         for (name, expected_sha256, bytes) in expected {
@@ -1627,12 +1778,16 @@ mod tests {
             pins.cargo.files[0].sha256,
             "44a4f14309e8d807e9e514f2c3b95be5ec0717887b5e6edadf112b8f7235c371"
         );
-        assert_eq!(pins.compiler.files.len(), 1209);
-        assert_eq!(pins.compiler.symlinks.len(), 0);
-        assert_eq!(pins.csdk.files.len(), 2325);
-        assert_eq!(pins.csdk.symlinks.len(), 1);
+        let counts = |inventories: &[Inventory]| {
+            inventories
+                .iter()
+                .map(|inventory| (inventory.files.len(), inventory.symlinks.len()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(counts(&pins.compilers), [(1209, 0), (1095, 0)]);
+        assert_eq!(counts(&pins.csdks), [(2325, 1), (214, 0), (2319, 1)]);
         assert!(pins.identity.starts_with(
-            "linux-aarch64:x86_64-unknown-aros-abi1+x86_64-unknown-aros-abi11:sha256:"
+            "linux-aarch64:x86_64-unknown-aros-abi1+x86_64-unknown-aros-abi11+aarch64-unknown-aros-abi1:sha256:"
         ));
 
         let mac = Pins::for_host("macos-aarch64").unwrap();
@@ -1640,7 +1795,7 @@ mod tests {
 
         let linux_x86 = embedded_pins_for_host("linux-x86_64").unwrap();
         assert_eq!(
-            digest_text(linux_x86.abi1_target_libraries),
+            digest_text(linux_x86.target_libraries[0]),
             "df318be66d2bef228612471d6a27ec25dfce4995afea52d09c616139c8716cdf"
         );
         assert_eq!(
@@ -1674,7 +1829,7 @@ mod tests {
         ];
         for (host, hashes) in existing_hosts {
             let pins = embedded_pins_for_host(host).unwrap();
-            let actual = [pins.rust, pins.cargo, pins.compiler, pins.csdk].map(digest_text);
+            let actual = [pins.rust, pins.cargo, pins.compilers[0], pins.csdks[0]].map(digest_text);
             assert_eq!(actual, hashes, "existing {host} pins changed");
             Pins::for_host(host).unwrap();
         }
@@ -1684,58 +1839,134 @@ mod tests {
     fn every_linux_aarch64_pin_participates_in_input_identity() {
         let pins = embedded_pins_for_host("linux-aarch64").unwrap();
         let identity = input_identity("linux-aarch64", &pins);
-        let mut rust = pins;
-        rust.rust = changed_text(pins.rust);
-        assert_ne!(
-            input_identity("linux-aarch64", &rust),
-            identity,
-            "rust missing from identity"
-        );
-        let mut cargo = pins;
-        cargo.cargo = changed_text(pins.cargo);
-        assert_ne!(
-            input_identity("linux-aarch64", &cargo),
-            identity,
-            "cargo missing from identity"
-        );
-        let mut compiler = pins;
-        compiler.compiler = changed_text(pins.compiler);
-        assert_ne!(
-            input_identity("linux-aarch64", &compiler),
-            identity,
-            "C compiler missing from identity"
-        );
-        let mut csdk = pins;
-        csdk.csdk = changed_text(pins.csdk);
-        assert_ne!(
-            input_identity("linux-aarch64", &csdk),
-            identity,
-            "csdk missing from identity"
-        );
-        let mut abi11_csdk = pins;
-        abi11_csdk.abi11_csdk = changed_text(pins.abi11_csdk);
-        assert_ne!(
-            input_identity("linux-aarch64", &abi11_csdk),
-            identity,
-            "ABI11 C SDK missing from identity"
-        );
-        let mut target = pins;
-        target.abi1_target = changed_text(pins.abi1_target);
-        assert_ne!(
-            input_identity("linux-aarch64", &target),
-            identity,
-            "ABI1 target missing from identity"
-        );
-        let mut target = pins;
-        target.abi11_target = changed_text(pins.abi11_target);
-        assert_ne!(input_identity("linux-aarch64", &target), identity);
-        let mut libraries = pins;
-        libraries.abi1_target_libraries = changed_text(pins.abi1_target_libraries);
-        assert_ne!(input_identity("linux-aarch64", &libraries), identity);
-        let mut libraries = pins;
-        libraries.abi11_target_libraries = changed_text(pins.abi11_target_libraries);
-        assert_ne!(input_identity("linux-aarch64", &libraries), identity);
+        let require_changed = |name: String, edit: &dyn Fn(&mut super::EmbeddedPins)| {
+            let mut changed = pins;
+            edit(&mut changed);
+            assert_ne!(
+                input_identity("linux-aarch64", &changed),
+                identity,
+                "{name} missing from identity"
+            );
+        };
+        require_changed("rust".to_owned(), &|pins| {
+            pins.rust = changed_text(pins.rust)
+        });
+        require_changed("cargo".to_owned(), &|pins| {
+            pins.cargo = changed_text(pins.cargo);
+        });
+        for index in 0..pins.compilers.len() {
+            require_changed(format!("compiler {index}"), &|pins| {
+                pins.compilers[index] = changed_text(pins.compilers[index]);
+            });
+        }
+        for index in 0..pins.csdks.len() {
+            require_changed(format!("C SDK {index}"), &|pins| {
+                pins.csdks[index] = changed_text(pins.csdks[index]);
+            });
+        }
+        for index in 0..pins.targets.len() {
+            require_changed(format!("target {index}"), &|pins| {
+                pins.targets[index] = changed_text(pins.targets[index]);
+            });
+            require_changed(format!("target libraries {index}"), &|pins| {
+                pins.target_libraries[index] = changed_text(pins.target_libraries[index]);
+            });
+        }
+        require_changed("order of the C SDKs".to_owned(), &|pins| {
+            pins.csdks.swap(0, 2);
+        });
         assert_ne!(input_identity("linux-x86_64", &pins), identity);
+    }
+
+    #[test]
+    fn every_target_selects_its_own_components() {
+        let toolchain = Toolchain {
+            root: PathBuf::from("/toolchain"),
+            rustc: PathBuf::from("/toolchain/bin/rustc"),
+            cargo: PathBuf::from("/toolchain/bin/cargo"),
+            linker_identity: PortableFile {
+                path: "bin/aros-link".to_owned(),
+                bytes: 1,
+                sha256: digest_text("linker"),
+                mode: Some(0o755),
+            },
+            host: "linux-x86_64",
+            source_date_epoch: 0,
+            identity: "fixture identity".to_owned(),
+        };
+        for (name, driver_root, collector, sdk, arch) in [
+            (
+                "x86_64-unknown-aros-abi1",
+                "/toolchain/libexec/aros/gnu",
+                "x86_64-aros-collect-aros",
+                "/toolchain/lib/aros/c-sdk",
+                TargetArch::X86_64,
+            ),
+            (
+                "x86_64-unknown-aros-abi11",
+                "/toolchain/libexec/aros/gnu",
+                "x86_64-aros-collect-aros",
+                "/toolchain/lib/aros/c-sdk-abi11",
+                TargetArch::X86_64,
+            ),
+            (
+                "aarch64-unknown-aros-abi1",
+                "/toolchain/libexec/aros/gnu-aarch64",
+                "aarch64-aros-collect-aros",
+                "/toolchain/lib/aros/c-sdk-aarch64",
+                TargetArch::Aarch64,
+            ),
+        ] {
+            let target = ArosTarget::from_name(name).unwrap();
+            assert_eq!(serde_json::to_value(target).unwrap(), name);
+            let recipe = toolchain.recipe(target, PathBuf::from("/source"), false);
+            assert_eq!(recipe.arch, arch, "{name}");
+            assert_eq!(
+                recipe.paths.toolchain_root,
+                Path::new(driver_root),
+                "{name}"
+            );
+            assert_eq!(
+                recipe.paths.collector,
+                Path::new(driver_root).join(collector),
+                "{name}"
+            );
+            assert_eq!(recipe.paths.sdk_root, Path::new(sdk), "{name}");
+            assert_eq!(
+                toolchain.target_spec(target),
+                PathBuf::from(format!("/toolchain/lib/rustlib/{name}/{name}.json"))
+            );
+        }
+        for name in ["aarch64-unknown-aros-abi11", "x86_64-aros", ""] {
+            assert!(ArosTarget::from_name(name).is_none(), "{name}");
+            assert!(serde_json::from_value::<ArosTarget>(name.into()).is_err());
+        }
+    }
+
+    #[test]
+    fn libraries_of_another_target_are_refused() {
+        let pins = embedded_pins_for_host("linux-aarch64").unwrap();
+        for (index, target) in ArosTarget::ALL.into_iter().enumerate() {
+            super::parse_target_inputs(target, pins.targets[index], pins.target_libraries[index])
+                .unwrap();
+            let other = (index + 1) % ArosTarget::ALL.len();
+            assert!(
+                super::parse_target_inputs(
+                    target,
+                    pins.targets[index],
+                    pins.target_libraries[other]
+                )
+                .is_err()
+            );
+            assert!(
+                super::parse_target_inputs(
+                    target,
+                    pins.targets[other],
+                    pins.target_libraries[index]
+                )
+                .is_err()
+            );
+        }
     }
 
     #[test]
@@ -1743,9 +1974,11 @@ mod tests {
         let policy = super::PublicViewPolicy::embedded().unwrap();
         for host in ["macos-aarch64", "linux-x86_64", "linux-aarch64"] {
             let embedded = embedded_pins_for_host(host).unwrap();
-            for (component, raw, excluded) in
-                [("rust", embedded.rust, 11), ("gnu", embedded.compiler, 5)]
-            {
+            for (component, raw, excluded) in [
+                ("rust", embedded.rust, 11),
+                ("gnu", embedded.compilers[0], 5),
+                ("gnu-aarch64", embedded.compilers[1], 5),
+            ] {
                 let parent: Inventory = super::parse_inventory(component, raw).unwrap();
                 let derived = super::public_inventory(parent.clone(), component, &policy).unwrap();
                 assert_eq!(parent.files.len() - derived.files.len(), excluded);
@@ -1848,6 +2081,10 @@ mod tests {
                 "targets/x86_64-unknown-aros-abi11.json",
             ),
             (
+                "data/aarch64-unknown-aros-abi1.json",
+                "targets/aarch64-unknown-aros-abi1.json",
+            ),
+            (
                 "data/abi11-csdk-profile.json",
                 "release/abi11-csdk/profile.json",
             ),
@@ -1869,12 +2106,13 @@ mod tests {
         let pins = Pins::for_host("linux-aarch64").unwrap();
         let temp = TempDirectory::new();
         let target_spec = include_bytes!("../data/x86_64-unknown-aros-abi1.json");
-        let path = temp.0.join(ABI1_TARGET_SPEC_PATH);
+        let relative = ArosTarget::X86_64Abi1.specification_path();
+        let path = temp.0.join(&relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, target_spec).unwrap();
         verify_file_with_mode(
             &temp.0,
-            ABI1_TARGET_SPEC_PATH,
+            &relative,
             None,
             &pins.targets[0].spec_sha256,
             "AROS target specification",
@@ -1888,7 +2126,7 @@ mod tests {
         assert!(
             verify_file_with_mode(
                 &temp.0,
-                ABI1_TARGET_SPEC_PATH,
+                &relative,
                 None,
                 &pins.targets[0].spec_sha256,
                 "AROS target specification",
@@ -1961,10 +2199,7 @@ mod tests {
             let pins = Pins::for_host(host).unwrap();
             let portable = super::compose_portable_inventory(&pins, &linker_identity).unwrap();
             assert!(portable.files.len() > 7_000, "{host}");
-            for path in [
-                super::ABI1_TARGET_ALIAS_PATH,
-                super::ABI11_TARGET_ALIAS_PATH,
-            ] {
+            for path in ArosTarget::ALL.map(ArosTarget::alias_path) {
                 assert!(
                     portable.files.iter().any(|file| file.path == path),
                     "{host}: {path}"
@@ -2018,12 +2253,16 @@ mod tests {
 
             for (path, sha256) in [
                 (
-                    super::ABI1_TARGET_SPEC_PATH,
+                    ArosTarget::X86_64Abi1.specification_path(),
                     "a8f8150a1b6773101ff5690046d9a31a87690d53eb191e8838160d2e1d72c7f5",
                 ),
                 (
-                    super::ABI11_TARGET_SPEC_PATH,
+                    ArosTarget::X86_64Abi11.specification_path(),
                     "3caae3c57bc2aca9857be4193373862be557660f566955b287e4d5af88eff3a3",
+                ),
+                (
+                    ArosTarget::Aarch64Abi1.specification_path(),
+                    "3d19c83bd37081a1db0fa03b593e634f8936c0f870246b80c98c34561d1aa495",
                 ),
             ] {
                 let target = portable
@@ -2053,6 +2292,12 @@ mod tests {
                 "libexec/aros/gnu/aros-collector-tools.json",
                 "libexec/aros/gnu/lib/gcc/x86_64-aros/16.2.0/libgcc.a",
                 "lib/aros/c-sdk/lib/startup.o",
+                "libexec/aros/gnu-aarch64/aarch64-aros-gcc",
+                "libexec/aros/gnu-aarch64/aarch64-aros-collect-aros",
+                "libexec/aros/gnu-aarch64/aros-collector-tools.json",
+                "libexec/aros/gnu-aarch64/lib/gcc/aarch64-aros/16.2.0/libgcc.a",
+                "lib/aros/c-sdk-aarch64/lib/startup.o",
+                "lib/aros/c-sdk-aarch64/lib/libatomic_asneeded.a",
             ] {
                 assert!(
                     portable.files.iter().any(|file| file.path == path),
@@ -2151,8 +2396,6 @@ mod tests {
             root: root.clone(),
             rustc: root.join("bin/rustc"),
             cargo: root.join("bin/cargo"),
-            toolchain_root: root.join(super::COMPILER_ROOT),
-            collector: root.join(super::COMPILER_ROOT).join(super::COLLECTOR_NAME),
             linker_identity,
             host: "linux-x86_64",
             source_date_epoch: 0,

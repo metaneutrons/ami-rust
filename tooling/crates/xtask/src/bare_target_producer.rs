@@ -9,6 +9,7 @@
 use crate::std_patch;
 use ami_rust_core::{
     Refusal, Result,
+    aros_targets::AROS_TARGET_NAMES,
     bare_target_record_validation::{self, InnerCommandSummary},
     component_install::{self, ComponentInstallLimits, ComponentInstallSpec},
     digest::{is_sha256_digest, sha256_bytes, sha256_file},
@@ -274,10 +275,7 @@ pub(super) fn run_rustc_wrapper(mut arguments: impl Iterator<Item = OsString>) -
         }
         let target = env::var(RUSTC_WRAPPER_TARGET)
             .map_err(|_| Refusal::new("Rust compiler wrapper target is absent"))?;
-        if !matches!(
-            target.as_str(),
-            "x86_64-unknown-aros-abi1" | "x86_64-unknown-aros-abi11"
-        ) {
+        if !AROS_TARGET_NAMES.contains(&target.as_str()) {
             return Err(Refusal::new("Rust compiler wrapper target is unsupported"));
         }
         let metadata = env::var(RUSTC_WRAPPER_METADATA)
@@ -1590,6 +1588,12 @@ fn parse_target_definition(pin_raw: &[u8], spec_raw: &[u8]) -> Result<TargetDefi
             "2378eaf9dd34692ded4b15e666135d912da89e1f0d9903f1a3652de4f924da84",
             1014,
             "3caae3c57bc2aca9857be4193373862be557660f566955b287e4d5af88eff3a3",
+        ),
+        "aarch64-unknown-aros-abi1" => (
+            254,
+            "e8fa8d094752a82f42f3f7f569d90133ed6a0b96db80a72a36f76a0cc1781a37",
+            1025,
+            "3d19c83bd37081a1db0fa03b593e634f8936c0f870246b80c98c34561d1aa495",
         ),
         _ => {
             return Err(Refusal::new(

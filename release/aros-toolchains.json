@@ -1,5 +1,5 @@
 {
-  "schema": "ami-rust-aros-toolchains-inputs-v1",
+  "schema": "ami-rust-aros-toolchains-inputs-v2",
   "status": "PINNED",
   "producer": {
     "repository": "metaneutrons/aros-toolchains",
@@ -12,36 +12,67 @@
   "compiler": {
     "family": "gnu",
     "version": "16.2.0",
-    "profile": "pc-x86_64",
-    "hosts": {
-      "linux-aarch64": {
-        "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-aarch64-pc-x86_64.tar.xz",
-        "bytes": 39996228,
-        "sha256": "a93ce4cd3005ef46b1c1f6bb2e5a5b402dc80ff8b129deffd325499e33ccb436",
-        "archive_root": "toolchain"
+    "profiles": {
+      "pc-x86_64": {
+        "linux-aarch64": {
+          "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-aarch64-pc-x86_64.tar.xz",
+          "bytes": 39996228,
+          "sha256": "a93ce4cd3005ef46b1c1f6bb2e5a5b402dc80ff8b129deffd325499e33ccb436",
+          "archive_root": "toolchain"
+        },
+        "linux-x86_64": {
+          "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-x86_64-pc-x86_64.tar.xz",
+          "bytes": 43759808,
+          "sha256": "71e63a2975d7597b5a4c20578fe4ea1556515ea8aaa692952c369a7597333cf2",
+          "archive_root": "toolchain"
+        },
+        "macos-aarch64": {
+          "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-macos-aarch64-pc-x86_64.tar.xz",
+          "bytes": 36759124,
+          "sha256": "b7e8d21ef9e5436b6281be628b599f0c0db241ca60be82b83f1e7adb10805b97",
+          "archive_root": "toolchain"
+        }
       },
-      "linux-x86_64": {
-        "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-x86_64-pc-x86_64.tar.xz",
-        "bytes": 43759808,
-        "sha256": "71e63a2975d7597b5a4c20578fe4ea1556515ea8aaa692952c369a7597333cf2",
-        "archive_root": "toolchain"
-      },
-      "macos-aarch64": {
-        "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-macos-aarch64-pc-x86_64.tar.xz",
-        "bytes": 36759124,
-        "sha256": "b7e8d21ef9e5436b6281be628b599f0c0db241ca60be82b83f1e7adb10805b97",
-        "archive_root": "toolchain"
+      "rpi-aarch64": {
+        "linux-aarch64": {
+          "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-aarch64-rpi-aarch64.tar.xz",
+          "bytes": 40795700,
+          "sha256": "ebba839008faf439300df61e91bb7d69fcce127bbc7e973334a9d6c5df0a66ea",
+          "archive_root": "toolchain"
+        },
+        "linux-x86_64": {
+          "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-linux-x86_64-rpi-aarch64.tar.xz",
+          "bytes": 44584268,
+          "sha256": "fbf2950be56dadb5abe7ca1eb882250144b45c845d6e6ee5fed6f8f99acb7a1f",
+          "archive_root": "toolchain"
+        },
+        "macos-aarch64": {
+          "name": "aros-toolchain-v2-gcc16.2.0-binutils2.47-macos-aarch64-rpi-aarch64.tar.xz",
+          "bytes": 37775488,
+          "sha256": "310439a4894fae18ee55a2fccb53f342c1efec1c0d61d4cecf4263ae0df17702",
+          "archive_root": "toolchain"
+        }
       }
     }
   },
-  "sdk": {
-    "target": "x86_64-unknown-aros-abi1",
-    "profile": "pc-x86_64",
-    "archive": {
-      "name": "aros-sdk-gcc16.2.0-pc-x86_64.tar.xz",
-      "bytes": 14478148,
-      "sha256": "e24d96e45defec8240f23d25b7cebc61b23cbc5b1fa6b18c72ce1229fcb9ed77",
-      "archive_root": "sdk"
+  "sdks": {
+    "x86_64-unknown-aros-abi1": {
+      "profile": "pc-x86_64",
+      "archive": {
+        "name": "aros-sdk-gcc16.2.0-pc-x86_64.tar.xz",
+        "bytes": 14478148,
+        "sha256": "e24d96e45defec8240f23d25b7cebc61b23cbc5b1fa6b18c72ce1229fcb9ed77",
+        "archive_root": "sdk"
+      }
+    },
+    "aarch64-unknown-aros-abi1": {
+      "profile": "raspi-aarch64",
+      "archive": {
+        "name": "aros-sdk-gcc16.2.0-raspi-aarch64.tar.xz",
+        "bytes": 14462996,
+        "sha256": "0a6226cc2e70aea2be6d2570caefc8308fbf1d3e0cb629df32a40180536c639a",
+        "archive_root": "sdk"
+      }
     }
   },
   "sources": {

@@ -10,14 +10,13 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 /// The one versioned policy shared by core and aros-native-build.
-pub const PUBLIC_VIEW_JSON: &str = include_str!("../pins/public-view-v2.json");
+pub const PUBLIC_VIEW_JSON: &str = include_str!("../pins/public-view-v3.json");
 
-const POLICY_SCHEMA: &str = "ami-rust-public-sdk-exclusion-policy-v2";
-const POLICY_VERSION: u32 = 2;
-const EXPECTED_COMPONENTS: [&str; 2] = ["gnu", "rust"];
-const EXPECTED_EXCLUSION_COUNT: usize = 16;
-const EXPECTED_RUST_EXCLUSION_COUNT: usize = 11;
-const EXPECTED_GNU_EXCLUSION_COUNT: usize = 5;
+const POLICY_SCHEMA: &str = "ami-rust-public-sdk-exclusion-policy-v3";
+const POLICY_VERSION: u32 = 3;
+/// Component names with the exact number of files that the policy selects in each. `gnu` is the
+/// compiler for x86-64 AROS and `gnu-aarch64` the one for AArch64 AROS.
+const EXPECTED_COMPONENTS: [(&str, usize); 3] = [("gnu", 5), ("gnu-aarch64", 5), ("rust", 11)];
 const RUST_SOURCE_TREE_PREFIX: &str = "lib/rustlib/src/rust/";
 
 /// One exact regular-file tuple selected by the public-view policy.
@@ -67,21 +66,14 @@ impl PublicViewPolicy {
                 .components
                 .iter()
                 .map(String::as_str)
-                .ne(EXPECTED_COMPONENTS)
+                .ne(EXPECTED_COMPONENTS.map(|(name, _)| name))
         {
             return Err(Refusal::new(
-                "public-view policy must name exactly the Rust and GNU components",
-            ));
-        }
-        if document.exclusions.len() != EXPECTED_EXCLUSION_COUNT {
-            return Err(Refusal::new(
-                "public-view policy has an unexpected number of exact exclusions",
+                "public-view policy must name exactly the Rust component and the two GNU components",
             ));
         }
 
         let mut seen_paths = BTreeSet::new();
-        let mut rust_count = 0;
-        let mut gnu_count = 0;
         for exclusion in &document.exclusions {
             if !document
                 .components
@@ -102,33 +94,29 @@ impl PublicViewPolicy {
                     "public-view policy contains an invalid lowercase SHA-256 digest",
                 ));
             }
-            if !seen_paths.insert(exclusion.path.as_str()) {
+            if !seen_paths.insert((exclusion.component.as_str(), exclusion.path.as_str())) {
                 return Err(Refusal::new(
                     "public-view policy contains a duplicate component-relative path",
                 ));
             }
-            match exclusion.component.as_str() {
-                "rust" => {
-                    rust_count += 1;
-                    if exclusion.path.starts_with(RUST_SOURCE_TREE_PREFIX) {
-                        return Err(Refusal::new(
-                            "public-view policy must preserve files inside rust-src",
-                        ));
-                    }
-                }
-                "gnu" => gnu_count += 1,
-                _ => {
-                    return Err(Refusal::new(
-                        "public-view policy names an unexpected component",
-                    ));
-                }
+            if exclusion.component == "rust" && exclusion.path.starts_with(RUST_SOURCE_TREE_PREFIX)
+            {
+                return Err(Refusal::new(
+                    "public-view policy must preserve files inside rust-src",
+                ));
             }
         }
-        if rust_count != EXPECTED_RUST_EXCLUSION_COUNT || gnu_count != EXPECTED_GNU_EXCLUSION_COUNT
-        {
-            return Err(Refusal::new(
-                "public-view policy has an unexpected Rust or GNU exclusion count",
-            ));
+        for (component, expected) in EXPECTED_COMPONENTS {
+            let actual = document
+                .exclusions
+                .iter()
+                .filter(|exclusion| exclusion.component == component)
+                .count();
+            if actual != expected {
+                return Err(Refusal::new(format!(
+                    "public-view policy has an unexpected number of exact exclusions for {component}"
+                )));
+            }
         }
 
         Ok(Self {
@@ -232,6 +220,7 @@ mod tests {
         name: &'static str,
         rust: PinInventory,
         gnu: PinInventory,
+        gnu_aarch64: PinInventory,
     }
 
     fn inventory(json: &str) -> PinInventory {
@@ -244,16 +233,23 @@ mod tests {
                 name: "macos-aarch64",
                 rust: inventory(include_str!("../pins/macos-aarch64/rust-runtime-v2.json")),
                 gnu: inventory(include_str!("../pins/macos-aarch64/toolchain.json")),
+                gnu_aarch64: inventory(include_str!(
+                    "../pins/macos-aarch64/toolchain-aarch64.json"
+                )),
             },
             HostPins {
                 name: "linux-x86_64",
                 rust: inventory(include_str!("../pins/linux-x86_64/rust.json")),
                 gnu: inventory(include_str!("../pins/linux-x86_64/toolchain.json")),
+                gnu_aarch64: inventory(include_str!("../pins/linux-x86_64/toolchain-aarch64.json")),
             },
             HostPins {
                 name: "linux-aarch64",
                 rust: inventory(include_str!("../pins/linux-aarch64/rust.json")),
                 gnu: inventory(include_str!("../pins/linux-aarch64/toolchain.json")),
+                gnu_aarch64: inventory(include_str!(
+                    "../pins/linux-aarch64/toolchain-aarch64.json"
+                )),
             },
         ]
     }
@@ -269,7 +265,7 @@ mod tests {
     #[test]
     fn embedded_policy_parses_and_exact_lookup_checks_the_full_tuple() {
         let policy = PublicViewPolicy::embedded().expect("embedded policy should be valid");
-        assert_eq!(policy.exclusions().len(), 16);
+        assert_eq!(policy.exclusions().len(), 21);
         assert_eq!(policy.sha256().len(), 64);
 
         let row = &policy.exclusions()[0];
@@ -300,6 +296,7 @@ mod tests {
                 let pin = match exclusion.component.as_str() {
                     "rust" => &host.rust,
                     "gnu" => &host.gnu,
+                    "gnu-aarch64" => &host.gnu_aarch64,
                     _ => panic!("validated policy component should be known"),
                 };
                 let matches: Vec<_> = pin
@@ -343,15 +340,19 @@ mod tests {
     #[test]
     fn parser_rejects_wrong_schema_version_components_and_unknown_fields() {
         let mut value = policy_value();
-        value["schema"] = json!("ami-rust-public-sdk-exclusion-policy-v1");
+        value["schema"] = json!("ami-rust-public-sdk-exclusion-policy-v2");
         assert!(parse_value(&value).is_err());
 
         let mut value = policy_value();
-        value["version"] = json!(1);
+        value["version"] = json!(2);
         assert!(parse_value(&value).is_err());
 
         let mut value = policy_value();
-        value["components"] = json!(["gnu", "rust", "other"]);
+        value["components"] = json!(["gnu", "gnu-aarch64", "rust", "other"]);
+        assert!(parse_value(&value).is_err());
+
+        let mut value = policy_value();
+        value["components"] = json!(["gnu", "rust"]);
         assert!(parse_value(&value).is_err());
 
         let mut value = policy_value();
@@ -360,6 +361,30 @@ mod tests {
             .unwrap()
             .insert("status".to_owned(), json!("candidate"));
         assert!(parse_value(&value).is_err());
+    }
+
+    #[test]
+    fn parser_requires_the_exact_number_of_rows_of_every_component() {
+        for component in ["gnu", "gnu-aarch64", "rust"] {
+            let mut value = policy_value();
+            let rows = value["exclusions"].as_array_mut().unwrap();
+            let at = rows
+                .iter()
+                .position(|row| row["component"] == component)
+                .unwrap();
+            rows.remove(at);
+            let error = parse_value(&value).unwrap_err().to_string();
+            assert!(error.ends_with(&format!("for {component}")), "{error}");
+        }
+        // The same path in the two compilers is two rows; under one name it is a duplicate.
+        let mut value = policy_value();
+        for row in value["exclusions"].as_array_mut().unwrap() {
+            if row["component"] == "gnu-aarch64" {
+                row["component"] = json!("gnu");
+            }
+        }
+        let error = parse_value(&value).unwrap_err().to_string();
+        assert!(error.contains("duplicate"), "{error}");
     }
 
     #[test]

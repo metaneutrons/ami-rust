@@ -655,7 +655,7 @@ fn run_campaign(state: &mut RunState, raw_request: &[u8]) -> Result<Value> {
         "source_candidate":{
             "inputs_rs_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/src/inputs.rs"))?,
             "public_view_source_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/src/public_view.rs"))?,
-            "public_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/public-view-v2.json"))?,
+            "public_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/public-view-v3.json"))?,
             "portable_view_source_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/src/portable_view.rs"))?,
             "portable_view_policy_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/portable-view-v3.json"))?,
             "target_libraries_sha256":sha256_file(&source.join("tooling/crates/aros-native-build/pins/target-libraries.json"))?,

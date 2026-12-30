@@ -9,6 +9,7 @@
 use crate::{bare_target_producer, native_prefix_compose};
 use ami_rust_core::{
     Refusal, Result,
+    aros_targets::AROS_TARGET_NAMES,
     component_archive::{
         ArchiveFormat, ArchiveLimits, ComponentArchiveSpec, extract_component_archive,
     },
@@ -35,6 +36,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Contract outputs that are directories of the composed prefix.
+const TREE_OUTPUTS: [&str; 7] = [
+    "host-sdk-tree",
+    "aros-abi1-target-sysroot",
+    "aros-abi11-target-sysroot",
+    "aros-aarch64-abi1-target-sysroot",
+    "abi1-csdk-sysroot",
+    "abi11-csdk-sysroot",
+    "aarch64-csdk-sysroot",
+];
 const REQUEST_SCHEMA: &str = "ami-rust-toolchain-producer-request-v1";
 const RESULT_SCHEMA: &str = "ami-rust-toolchain-producer-result-v1";
 const MAX_REQUEST_BYTES: usize = 64 * 1024;
@@ -153,7 +164,7 @@ fn produce(request: ProducerRequest) -> Result<()> {
     )?;
 
     let mut bare_targets = Vec::new();
-    for target in ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"] {
+    for target in AROS_TARGET_NAMES {
         let bare_output = work.join(format!("bare-output-{target}"));
         bare_target_producer::produce(bare_target_producer::BareTargetRequest {
             host: host_key.to_owned(),
@@ -196,13 +207,17 @@ fn produce(request: ProducerRequest) -> Result<()> {
         &extracted_root,
         "abi11-portable-csdk",
     )?;
-    let abi11_profile_raw = read_regular_bounded(
-        &repository.join("release/abi11-csdk/profile.json"),
-        JsonProfile::PackageMetadataStateSelection.max_bytes(),
+    let aarch64_compiler_role = format!("aarch64-link-tools-{host_key}");
+    let aarch64_compiler = extract_input(
+        remote(&plan, &acquired_inputs, &aarch64_compiler_role)?,
+        &extracted_root,
+        "aarch64-link-tools",
     )?;
-    let abi11_profile = std::str::from_utf8(&abi11_profile_raw)
-        .map_err(|_| Refusal::new("ABI11 C SDK profile is not UTF-8"))?
-        .to_owned();
+    let aarch64_csdk = extract_input(
+        remote(&plan, &acquired_inputs, "aarch64-csdk-archive")?,
+        &extracted_root,
+        "aarch64-csdk",
+    )?;
     let producer_vendor = extract_input(
         local(&plan, "producer-vendor-archive", &repository)?,
         &extracted_root,
@@ -234,6 +249,14 @@ fn produce(request: ProducerRequest) -> Result<()> {
         )?;
         let csdk_root = component_payload(&csdk.outer, &archive_root(&plan, "abi1-csdk-archive")?)?;
         let abi11_csdk_root = component_payload(&abi11_csdk.outer, "Developer")?;
+        let aarch64_compiler_root = component_payload(
+            &aarch64_compiler.outer,
+            &archive_root(&plan, &aarch64_compiler_role)?,
+        )?;
+        let aarch64_csdk_root = component_payload(
+            &aarch64_csdk.outer,
+            &archive_root(&plan, "aarch64-csdk-archive")?,
+        )?;
         let target_profiles = bare_targets
             .iter()
             .map(
@@ -264,9 +287,10 @@ fn produce(request: ProducerRequest) -> Result<()> {
             },
             Some(&cargo_profile),
             &target_profiles,
-            Some(native_prefix_compose::AdditionalCsdkInput {
-                root: abi11_csdk_root,
-                profile: &abi11_profile,
+            Some(native_prefix_compose::AdditionalRoots {
+                abi11_csdk: abi11_csdk_root,
+                aarch64_compiler: aarch64_compiler_root,
+                aarch64_csdk: aarch64_csdk_root,
             }),
         )?;
         if !composition.receipt.symlinks.is_empty() {
@@ -333,11 +357,7 @@ fn produce(request: ProducerRequest) -> Result<()> {
                     "path": row.path,
                     "consumers": row.consumers,
                     "materialized": artifact.is_some()
-                        || row.role == "host-sdk-tree"
-                        || row.role == "aros-abi1-target-sysroot"
-                        || row.role == "aros-abi11-target-sysroot"
-                        || row.role == "abi1-csdk-sysroot"
-                        || row.role == "abi11-csdk-sysroot"
+                        || TREE_OUTPUTS.contains(&row.role.as_str())
                         || row.role == "host-file-inventory",
                     "identity": artifact,
                 })
@@ -409,10 +429,7 @@ fn produce(request: ProducerRequest) -> Result<()> {
 }
 
 fn source_built_target_profile(bare_output: &Path, target: &str, host_key: &str) -> Result<String> {
-    if !matches!(
-        target,
-        "x86_64-unknown-aros-abi1" | "x86_64-unknown-aros-abi11"
-    ) {
+    if !AROS_TARGET_NAMES.contains(&target) {
         return Err(Refusal::new("source-built target is not admitted"));
     }
     let expected = ami_rust_core::native_prefix::TARGET_LIBRARY_CRATES

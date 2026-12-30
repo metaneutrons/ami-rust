@@ -264,7 +264,42 @@
       }
     },
     {
-      "bytes": 1763,
+      "bytes": 1025,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "project",
+      "required_for": [
+        "aarch64-abi1-target-libraries",
+        "aarch64-abi1-sysroot"
+      ],
+      "role": "target-specification-aarch64-abi1",
+      "sha256": "3d19c83bd37081a1db0fa03b593e634f8936c0f870246b80c98c34561d1aa495",
+      "source": {
+        "path": "targets/aarch64-unknown-aros-abi1.json"
+      }
+    },
+    {
+      "bytes": 254,
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "license_ref": "project",
+      "required_for": [
+        "aarch64-abi1-target-libraries"
+      ],
+      "role": "target-definition-aarch64-abi1",
+      "sha256": "e8fa8d094752a82f42f3f7f569d90133ed6a0b96db80a72a36f76a0cc1781a37",
+      "source": {
+        "path": "tooling/crates/aros-native-build/pins/aarch64-unknown-aros-abi1.json"
+      }
+    },
+    {
+      "bytes": 3014,
       "hosts": [
         "macos-aarch64",
         "linux-x86_64",
@@ -274,11 +309,13 @@
       "required_for": [
         "native-link-tools",
         "abi1-csdk",
+        "aarch64-link-tools",
+        "aarch64-csdk",
         "source-closure",
         "notices"
       ],
       "role": "aros-toolchains-inputs",
-      "sha256": "2a50ac5af17b2bd6ef3f64a129446d82745392f04d376160e588a19a0c82936d",
+      "sha256": "32ccc40f12b32eafdbed165e56c33101dca8075cbf12a6a4f79a1f6c64c5a4d4",
       "source": {
         "path": "release/aros-toolchains.json"
       }
@@ -784,11 +821,11 @@
       "sha256": "def62789e89d8d93a3870acd0769e70501108e8d0f4fd60629189ac0dbe8d23c"
     },
     {
-      "bytes": 1763,
+      "bytes": 3014,
       "declaration": "AROS, collector, GCC and binutils licences: the corresponding source of the aros-toolchains release named there",
       "id": "aros-sdk",
       "path": "release/aros-toolchains.json",
-      "sha256": "2a50ac5af17b2bd6ef3f64a129446d82745392f04d376160e588a19a0c82936d"
+      "sha256": "32ccc40f12b32eafdbed165e56c33101dca8075cbf12a6a4f79a1f6c64c5a4d4"
     },
     {
       "bytes": 78712,
@@ -859,6 +896,20 @@
         "linux-aarch64"
       ],
       "kind": "directory-tree",
+      "path": "stage/{host}/sdk/lib/rustlib/aarch64-unknown-aros-abi1",
+      "role": "aros-aarch64-abi1-target-sysroot"
+    },
+    {
+      "consumers": [
+        "cargo",
+        "rustc-component"
+      ],
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "kind": "directory-tree",
       "path": "stage/{host}/sdk/lib/aros/c-sdk",
       "role": "abi1-csdk-sysroot"
     },
@@ -875,6 +926,20 @@
       "kind": "directory-tree",
       "path": "stage/{host}/sdk/lib/aros/c-sdk-abi11",
       "role": "abi11-csdk-sysroot"
+    },
+    {
+      "consumers": [
+        "cargo",
+        "rustc-component"
+      ],
+      "hosts": [
+        "macos-aarch64",
+        "linux-x86_64",
+        "linux-aarch64"
+      ],
+      "kind": "directory-tree",
+      "path": "stage/{host}/sdk/lib/aros/c-sdk-aarch64",
+      "role": "aarch64-csdk-sysroot"
     },
     {
       "consumers": [
@@ -1063,6 +1128,12 @@
       "baseline": "pinned x86-64 ABI-v11 QEMU baseline",
       "spec_role": "target-specification-abi11",
       "triple": "x86_64-unknown-aros-abi11"
+    },
+    {
+      "abi": "AROS ABI-v1",
+      "baseline": "pinned AArch64 ABI-v1 QEMU baseline",
+      "spec_role": "target-specification-aarch64-abi1",
+      "triple": "aarch64-unknown-aros-abi1"
     }
   ],
   "toolchain": {

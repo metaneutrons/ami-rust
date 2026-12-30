@@ -5,6 +5,10 @@
 
 use ami_rust_core::{
     Refusal, Result,
+    aros_targets::{
+        AARCH64_COMPILER_PREFIX, AARCH64_CSDK_PREFIX, ABI11_CSDK_PREFIX, AROS_TARGET_NAMES,
+        aros_target,
+    },
     component_install::ComponentInstallLimits,
     digest::{is_sha256_digest, sha256_bytes, sha256_file},
     files::read_regular_bounded,
@@ -26,42 +30,6 @@ use std::{
 };
 
 const REQUEST_SCHEMA: &str = "ami-rust-native-prefix-compose-request-v2";
-const EXPECTED_CORE_NATIVE_PREFIX_SHA256: &str =
-    "dbff38b7ff9da85b2044c96147031307f9e5be7c77805fa3021d4a472e287eb7";
-const EXPECTED_INPUTS_RS_SHA256: &str =
-    "988b06eed107bf5683ac1f9fab877f48bad0c3fe3075f415186e2a5b9ecee70a";
-const EXPECTED_PUBLIC_VIEW_RS_SHA256: &str =
-    "3ee017a99ecaebee4508a4261bc83d463a4cb8cbacf732108d284b6fd8484a32";
-const EXPECTED_PUBLIC_VIEW_POLICY_SHA256: &str =
-    "98167f806bfc67af6708e726c48871f103520c1939c03c8ae5962b85f70a1eb8";
-const EXPECTED_PORTABLE_VIEW_RS_SHA256: &str =
-    "34b553d09b09820d607b517743a5ef85af66cea9c0ffa89ea2770f70690bfe4e";
-const EXPECTED_PORTABLE_VIEW_POLICY_SHA256: &str =
-    "6e66ae822018cc1c6559175f50050961336e92d8af5504c93de9d0da7a87d134";
-const EXPECTED_NATIVE_BUILD_BUILD_RS_SHA256: &str =
-    "479c91e3387186f880b75e4fe778a02ea8850c1072b66b281acaba050912c3b5";
-const EXPECTED_NATIVE_BUILD_LINK_RS_SHA256: &str =
-    "feba5dc215b4e365f5f03fdd11ac15ed23b2ce93f4fce84b96b0048e1d8fd526";
-const ABI1_TARGET_LIBRARIES_SHA256: &str =
-    "7bce2e506bc70bec8d87bad60411cab22eb4ad7ffd8fcfc06dc1a101862de7ab";
-const ABI11_TARGET_LIBRARIES_SHA256: &str =
-    "7393125d4c93a1db1a06438c0d50e8057b4135439df3099aa9a189eee5501d77";
-const LINUX_X64_ABI1_TARGET_LIBRARIES_SHA256: &str =
-    "df318be66d2bef228612471d6a27ec25dfce4995afea52d09c616139c8716cdf";
-const LINUX_X64_ABI11_TARGET_LIBRARIES_SHA256: &str =
-    "0811c93857709d405a228d7707ac2e5161de630c65209dcf1e07e483b7fffb18";
-const ARM_ABI1_TARGET_LIBRARIES_SHA256: &str =
-    "ab98a80f7c4c824d74f339354d5f79cefa999c243c24ce2eb7f33b999ca587bf";
-const ARM_ABI11_TARGET_LIBRARIES_SHA256: &str =
-    "17a53f2d3141a39a99fe6f7abb904abea045258fbb70b1bbbece21d01f43d60e";
-const ABI1_TARGET_SPEC_SHA256: &str =
-    "a8f8150a1b6773101ff5690046d9a31a87690d53eb191e8838160d2e1d72c7f5";
-const ABI11_TARGET_SPEC_SHA256: &str =
-    "3caae3c57bc2aca9857be4193373862be557660f566955b287e4d5af88eff3a3";
-const ABI1_TARGET_PIN_SHA256: &str =
-    "76a48903f4bde78aee187a0e07adc8308239be7f9b8e3716c07ad08b0e97986c";
-const ABI11_TARGET_PIN_SHA256: &str =
-    "2378eaf9dd34692ded4b15e666135d912da89e1f0d9903f1a3652de4f924da84";
 const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 const MAX_SOURCE_PIN_BYTES: usize = 2 * 1024 * 1024;
 const MAX_LINKER_BYTES: u64 = 128 * 1024 * 1024;
@@ -73,64 +41,125 @@ const MAX_PATH_COMPONENTS: usize = 128;
 const MAX_LINK_TARGET_BYTES: usize = 4_096;
 const MAX_LINK_RESOLUTION_STEPS: usize = 256;
 
-const MAC_RUST: &str =
-    include_str!("../../aros-native-build/pins/macos-aarch64/rust-runtime-v2.json");
-const EXPECTED_MAC_RUST_SHA256: &str =
-    "02eecb396c56bd134cb4dc732d30898b03ab9a84ad1143f5d09c0a6b25fc466e";
-const MAC_CARGO: &str = include_str!("../../aros-native-build/pins/macos-aarch64/cargo.json");
-const MAC_COMPILER: &str =
-    include_str!("../../aros-native-build/pins/macos-aarch64/toolchain.json");
-const MAC_CSDK: &str = include_str!("../../aros-native-build/pins/macos-aarch64/csdk.json");
-const ARM_RUST: &str = include_str!("../../aros-native-build/pins/linux-aarch64/rust.json");
-const ARM_CARGO: &str = include_str!("../../aros-native-build/pins/linux-aarch64/cargo.json");
-const ARM_COMPILER: &str =
-    include_str!("../../aros-native-build/pins/linux-aarch64/toolchain.json");
-const ARM_CSDK: &str = include_str!("../../aros-native-build/pins/linux-aarch64/csdk.json");
-const LINUX_X64_RUST: &str = include_str!("../../aros-native-build/pins/linux-x86_64/rust.json");
-const LINUX_X64_CARGO: &str = include_str!("../../aros-native-build/pins/linux-x86_64/cargo.json");
-const LINUX_X64_COMPILER: &str =
-    include_str!("../../aros-native-build/pins/linux-x86_64/toolchain.json");
-const LINUX_X64_CSDK: &str = include_str!("../../aros-native-build/pins/linux-x86_64/csdk.json");
-const ABI1_TARGET_PIN: &str =
-    include_str!("../../aros-native-build/pins/x86_64-unknown-aros-abi1.json");
-const ABI11_TARGET_PIN: &str =
-    include_str!("../../aros-native-build/pins/x86_64-unknown-aros-abi11.json");
-const ABI1_TARGET_LIBRARIES: &str =
-    include_str!("../../aros-native-build/pins/x86_64-unknown-aros-abi1-libraries.json");
-const ABI11_TARGET_LIBRARIES: &str =
-    include_str!("../../aros-native-build/pins/x86_64-unknown-aros-abi11-libraries.json");
-const LINUX_X64_ABI1_TARGET_LIBRARIES: &str = include_str!(
-    "../../aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json"
-);
-const LINUX_X64_ABI11_TARGET_LIBRARIES: &str = include_str!(
-    "../../aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json"
-);
-const ARM_ABI1_TARGET_LIBRARIES: &str = include_str!(
-    "../../aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json"
-);
-const ARM_ABI11_TARGET_LIBRARIES: &str = include_str!(
-    "../../aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json"
-);
-const ABI1_TARGET_SPEC: &[u8] = include_bytes!("../../../../targets/x86_64-unknown-aros-abi1.json");
-const ABI11_TARGET_SPEC: &[u8] =
-    include_bytes!("../../../../targets/x86_64-unknown-aros-abi11.json");
-const ABI11_CSDK_PROFILE: &[u8] = include_bytes!("../../../../release/abi11-csdk/profile.json");
-const ABI11_CSDK_PROFILE_SHA256: &str =
-    "032a73355932bad9221bfec55631d4f77eff0ca298ae379341bf7ec42a334850";
-const INPUTS_RS: &[u8] = include_bytes!("../../aros-native-build/src/inputs.rs");
-const CORE_NATIVE_PREFIX: &[u8] = include_bytes!("../../core/src/native_prefix.rs");
-const PUBLIC_VIEW_RS: &[u8] = include_bytes!("../../aros-native-build/src/public_view.rs");
-const PUBLIC_VIEW_POLICY: &[u8] =
-    include_bytes!("../../aros-native-build/pins/public-view-v2.json");
+/// One repository file that this command embeds, with its reviewed digest.
+///
+/// A change to any of them is refused until the digest here is updated on
+/// purpose, in the embedded copy and in the source checkout alike.
+struct SourcePin {
+    path: &'static str,
+    bytes: &'static [u8],
+    sha256: &'static str,
+}
 
-const PORTABLE_VIEW_RS: &[u8] = include_bytes!("../../aros-native-build/src/portable_view.rs");
+macro_rules! source_pins {
+    ($($path:literal => $sha256:literal,)+) => {
+        &[$(SourcePin {
+            path: $path,
+            bytes: include_bytes!(concat!("../../../../", $path)),
+            sha256: $sha256,
+        },)+]
+    };
+}
 
-const PORTABLE_VIEW_POLICY: &[u8] =
-    include_bytes!("../../aros-native-build/pins/portable-view-v3.json");
+const SOURCE_PINS: &[SourcePin] = source_pins! {
+    "tooling/crates/core/src/aros_targets.rs"
+        => "76a2969704360f83c847cedcf338fe14eef28468cf56ff2b83d1d620f7dc8579",
+    "tooling/crates/core/src/native_prefix.rs"
+        => "ffb1ede17e4768313875a86ad3df376d54ac72aaf74038d3ae96bb052ae15a43",
+    "tooling/crates/aros-native-build/src/inputs.rs"
+        => "e2f5d7c69b6cac2a2db8a4efdd5ae44b2197db54375e889f3669581c4c38bf07",
+    "tooling/crates/aros-native-build/src/public_view.rs"
+        => "0e7d1654f8ca66bccd8074b5d17c1d213550ed179409381de135ce5ea6ff2f0a",
+    "tooling/crates/aros-native-build/pins/public-view-v3.json"
+        => "c8f0a979538253f8e3adceff5b611c7073668dbe7b697063867847ff45e27974",
+    "tooling/crates/aros-native-build/src/portable_view.rs"
+        => "34b553d09b09820d607b517743a5ef85af66cea9c0ffa89ea2770f70690bfe4e",
+    "tooling/crates/aros-native-build/pins/portable-view-v3.json"
+        => "6e66ae822018cc1c6559175f50050961336e92d8af5504c93de9d0da7a87d134",
+    "tooling/crates/aros-native-build/src/build.rs"
+        => "4480248506300bba7fbb240c81fa39a6d5f9a2aa0c915e660074a6e6b3fb5497",
+    "tooling/crates/aros-native-build/src/link.rs"
+        => "457185a1a74a969d839fad9b5d1007514c86a816c505c56805390b63e3089820",
+    "tooling/crates/aros-native-build/pins/macos-aarch64/rust-runtime-v2.json"
+        => "02eecb396c56bd134cb4dc732d30898b03ab9a84ad1143f5d09c0a6b25fc466e",
+    "tooling/crates/aros-native-build/pins/macos-aarch64/cargo.json"
+        => "7430a2e83d3f10b71beb899bed2d0f0013cc7b078e9831866660e00ac10ffc2c",
+    "tooling/crates/aros-native-build/pins/macos-aarch64/toolchain.json"
+        => "8a9c31258cf08d8d17fee29b692fe0f56c86d4cd2120b93add2d9eff3f8e07fd",
+    "tooling/crates/aros-native-build/pins/macos-aarch64/toolchain-aarch64.json"
+        => "90b4788b1671776991a5901bc4be10ea61662634754050a2e4c741ec04d75cb6",
+    "tooling/crates/aros-native-build/pins/macos-aarch64/csdk.json"
+        => "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/rust.json"
+        => "7a88373f28d19d6d61494587240681999adfb2bec964b4c3d74fae9718f097e8",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/cargo.json"
+        => "14a92260987110a97c6e8413e4af2520d23186ea7d116736f399d624496195b6",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/toolchain.json"
+        => "9c04dd5fb461d5dde946ca32409e3e941b0ee6d89fe198109ac8064420d5d121",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/toolchain-aarch64.json"
+        => "4c956dd392f6592fc5625f6d16be1dccb927f7be4c74543d147ac08f7be73e82",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/csdk.json"
+        => "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/rust.json"
+        => "862be6c4c1d29c59fc774e2d38f046672fcd0aa0978a869be9af2752fb4f76ee",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/cargo.json"
+        => "f588f2aa96bf359a4a609d1d691ae9fa5f765022c0950e76acc9011d06701b5b",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/toolchain.json"
+        => "e491e007759e334ed641a715b12b3919a8c56693c096a2d618ee7168fe747826",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/toolchain-aarch64.json"
+        => "50d704e25c4b4586cb407ce12743b89283a9854dbbb4f5d0dcca4cdbfb93689c",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/csdk.json"
+        => "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
+    "tooling/crates/aros-native-build/pins/csdk-aarch64.json"
+        => "c84fa2e87a388f9d97437124e1065d03672cb5e6b261f2f17c5a375fc2040bf5",
+    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1.json"
+        => "76a48903f4bde78aee187a0e07adc8308239be7f9b8e3716c07ad08b0e97986c",
+    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11.json"
+        => "2378eaf9dd34692ded4b15e666135d912da89e1f0d9903f1a3652de4f924da84",
+    "tooling/crates/aros-native-build/pins/aarch64-unknown-aros-abi1.json"
+        => "e8fa8d094752a82f42f3f7f569d90133ed6a0b96db80a72a36f76a0cc1781a37",
+    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1-libraries.json"
+        => "7bce2e506bc70bec8d87bad60411cab22eb4ad7ffd8fcfc06dc1a101862de7ab",
+    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11-libraries.json"
+        => "7393125d4c93a1db1a06438c0d50e8057b4135439df3099aa9a189eee5501d77",
+    "tooling/crates/aros-native-build/pins/aarch64-unknown-aros-abi1-libraries.json"
+        => "d7799380efaf50f2fd39adebca09fa6eabc6bdec9bdb823aad3bf8ae2f2ef851",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json"
+        => "df318be66d2bef228612471d6a27ec25dfce4995afea52d09c616139c8716cdf",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json"
+        => "0811c93857709d405a228d7707ac2e5161de630c65209dcf1e07e483b7fffb18",
+    "tooling/crates/aros-native-build/pins/linux-x86_64/aarch64-unknown-aros-abi1-libraries.json"
+        => "820108088707c0294401cae1a6d3f91d291f1c805cbdb42f2fd6b3249a0b25de",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json"
+        => "ab98a80f7c4c824d74f339354d5f79cefa999c243c24ce2eb7f33b999ca587bf",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json"
+        => "17a53f2d3141a39a99fe6f7abb904abea045258fbb70b1bbbece21d01f43d60e",
+    "tooling/crates/aros-native-build/pins/linux-aarch64/aarch64-unknown-aros-abi1-libraries.json"
+        => "9be456a5811b5c2f79c2e072810e32978b5858a21bbd47d215e07725f8110510",
+    "targets/x86_64-unknown-aros-abi1.json"
+        => "a8f8150a1b6773101ff5690046d9a31a87690d53eb191e8838160d2e1d72c7f5",
+    "targets/x86_64-unknown-aros-abi11.json"
+        => "3caae3c57bc2aca9857be4193373862be557660f566955b287e4d5af88eff3a3",
+    "targets/aarch64-unknown-aros-abi1.json"
+        => "3d19c83bd37081a1db0fa03b593e634f8936c0f870246b80c98c34561d1aa495",
+    "release/abi11-csdk/profile.json"
+        => "032a73355932bad9221bfec55631d4f77eff0ca298ae379341bf7ec42a334850",
+};
+const ABI11_CSDK_PROFILE_PATH: &str = "release/abi11-csdk/profile.json";
+const AARCH64_CSDK_PROFILE_PATH: &str = "tooling/crates/aros-native-build/pins/csdk-aarch64.json";
 
-const NATIVE_BUILD_BUILD_RS: &[u8] = include_bytes!("../../aros-native-build/src/build.rs");
+/// The embedded copy of one file of [`SOURCE_PINS`].
+fn source_pin(path: &str) -> Result<&'static SourcePin> {
+    SOURCE_PINS
+        .iter()
+        .find(|pin| pin.path == path)
+        .ok_or_else(|| Refusal::new(format!("no embedded source pin for {path}")))
+}
 
-const NATIVE_BUILD_LINK_RS: &[u8] = include_bytes!("../../aros-native-build/src/link.rs");
+fn source_text(path: &str) -> Result<&'static str> {
+    std::str::from_utf8(source_pin(path)?.bytes)
+        .map_err(|_| Refusal::new(format!("embedded source pin is not UTF-8: {path}")))
+}
 
 pub(super) struct ProfileRows {
     pub(super) files: Vec<FileIdentity>,
@@ -142,13 +171,26 @@ pub(super) struct HostProfiles {
     pub(super) triple: &'static str,
     pub(super) os: &'static str,
     pub(super) arch: &'static str,
-    pub(super) rust: &'static str,
-    pub(super) cargo: &'static str,
-    pub(super) compiler: &'static str,
-    pub(super) csdk: &'static str,
-    pub(super) abi1_target_libraries: &'static str,
-    pub(super) abi1_target_libraries_sha256: &'static str,
-    pub(super) abi11_target_libraries_sha256: &'static str,
+    rust_profile: &'static str,
+    /// Directory of the target-library pins below the pin directory.
+    library_directory: &'static str,
+}
+
+impl HostProfiles {
+    /// The reviewed profile of one component of this host.
+    fn component(&self, file: &str) -> Result<&'static str> {
+        source_text(&format!(
+            "tooling/crates/aros-native-build/pins/{}/{file}",
+            self.key
+        ))
+    }
+
+    fn target_libraries(&self, target: &str) -> Result<&'static SourcePin> {
+        source_pin(&format!(
+            "tooling/crates/aros-native-build/pins/{}{target}-libraries.json",
+            self.library_directory
+        ))
+    }
 }
 
 pub(super) struct LinkerIdentity {
@@ -165,9 +207,12 @@ pub(super) struct TargetProfileInput<'a> {
     pub(super) profile: &'a str,
 }
 
-pub(super) struct AdditionalCsdkInput<'a> {
-    pub(super) root: PathBuf,
-    pub(super) profile: &'a str,
+/// Roots of the components that a prefix with every AROS target holds besides
+/// the x86-64 compiler and its ABI-v1 C SDK. Their profiles are embedded.
+pub(super) struct AdditionalRoots {
+    pub(super) abi11_csdk: PathBuf,
+    pub(super) aarch64_compiler: PathBuf,
+    pub(super) aarch64_csdk: PathBuf,
 }
 
 pub(super) struct CandidateComposition {
@@ -291,6 +336,18 @@ pub(super) fn run(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
     let linker_build_request_sha256 = composition.linker_build_request_sha256;
     let linker_build_record_sha256 = composition.linker_build_record_sha256;
     let receipt = composition.receipt;
+    let mut target_library_profile_sha256 = serde_json::Map::new();
+    let mut target_spec_sha256 = serde_json::Map::new();
+    for target in AROS_TARGET_NAMES {
+        target_library_profile_sha256.insert(
+            target.to_owned(),
+            host.target_libraries(target)?.sha256.into(),
+        );
+        target_spec_sha256.insert(
+            target.to_owned(),
+            source_pin(&format!("targets/{target}.json"))?.sha256.into(),
+        );
+    }
     println!(
         "{}",
         serde_json::json!({
@@ -300,15 +357,9 @@ pub(super) fn run(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
             "source_root":source_root,
             "host_key":receipt.host_key,
             "rust_host_triple":host.triple,
-            "source_inputs_rs_sha256":EXPECTED_INPUTS_RS_SHA256,
-            "target_library_profile_sha256":{
-                "x86_64-unknown-aros-abi1":host.abi1_target_libraries_sha256,
-                "x86_64-unknown-aros-abi11":host.abi11_target_libraries_sha256,
-            },
-            "target_spec_sha256":{
-                "x86_64-unknown-aros-abi1":ABI1_TARGET_SPEC_SHA256,
-                "x86_64-unknown-aros-abi11":ABI11_TARGET_SPEC_SHA256,
-            },
+            "source_inputs_rs_sha256":source_pin("tooling/crates/aros-native-build/src/inputs.rs")?.sha256,
+            "target_library_profile_sha256":target_library_profile_sha256,
+            "target_spec_sha256":target_spec_sha256,
             "linker_artifact":{"path":linker_identity.path,"bytes":linker_identity.bytes,"sha256":linker_identity.sha256},
             "linker_build_request_sha256":linker_build_request_sha256,
             "linker_build_record_sha256":linker_build_record_sha256,
@@ -357,7 +408,7 @@ pub(super) fn compose_candidate(
         [rust, cargo, compiler, csdk],
         linker,
         libraries,
-        host.abi1_target_libraries,
+        source_text(host.target_libraries("x86_64-unknown-aros-abi1")?.path)?,
     )
 }
 
@@ -397,7 +448,7 @@ pub(super) fn compose_candidate_with_target_profiles(
     linker: LinkerIdentity,
     cargo_profile_raw: Option<&str>,
     target_profiles: &[TargetProfileInput<'_>],
-    additional_csdk: Option<AdditionalCsdkInput<'_>>,
+    additional: Option<AdditionalRoots>,
 ) -> Result<CandidateComposition> {
     let host = verify_candidate_source(host_key, rust_host_triple, source_root)?;
     let source_root = existing_directory(&source_root.to_string_lossy())?;
@@ -410,10 +461,35 @@ pub(super) fn compose_candidate_with_target_profiles(
         .iter()
         .map(|target| existing_directory(&target.libraries_root.to_string_lossy()))
         .collect::<Result<Vec<_>>>()?;
-    let additional_csdk_root = additional_csdk
-        .as_ref()
-        .map(|input| existing_directory(&input.root.to_string_lossy()))
-        .transpose()?;
+    let additional = match additional {
+        None => Vec::new(),
+        Some(additional) => vec![
+            (
+                ABI11_CSDK_PREFIX,
+                additional.abi11_csdk,
+                source_text(ABI11_CSDK_PROFILE_PATH)?,
+            ),
+            (
+                AARCH64_COMPILER_PREFIX,
+                additional.aarch64_compiler,
+                host.component("toolchain-aarch64.json")?,
+            ),
+            (
+                AARCH64_CSDK_PREFIX,
+                additional.aarch64_csdk,
+                source_text(AARCH64_CSDK_PROFILE_PATH)?,
+            ),
+        ],
+    }
+    .into_iter()
+    .map(|(prefix, root, raw)| {
+        Ok((
+            prefix,
+            existing_directory(&root.to_string_lossy())?,
+            profile(raw, prefix)?,
+        ))
+    })
+    .collect::<Result<Vec<_>>>()?;
     let linker_root = existing_directory(&linker.root.to_string_lossy())?;
     if linker.bytes == 0
         || linker.bytes > MAX_LINKER_BYTES
@@ -451,7 +527,7 @@ pub(super) fn compose_candidate_with_target_profiles(
     let all_roots = roots
         .iter()
         .chain(target_roots.iter())
-        .chain(additional_csdk_root.iter())
+        .chain(additional.iter().map(|(_, root, _)| root))
         .collect::<Vec<_>>();
     for left in 0..all_roots.len() {
         require_disjoint(
@@ -488,10 +564,13 @@ pub(super) fn compose_candidate_with_target_profiles(
         "native prefix output overlaps source-built linker",
     )?;
 
-    let rust = profile(host.rust, "Rust")?;
-    let cargo = profile(cargo_profile_raw.unwrap_or(host.cargo), "Cargo")?;
-    let compiler = profile(host.compiler, "C compiler")?;
-    let csdk = profile(host.csdk, "C SDK")?;
+    let rust = profile(host.component(host.rust_profile)?, "Rust")?;
+    let cargo = match cargo_profile_raw {
+        Some(raw) => profile(raw, "Cargo")?,
+        None => profile(host.component("cargo.json")?, "Cargo")?,
+    };
+    let compiler = profile(host.component("toolchain.json")?, "C compiler")?;
+    let csdk = profile(host.component("csdk.json")?, "C SDK")?;
     let mut target_inputs = Vec::new();
     for (index, input) in target_profiles.iter().enumerate() {
         let libraries = profile(input.profile, "target libraries")?;
@@ -510,28 +589,23 @@ pub(super) fn compose_candidate_with_target_profiles(
                 "target-library candidate must contain exactly the reviewed rlib/rmeta pairs of every crate of the target library set for its target",
             ));
         }
-        let (pin_raw, spec_raw, spec_sha256) = match input.name {
-            "x86_64-unknown-aros-abi1" => {
-                (ABI1_TARGET_PIN, ABI1_TARGET_SPEC, ABI1_TARGET_SPEC_SHA256)
-            }
-            "x86_64-unknown-aros-abi11" => (
-                ABI11_TARGET_PIN,
-                ABI11_TARGET_SPEC,
-                ABI11_TARGET_SPEC_SHA256,
-            ),
-            _ => {
-                return Err(Refusal::new(
-                    "target-library candidate names an unsupported release target",
-                ));
-            }
-        };
+        if aros_target(input.name).is_none() {
+            return Err(Refusal::new(
+                "target-library candidate names an unsupported release target",
+            ));
+        }
+        let pin_raw = source_text(&format!(
+            "tooling/crates/aros-native-build/pins/{}.json",
+            input.name
+        ))?;
+        let specification = source_pin(&format!("targets/{}.json", input.name))?;
         let target_pin: Value = serde_json::from_str(pin_raw)
             .map_err(|error| Refusal::new(format!("embedded target pin is invalid: {error}")))?;
         if text(&target_pin, "schema")? != "aros-native-build-target-v1"
             || text(&target_pin, "target")? != input.name
             || text(&target_pin, "status")? != "RELEASE_CANDIDATE_NOT_PUBLISHED"
-            || text(&target_pin, "spec_sha256")? != spec_sha256
-            || sha256_bytes(spec_raw) != spec_sha256
+            || text(&target_pin, "spec_sha256")? != specification.sha256
+            || sha256_bytes(specification.bytes) != specification.sha256
         {
             return Err(Refusal::new(
                 "target specification does not match the pinned release candidate",
@@ -543,8 +617,8 @@ pub(super) fn compose_candidate_with_target_profiles(
             libraries,
             FileIdentity {
                 path: format!("{}.json", input.name),
-                bytes: spec_raw.len() as u64,
-                sha256: spec_sha256.to_owned(),
+                bytes: specification.bytes.len() as u64,
+                sha256: specification.sha256.to_owned(),
                 mode: None,
             },
         ));
@@ -566,22 +640,17 @@ pub(super) fn compose_candidate_with_target_profiles(
             },
         )
         .collect();
-    let additional_csdk_profile = additional_csdk
-        .as_ref()
-        .map(|input| profile(input.profile, "ABI11 C SDK"))
-        .transpose()?;
-    let additional_csdks = match (&additional_csdk_root, &additional_csdk_profile) {
-        (Some(root), Some(profile)) => vec![NativePrefixDestinationProfile {
-            prefix: "lib/aros/c-sdk-abi11",
+    let additional_components = additional
+        .iter()
+        .map(|(prefix, root, profile)| NativePrefixDestinationProfile {
+            prefix,
             profile: NativePrefixProfile {
                 root,
                 files: &profile.files,
                 symlinks: &profile.symlinks,
             },
-        }],
-        (None, None) => Vec::new(),
-        _ => return Err(Refusal::new("ABI11 C SDK input is incomplete")),
-    };
+        })
+        .collect();
     let guard = SigtermGuard::acquire()?;
     let receipt = assemble_portable_native_prefix(
         NativePrefixSpec {
@@ -608,7 +677,7 @@ pub(super) fn compose_candidate_with_target_profiles(
                 files: &csdk.files,
                 symlinks: &csdk.symlinks,
             },
-            additional_csdks,
+            additional_components,
             targets,
             aros_link: NativePrefixFile {
                 root: &linker_root,
@@ -667,39 +736,24 @@ fn host_profiles(key: &str, triple: &str) -> Result<HostProfiles> {
             triple: "aarch64-apple-darwin",
             os: "macos",
             arch: "aarch64",
-            rust: MAC_RUST,
-            cargo: MAC_CARGO,
-            compiler: MAC_COMPILER,
-            csdk: MAC_CSDK,
-            abi1_target_libraries: ABI1_TARGET_LIBRARIES,
-            abi1_target_libraries_sha256: ABI1_TARGET_LIBRARIES_SHA256,
-            abi11_target_libraries_sha256: ABI11_TARGET_LIBRARIES_SHA256,
+            rust_profile: "rust-runtime-v2.json",
+            library_directory: "",
         },
         "linux-x86_64" => HostProfiles {
             key: "linux-x86_64",
             triple: "x86_64-unknown-linux-gnu",
             os: "linux",
             arch: "x86_64",
-            rust: LINUX_X64_RUST,
-            cargo: LINUX_X64_CARGO,
-            compiler: LINUX_X64_COMPILER,
-            csdk: LINUX_X64_CSDK,
-            abi1_target_libraries: LINUX_X64_ABI1_TARGET_LIBRARIES,
-            abi1_target_libraries_sha256: LINUX_X64_ABI1_TARGET_LIBRARIES_SHA256,
-            abi11_target_libraries_sha256: LINUX_X64_ABI11_TARGET_LIBRARIES_SHA256,
+            rust_profile: "rust.json",
+            library_directory: "linux-x86_64/",
         },
         "linux-aarch64" => HostProfiles {
             key: "linux-aarch64",
             triple: "aarch64-unknown-linux-gnu",
             os: "linux",
             arch: "aarch64",
-            rust: ARM_RUST,
-            cargo: ARM_CARGO,
-            compiler: ARM_COMPILER,
-            csdk: ARM_CSDK,
-            abi1_target_libraries: ARM_ABI1_TARGET_LIBRARIES,
-            abi1_target_libraries_sha256: ARM_ABI1_TARGET_LIBRARIES_SHA256,
-            abi11_target_libraries_sha256: ARM_ABI11_TARGET_LIBRARIES_SHA256,
+            rust_profile: "rust.json",
+            library_directory: "linux-aarch64/",
         },
         _ => {
             return Err(Refusal::new(
@@ -716,113 +770,13 @@ fn host_profiles(key: &str, triple: &str) -> Result<HostProfiles> {
 }
 
 fn verify_source_profile_files(source_root: &Path) -> Result<()> {
-    for (relative, expected_bytes, expected_sha256) in [
-        (
-            "tooling/crates/core/src/native_prefix.rs",
-            CORE_NATIVE_PREFIX,
-            EXPECTED_CORE_NATIVE_PREFIX_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/src/inputs.rs",
-            INPUTS_RS,
-            EXPECTED_INPUTS_RS_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/src/public_view.rs",
-            PUBLIC_VIEW_RS,
-            EXPECTED_PUBLIC_VIEW_RS_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/public-view-v2.json",
-            PUBLIC_VIEW_POLICY,
-            EXPECTED_PUBLIC_VIEW_POLICY_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/src/portable_view.rs",
-            PORTABLE_VIEW_RS,
-            EXPECTED_PORTABLE_VIEW_RS_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/portable-view-v3.json",
-            PORTABLE_VIEW_POLICY,
-            EXPECTED_PORTABLE_VIEW_POLICY_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/src/build.rs",
-            NATIVE_BUILD_BUILD_RS,
-            EXPECTED_NATIVE_BUILD_BUILD_RS_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/src/link.rs",
-            NATIVE_BUILD_LINK_RS,
-            EXPECTED_NATIVE_BUILD_LINK_RS_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/macos-aarch64/rust-runtime-v2.json",
-            MAC_RUST.as_bytes(),
-            EXPECTED_MAC_RUST_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1.json",
-            ABI1_TARGET_PIN.as_bytes(),
-            ABI1_TARGET_PIN_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11.json",
-            ABI11_TARGET_PIN.as_bytes(),
-            ABI11_TARGET_PIN_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1-libraries.json",
-            ABI1_TARGET_LIBRARIES.as_bytes(),
-            ABI1_TARGET_LIBRARIES_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11-libraries.json",
-            ABI11_TARGET_LIBRARIES.as_bytes(),
-            ABI11_TARGET_LIBRARIES_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json",
-            LINUX_X64_ABI1_TARGET_LIBRARIES.as_bytes(),
-            LINUX_X64_ABI1_TARGET_LIBRARIES_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json",
-            LINUX_X64_ABI11_TARGET_LIBRARIES.as_bytes(),
-            LINUX_X64_ABI11_TARGET_LIBRARIES_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json",
-            ARM_ABI1_TARGET_LIBRARIES.as_bytes(),
-            ARM_ABI1_TARGET_LIBRARIES_SHA256,
-        ),
-        (
-            "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json",
-            ARM_ABI11_TARGET_LIBRARIES.as_bytes(),
-            ARM_ABI11_TARGET_LIBRARIES_SHA256,
-        ),
-        (
-            "targets/x86_64-unknown-aros-abi1.json",
-            ABI1_TARGET_SPEC,
-            ABI1_TARGET_SPEC_SHA256,
-        ),
-        (
-            "targets/x86_64-unknown-aros-abi11.json",
-            ABI11_TARGET_SPEC,
-            ABI11_TARGET_SPEC_SHA256,
-        ),
-        (
-            "release/abi11-csdk/profile.json",
-            ABI11_CSDK_PROFILE,
-            ABI11_CSDK_PROFILE_SHA256,
-        ),
-    ] {
-        let path = source_root.join(relative);
+    for pin in SOURCE_PINS {
+        let path = source_root.join(pin.path);
         let actual = read_regular_bounded(&path, MAX_SOURCE_PIN_BYTES)?;
-        if sha256_bytes(&actual) != expected_sha256 || actual.as_slice() != expected_bytes {
+        if sha256_bytes(&actual) != pin.sha256 || actual.as_slice() != pin.bytes {
             return Err(Refusal::new(format!(
-                "native-prefix candidate source pin differs from the compiled profile: {relative}"
+                "native-prefix candidate source pin differs from the compiled profile: {}",
+                pin.path
             )));
         }
     }
@@ -830,75 +784,13 @@ fn verify_source_profile_files(source_root: &Path) -> Result<()> {
 }
 
 fn require_candidate_profile_sources() -> Result<()> {
-    if sha256_bytes(INPUTS_RS) != EXPECTED_INPUTS_RS_SHA256
-        || sha256_bytes(PUBLIC_VIEW_RS) != EXPECTED_PUBLIC_VIEW_RS_SHA256
-        || sha256_bytes(PUBLIC_VIEW_POLICY) != EXPECTED_PUBLIC_VIEW_POLICY_SHA256
-        || sha256_bytes(ABI1_TARGET_LIBRARIES.as_bytes()) != ABI1_TARGET_LIBRARIES_SHA256
-        || sha256_bytes(ABI11_TARGET_LIBRARIES.as_bytes()) != ABI11_TARGET_LIBRARIES_SHA256
-        || sha256_bytes(LINUX_X64_ABI1_TARGET_LIBRARIES.as_bytes())
-            != LINUX_X64_ABI1_TARGET_LIBRARIES_SHA256
-        || sha256_bytes(LINUX_X64_ABI11_TARGET_LIBRARIES.as_bytes())
-            != LINUX_X64_ABI11_TARGET_LIBRARIES_SHA256
-        || sha256_bytes(ARM_ABI1_TARGET_LIBRARIES.as_bytes()) != ARM_ABI1_TARGET_LIBRARIES_SHA256
-        || sha256_bytes(ARM_ABI11_TARGET_LIBRARIES.as_bytes()) != ARM_ABI11_TARGET_LIBRARIES_SHA256
-        || sha256_bytes(ABI1_TARGET_PIN.as_bytes()) != ABI1_TARGET_PIN_SHA256
-        || sha256_bytes(ABI11_TARGET_PIN.as_bytes()) != ABI11_TARGET_PIN_SHA256
-        || sha256_bytes(ABI11_CSDK_PROFILE) != ABI11_CSDK_PROFILE_SHA256
-    {
-        return Err(Refusal::new(
-            "compiled native-build source is not the reviewed combined candidate profile",
-        ));
-    }
-    for (raw, expected) in [
-        (MAC_RUST, EXPECTED_MAC_RUST_SHA256),
-        (
-            MAC_COMPILER,
-            "8a9c31258cf08d8d17fee29b692fe0f56c86d4cd2120b93add2d9eff3f8e07fd",
-        ),
-        (
-            MAC_CSDK,
-            "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
-        ),
-        (
-            LINUX_X64_RUST,
-            "7a88373f28d19d6d61494587240681999adfb2bec964b4c3d74fae9718f097e8",
-        ),
-        (
-            LINUX_X64_COMPILER,
-            "9c04dd5fb461d5dde946ca32409e3e941b0ee6d89fe198109ac8064420d5d121",
-        ),
-        (
-            LINUX_X64_CSDK,
-            "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
-        ),
-        (
-            ARM_RUST,
-            "862be6c4c1d29c59fc774e2d38f046672fcd0aa0978a869be9af2752fb4f76ee",
-        ),
-        (
-            ARM_COMPILER,
-            "e491e007759e334ed641a715b12b3919a8c56693c096a2d618ee7168fe747826",
-        ),
-        (
-            ARM_CSDK,
-            "758274590622a66dc684ffbb1933660236adc747cc9ab2cb556739d286c679a1",
-        ),
-    ] {
-        if sha256_bytes(raw.as_bytes()) != expected {
-            return Err(Refusal::new(
-                "embedded host component profile differs from the reviewed candidate source pins",
-            ));
+    for pin in SOURCE_PINS {
+        if sha256_bytes(pin.bytes) != pin.sha256 {
+            return Err(Refusal::new(format!(
+                "compiled source is not the reviewed candidate profile: {}",
+                pin.path
+            )));
         }
-    }
-    if sha256_bytes(ABI1_TARGET_PIN.as_bytes()) != ABI1_TARGET_PIN_SHA256
-        || sha256_bytes(ABI11_TARGET_PIN.as_bytes()) != ABI11_TARGET_PIN_SHA256
-        || sha256_bytes(ABI1_TARGET_SPEC) != ABI1_TARGET_SPEC_SHA256
-        || sha256_bytes(ABI11_TARGET_SPEC) != ABI11_TARGET_SPEC_SHA256
-        || sha256_bytes(ABI11_CSDK_PROFILE) != ABI11_CSDK_PROFILE_SHA256
-    {
-        return Err(Refusal::new(
-            "embedded target profile differs from its reviewed candidate pin",
-        ));
     }
     Ok(())
 }
@@ -986,80 +878,11 @@ mod tests {
         fn new() -> Self {
             let root = crate::test_support::temporary_root("prefix-source");
             fs::create_dir(&root).expect("fresh source fixture");
-            for (relative, bytes) in [
-                (
-                    "tooling/crates/core/src/native_prefix.rs",
-                    CORE_NATIVE_PREFIX,
-                ),
-                ("tooling/crates/aros-native-build/src/inputs.rs", INPUTS_RS),
-                (
-                    "tooling/crates/aros-native-build/src/public_view.rs",
-                    PUBLIC_VIEW_RS,
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/public-view-v2.json",
-                    PUBLIC_VIEW_POLICY,
-                ),
-                (
-                    "tooling/crates/aros-native-build/src/portable_view.rs",
-                    PORTABLE_VIEW_RS,
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/portable-view-v3.json",
-                    PORTABLE_VIEW_POLICY,
-                ),
-                (
-                    "tooling/crates/aros-native-build/src/build.rs",
-                    NATIVE_BUILD_BUILD_RS,
-                ),
-                (
-                    "tooling/crates/aros-native-build/src/link.rs",
-                    NATIVE_BUILD_LINK_RS,
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/macos-aarch64/rust-runtime-v2.json",
-                    MAC_RUST.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1.json",
-                    ABI1_TARGET_PIN.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11.json",
-                    ABI11_TARGET_PIN.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1-libraries.json",
-                    ABI1_TARGET_LIBRARIES.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11-libraries.json",
-                    ABI11_TARGET_LIBRARIES.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json",
-                    LINUX_X64_ABI1_TARGET_LIBRARIES.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json",
-                    LINUX_X64_ABI11_TARGET_LIBRARIES.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json",
-                    ARM_ABI1_TARGET_LIBRARIES.as_bytes(),
-                ),
-                (
-                    "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json",
-                    ARM_ABI11_TARGET_LIBRARIES.as_bytes(),
-                ),
-                ("targets/x86_64-unknown-aros-abi1.json", ABI1_TARGET_SPEC),
-                ("targets/x86_64-unknown-aros-abi11.json", ABI11_TARGET_SPEC),
-                ("release/abi11-csdk/profile.json", ABI11_CSDK_PROFILE),
-            ] {
-                let path = root.join(relative);
+            for pin in SOURCE_PINS {
+                let path = root.join(pin.path);
                 fs::create_dir_all(path.parent().expect("fixture parent"))
                     .expect("create fixture parents");
-                fs::write(path, bytes).expect("copy source profile");
+                fs::write(path, pin.bytes).expect("copy source profile");
             }
             Self(root)
         }
@@ -1089,31 +912,46 @@ mod tests {
 
     #[test]
     fn changed_source_and_target_library_profiles_are_refused() {
-        for relative in [
-            "tooling/crates/core/src/native_prefix.rs",
-            "tooling/crates/aros-native-build/src/inputs.rs",
-            "tooling/crates/aros-native-build/src/public_view.rs",
-            "tooling/crates/aros-native-build/pins/public-view-v2.json",
-            "tooling/crates/aros-native-build/src/portable_view.rs",
-            "tooling/crates/aros-native-build/pins/portable-view-v3.json",
-            "tooling/crates/aros-native-build/src/build.rs",
-            "tooling/crates/aros-native-build/src/link.rs",
-            "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi1-libraries.json",
-            "tooling/crates/aros-native-build/pins/x86_64-unknown-aros-abi11-libraries.json",
-            "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi1-libraries.json",
-            "tooling/crates/aros-native-build/pins/linux-x86_64/x86_64-unknown-aros-abi11-libraries.json",
-            "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi1-libraries.json",
-            "tooling/crates/aros-native-build/pins/linux-aarch64/x86_64-unknown-aros-abi11-libraries.json",
-        ] {
-            let fixture = SourceCopy::new();
-            verify_source_profile_files(&fixture.0).expect("unaltered copy passes");
+        let fixture = SourceCopy::new();
+        verify_source_profile_files(&fixture.0).expect("unaltered copy passes");
+        for pin in SOURCE_PINS {
+            let relative = pin.path;
             let path = fixture.0.join(relative);
             let mut bytes = fs::read(&path).expect("fixture profile");
             bytes[0] ^= 1;
-            fs::write(path, bytes).expect("change only isolated profile copy");
+            fs::write(&path, bytes).expect("change only isolated profile copy");
             let error = verify_source_profile_files(&fixture.0)
                 .expect_err("changed profile must be refused");
             assert!(error.to_string().contains(relative));
+            fs::write(path, pin.bytes).expect("restore isolated profile copy");
         }
+        verify_source_profile_files(&fixture.0).expect("restored copy passes");
+    }
+
+    #[test]
+    fn every_host_and_target_has_embedded_profiles() {
+        for (key, triple) in [
+            ("macos-aarch64", "aarch64-apple-darwin"),
+            ("linux-x86_64", "x86_64-unknown-linux-gnu"),
+            ("linux-aarch64", "aarch64-unknown-linux-gnu"),
+        ] {
+            let host = host_profiles(key, triple).unwrap();
+            for file in [
+                host.rust_profile,
+                "cargo.json",
+                "toolchain.json",
+                "toolchain-aarch64.json",
+                "csdk.json",
+            ] {
+                profile(host.component(file).unwrap(), file).unwrap();
+            }
+            for target in AROS_TARGET_NAMES {
+                let pin = host.target_libraries(target).unwrap();
+                let value: Value = serde_json::from_slice(pin.bytes).unwrap();
+                assert_eq!(text(&value, "target").unwrap(), target, "{}", pin.path);
+            }
+            assert!(host.target_libraries("aarch64-unknown-aros-abi11").is_err());
+        }
+        assert!(host_profiles("macos-aarch64", "x86_64-unknown-linux-gnu").is_err());
     }
 }

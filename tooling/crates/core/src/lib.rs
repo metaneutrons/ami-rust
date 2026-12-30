@@ -5,6 +5,7 @@ mod error;
 pub use error::{Refusal, Result};
 
 pub mod acquisition;
+pub mod aros_targets;
 pub mod aros_toolchains;
 /// Maintainer-only retained bare-target command readback.
 #[doc(hidden)]

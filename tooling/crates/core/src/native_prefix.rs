@@ -5,6 +5,10 @@
 
 use crate::{
     Refusal, Result,
+    aros_targets::{
+        AARCH64_COMPILER_PREFIX, AARCH64_CSDK_PREFIX, ABI1_CSDK_PREFIX as CSDK_PREFIX,
+        ABI11_CSDK_PREFIX, X86_64_COMPILER_PREFIX as COMPILER_PREFIX, aros_target,
+    },
     component_install::{
         ComponentInstallLimits, create_symlink, random_stage_name, validate_link_target,
     },
@@ -46,8 +50,6 @@ const RUST_HOST_LINKER_ALIAS_SUFFIX: &str = "/bin/aros-link";
 const RUST_HOST_LINKER_ALIAS_TARGET: &str = "../../../../bin/aros-link";
 const RUST_HOST_LLVM_RUNTIME_ALIAS_SUFFIX: &str = "/lib/libLLVM.dylib";
 const RUST_HOST_LLVM_RUNTIME_ALIAS_TARGET: &str = "../../../libLLVM.dylib";
-const COMPILER_PREFIX: &str = "libexec/aros/gnu";
-const CSDK_PREFIX: &str = "lib/aros/c-sdk";
 /// The programs that the native recipe, the compiler driver and the collector start.
 const COMPILER_TOOLS: [&str; 6] = [
     "x86_64-aros-gcc",
@@ -57,6 +59,55 @@ const COMPILER_TOOLS: [&str; 6] = [
     "x86_64-aros-strip",
     "x86_64-aros-collect-aros",
 ];
+/// The same programs of the compiler for AArch64.
+const AARCH64_COMPILER_TOOLS: [&str; 6] = [
+    "aarch64-aros-gcc",
+    "aarch64-aros/bin/as",
+    "aarch64-aros-ld",
+    "aarch64-aros-objcopy",
+    "aarch64-aros-strip",
+    "aarch64-aros-collect-aros",
+];
+
+/// A component that a prefix may hold besides the x86-64 compiler and its ABI-v1 C SDK.
+struct AdditionalComponent {
+    prefix: &'static str,
+    /// Component name in the public-view policy, if the policy selects files of it.
+    public_view: Option<&'static str>,
+    /// Programs that the component must contain.
+    tools: &'static [&'static str],
+    /// Whether its profile may contain symbolic links.
+    links: bool,
+}
+
+const ADDITIONAL_COMPONENTS: [AdditionalComponent; 3] = [
+    AdditionalComponent {
+        prefix: ABI11_CSDK_PREFIX,
+        public_view: None,
+        tools: &[],
+        links: false,
+    },
+    AdditionalComponent {
+        prefix: AARCH64_COMPILER_PREFIX,
+        public_view: Some("gnu-aarch64"),
+        tools: &AARCH64_COMPILER_TOOLS,
+        links: false,
+    },
+    AdditionalComponent {
+        prefix: AARCH64_CSDK_PREFIX,
+        public_view: None,
+        tools: &[],
+        links: true,
+    },
+];
+
+fn additional_component(prefix: &str) -> Result<&'static AdditionalComponent> {
+    ADDITIONAL_COMPONENTS
+        .iter()
+        .find(|component| component.prefix == prefix)
+        .ok_or_else(|| Refusal::new("additional component has an unsupported output prefix"))
+}
+
 const COPY_BUFFER_BYTES: usize = 64 * 1024;
 
 /// Caller-authenticated rows for one already-present component root.
@@ -106,7 +157,7 @@ pub struct NativePrefixSpec<'a> {
     pub cargo: NativePrefixProfile<'a>,
     pub compiler: NativePrefixProfile<'a>,
     pub csdk: NativePrefixProfile<'a>,
-    pub additional_csdks: Vec<NativePrefixDestinationProfile<'a>>,
+    pub additional_components: Vec<NativePrefixDestinationProfile<'a>>,
     pub targets: Vec<NativePrefixTarget<'a>>,
     pub aros_link: NativePrefixFile<'a>,
     pub limits: ComponentInstallLimits,
@@ -177,7 +228,7 @@ struct OpenInputs {
     roots: Vec<Directory>,
     profiles: [SourceRoot; 4],
     targets: Vec<(SourceRoot, SourceRoot)>,
-    additional_csdks: Vec<SourceRoot>,
+    additional_components: Vec<SourceRoot>,
     aros_link: SourceRoot,
 }
 
@@ -345,7 +396,7 @@ fn assemble_prefix_view_inner(
             .flat_map(|target| [target.libraries.root, target.specification.root]),
     )
     .chain(
-        spec.additional_csdks
+        spec.additional_components
             .iter()
             .map(|component| component.profile.root),
     ) {
@@ -530,10 +581,7 @@ fn validate_host_identity(host_key: &str, rust_host_triple: &str) -> Result<()> 
 }
 
 fn validate_target_name(target: &str) -> Result<()> {
-    if !matches!(
-        target,
-        "x86_64-unknown-aros-abi1" | "x86_64-unknown-aros-abi11"
-    ) {
+    if aros_target(target).is_none() {
         return Err(Refusal::new(
             "native prefix target is not an admitted AROS release target",
         ));
@@ -556,7 +604,7 @@ fn open_inputs(spec: &NativePrefixSpec<'_>) -> Result<OpenInputs> {
             .flat_map(|target| [target.libraries.root, target.specification.root]),
     )
     .chain(
-        spec.additional_csdks
+        spec.additional_components
             .iter()
             .map(|component| component.profile.root),
     )
@@ -574,7 +622,7 @@ fn open_inputs(spec: &NativePrefixSpec<'_>) -> Result<OpenInputs> {
             (SourceRoot { root }, SourceRoot { root: root + 1 })
         })
         .collect();
-    let additional_csdks = (0..spec.additional_csdks.len())
+    let additional_components = (0..spec.additional_components.len())
         .map(|index| SourceRoot {
             root: 5 + spec.targets.len() * 2 + index,
         })
@@ -588,7 +636,7 @@ fn open_inputs(spec: &NativePrefixSpec<'_>) -> Result<OpenInputs> {
             SourceRoot { root: 3 },
         ],
         targets,
-        additional_csdks,
+        additional_components,
         aros_link: SourceRoot { root: 4 },
     })
 }
@@ -696,19 +744,11 @@ fn preflight(
         }
         for link in profile.symlinks {
             cancellation_check()?;
-            let (parent, leaf) = split_inventory_path(&link.path)?;
             validate_link_target(&link.target, spec.limits.max_link_target_bytes)?;
             if index == 0 && is_generated_rust_alias_path(&link.path, spec.rust_host_triple) {
                 continue;
             }
-            let source_parent = root.relative_directory(parent)?;
-            let target =
-                source_parent.link_target(OsStr::new(leaf), spec.limits.max_link_target_bytes)?;
-            if target.as_bytes() != link.target.as_bytes() {
-                return Err(Refusal::new(
-                    "native prefix source symlink differs from profile",
-                ));
-            }
+            verify_source_link(root, link, spec.limits)?;
         }
     }
     if spec.targets.is_empty() {
@@ -749,21 +789,46 @@ fn preflight(
             cancellation_check,
         )?;
     }
-    for (index, component) in spec.additional_csdks.iter().enumerate() {
-        if component.prefix != "lib/aros/c-sdk-abi11" {
+    let mut additional_prefixes = BTreeSet::new();
+    for (index, component) in spec.additional_components.iter().enumerate() {
+        let admitted = additional_component(component.prefix)?;
+        if !additional_prefixes.insert(component.prefix) {
             return Err(Refusal::new(
-                "additional C SDK has an unsupported output prefix",
+                "native prefix repeats an additional component",
             ));
         }
         validate_profile_rows(component.profile, spec.limits)?;
-        if !component.profile.symlinks.is_empty() {
+        if !admitted.links && !component.profile.symlinks.is_empty() {
             return Err(Refusal::new(
-                "additional C SDK profile must contain regular files only",
+                "additional component profile must contain regular files only",
             ));
         }
-        let root = &inputs.roots[inputs.additional_csdks[index].root];
+        for tool in admitted.tools {
+            require_profile_file(component.profile, tool)?;
+        }
+        let root = &inputs.roots[inputs.additional_components[index].root];
         for file in component.profile.files {
             verify_source_file(root, file, spec.limits, cancellation_check)?;
+        }
+        for link in component.profile.symlinks {
+            cancellation_check()?;
+            verify_source_link(root, link, spec.limits)?;
+        }
+    }
+    // A target without its compiler or its C SDK could compile but never link.
+    for target in &spec.targets {
+        let row = aros_target(target.name)
+            .ok_or_else(|| Refusal::new("native prefix target has no component row"))?;
+        for prefix in [row.compiler_prefix, row.csdk_prefix] {
+            if prefix != COMPILER_PREFIX
+                && prefix != CSDK_PREFIX
+                && !additional_prefixes.contains(prefix)
+            {
+                return Err(Refusal::new(format!(
+                    "native prefix target {} lacks its component {prefix}",
+                    target.name
+                )));
+            }
         }
     }
     validate_external_file(spec.aros_link.identity, spec.limits)?;
@@ -811,7 +876,21 @@ fn preflight(
             let (profile, prefix) = match exclusion.component.as_str() {
                 "rust" => (spec.rust, ""),
                 "gnu" => (spec.compiler, COMPILER_PREFIX),
-                _ => return Err(Refusal::new("unsupported public-view component")),
+                name => {
+                    let admitted = ADDITIONAL_COMPONENTS
+                        .iter()
+                        .find(|admitted| admitted.public_view == Some(name))
+                        .ok_or_else(|| Refusal::new("unsupported public-view component"))?;
+                    // A prefix without the component has none of its files.
+                    let Some(component) = spec
+                        .additional_components
+                        .iter()
+                        .find(|component| component.prefix == admitted.prefix)
+                    else {
+                        continue;
+                    };
+                    (component.profile, component.prefix)
+                }
             };
             let row = profile
                 .files
@@ -842,7 +921,7 @@ fn preflight(
                             .map(|target| target.libraries.files.len() + 1)
                             .sum::<usize>()
                         + spec
-                            .additional_csdks
+                            .additional_components
                             .iter()
                             .map(|component| component.profile.files.len())
                             .sum::<usize>()
@@ -857,13 +936,22 @@ fn preflight(
                 .len()
                 .checked_add(spec.compiler.symlinks.len())
                 .and_then(|count| count.checked_add(spec.csdk.symlinks.len()))
+                .and_then(|count| {
+                    count.checked_add(
+                        spec.additional_components
+                            .iter()
+                            .map(|component| component.profile.symlinks.len())
+                            .sum(),
+                    )
+                })
                 .and_then(|count| count.checked_add(spec.targets.len()))
                 .ok_or_else(|| Refusal::new("native prefix symlink row count overflow"))?,
         )
         .map_err(|_| Refusal::new("could not allocate native prefix symlink plan"))?;
 
     {
-        let mut add_profile_files = |slot: usize,
+        let mut add_profile_files = |source_root: usize,
+                                     component: Option<&str>,
                                      profile: NativePrefixProfile<'_>,
                                      prefix: &str,
                                      excluded: &[&str],
@@ -875,21 +963,15 @@ fn preflight(
                 {
                     continue;
                 }
-                if let Some(policy) = public_view {
-                    let component = match slot {
-                        0 => Some("rust"),
-                        2 => Some("gnu"),
-                        _ => None,
-                    };
-                    if let Some(component) = component
-                        && policy.lookup(component, &row.path, row.bytes, &row.sha256)?
-                    {
-                        continue;
-                    }
+                if let Some(policy) = public_view
+                    && let Some(component) = component
+                    && policy.lookup(component, &row.path, row.bytes, &row.sha256)?
+                {
+                    continue;
                 }
                 let destination = join_inventory_prefix(prefix, &row.path)?;
                 files.push(MappedFile {
-                    source_root: slot,
+                    source_root,
                     source_path: row.path.clone(),
                     source_mode: row.mode,
                     output: FileIdentity {
@@ -902,10 +984,20 @@ fn preflight(
             }
             Ok(())
         };
-        add_profile_files(0, spec.rust, "", &[RUST_CARGO_ROW], None)?;
-        add_profile_files(1, spec.cargo, "", &[], Some(CARGO_PATH))?;
-        add_profile_files(2, spec.compiler, COMPILER_PREFIX, &[], None)?;
-        add_profile_files(3, spec.csdk, CSDK_PREFIX, &[], None)?;
+        add_profile_files(0, Some("rust"), spec.rust, "", &[RUST_CARGO_ROW], None)?;
+        add_profile_files(1, None, spec.cargo, "", &[], Some(CARGO_PATH))?;
+        add_profile_files(2, Some("gnu"), spec.compiler, COMPILER_PREFIX, &[], None)?;
+        add_profile_files(3, None, spec.csdk, CSDK_PREFIX, &[], None)?;
+        for (index, component) in spec.additional_components.iter().enumerate() {
+            add_profile_files(
+                inputs.additional_components[index].root,
+                additional_component(component.prefix)?.public_view,
+                component.profile,
+                component.prefix,
+                &[],
+                None,
+            )?;
+        }
     }
     for row in spec
         .cargo
@@ -919,22 +1011,6 @@ fn preflight(
             source_mode: row.mode,
             output: row.clone(),
         });
-    }
-    for (index, component) in spec.additional_csdks.iter().enumerate() {
-        let root = inputs.additional_csdks[index].root;
-        for row in component.profile.files {
-            files.push(MappedFile {
-                source_root: root,
-                source_path: row.path.clone(),
-                source_mode: row.mode,
-                output: FileIdentity {
-                    path: join_inventory_prefix(component.prefix, &row.path)?,
-                    bytes: row.bytes,
-                    sha256: row.sha256.clone(),
-                    mode: row.mode,
-                },
-            });
-        }
     }
     for (index, target) in spec.targets.iter().enumerate() {
         let (libraries_root, specification_root) = &inputs.targets[index];
@@ -989,7 +1065,14 @@ fn preflight(
         (0, spec.rust, ""),
         (2, spec.compiler, COMPILER_PREFIX),
         (3, spec.csdk, CSDK_PREFIX),
-    ] {
+    ]
+    .into_iter()
+    .chain(
+        spec.additional_components
+            .iter()
+            .zip(&inputs.additional_components)
+            .map(|(component, source)| (source.root, component.profile, component.prefix)),
+    ) {
         for row in profile.symlinks {
             if slot == 0 && row.path == SOURCE_TARGET_ALIAS_PATH {
                 continue;
@@ -1224,6 +1307,24 @@ fn validate_target_library_names(files: &[FileIdentity]) -> Result<()> {
     if artifacts != expected {
         return Err(Refusal::new(
             "target library profile must contain rlib/rmeta pairs for every crate of the target library set",
+        ));
+    }
+    Ok(())
+}
+
+fn verify_source_link(
+    root: &Directory,
+    link: &LinkIdentity,
+    limits: ComponentInstallLimits,
+) -> Result<()> {
+    let (parent, leaf) = split_inventory_path(&link.path)?;
+    validate_link_target(&link.target, limits.max_link_target_bytes)?;
+    let target = root
+        .relative_directory(parent)?
+        .link_target(OsStr::new(leaf), limits.max_link_target_bytes)?;
+    if target.as_bytes() != link.target.as_bytes() {
+        return Err(Refusal::new(
+            "native prefix source symlink differs from profile",
         ));
     }
     Ok(())
@@ -1677,6 +1778,8 @@ mod tests {
         cargo: OwnedProfile,
         compiler: OwnedProfile,
         csdk: OwnedProfile,
+        aarch64_compiler: OwnedProfile,
+        aarch64_csdk: OwnedProfile,
         target_libraries: OwnedProfile,
         target_spec_root: PathBuf,
         target_spec: FileIdentity,
@@ -1751,6 +1854,23 @@ mod tests {
                 &root.join("csdk-source"),
                 &[("include/stdio.h", b"header")],
                 &[],
+            );
+            let aarch64_compiler = profile(
+                &root.join("aarch64-compiler-source"),
+                &[
+                    ("aarch64-aros-gcc", b"driver"),
+                    ("aarch64-aros/bin/as", b"assembler"),
+                    ("aarch64-aros-ld", b"linker"),
+                    ("aarch64-aros-objcopy", b"objcopy"),
+                    ("aarch64-aros-strip", b"strip"),
+                    ("aarch64-aros-collect-aros", b"collector"),
+                ],
+                &[],
+            );
+            let aarch64_csdk = profile(
+                &root.join("aarch64-csdk-source"),
+                &[("lib/libatomic.a", b"archive")],
+                &[("lib/libatomic_asneeded.a", "libatomic.a")],
             );
             let target_libraries = profile(
                 &root.join("target-libraries-source"),
@@ -1828,6 +1948,8 @@ mod tests {
                 cargo,
                 compiler,
                 csdk,
+                aarch64_compiler,
+                aarch64_csdk,
                 target_libraries,
                 target_spec_root,
                 target_spec,
@@ -1845,7 +1967,7 @@ mod tests {
                 cargo: self.cargo.borrowed(),
                 compiler: self.compiler.borrowed(),
                 csdk: self.csdk.borrowed(),
-                additional_csdks: Vec::new(),
+                additional_components: Vec::new(),
                 targets: vec![NativePrefixTarget {
                     name: "x86_64-unknown-aros-abi1",
                     libraries: self.target_libraries.borrowed(),
@@ -1871,6 +1993,25 @@ mod tests {
                 },
             }
         }
+    }
+
+    /// A prefix with the AArch64 target and the two components it needs.
+    fn aarch64_spec<'a>(fixture: &'a Fixture, destination: &'a Path) -> NativePrefixSpec<'a> {
+        let mut spec = fixture.spec(destination);
+        let mut target = spec.targets[0];
+        target.name = "aarch64-unknown-aros-abi1";
+        spec.targets.push(target);
+        spec.additional_components = vec![
+            NativePrefixDestinationProfile {
+                prefix: AARCH64_COMPILER_PREFIX,
+                profile: fixture.aarch64_compiler.borrowed(),
+            },
+            NativePrefixDestinationProfile {
+                prefix: AARCH64_CSDK_PREFIX,
+                profile: fixture.aarch64_csdk.borrowed(),
+            },
+        ];
+        spec
     }
 
     fn configure_macos_runtime_alias(fixture: &mut Fixture) {
@@ -1976,6 +2117,7 @@ mod tests {
             let profile = match row["component"].as_str().unwrap() {
                 "rust" => &mut fixture.rust,
                 "gnu" => &mut fixture.compiler,
+                "gnu-aarch64" => &mut fixture.aarch64_compiler,
                 _ => unreachable!(),
             };
             profile
@@ -2481,6 +2623,143 @@ mod tests {
             );
             assert!(!destination.exists());
         }
+    }
+
+    #[test]
+    fn the_aarch64_target_has_a_compiler_and_a_csdk_of_its_own() {
+        let fixture = Fixture::new();
+        let without = fixture.root.join("without");
+        let with = fixture.root.join("with");
+        let before = assemble_native_prefix(fixture.spec(&without), || Ok(())).unwrap();
+        let after = assemble_native_prefix(aarch64_spec(&fixture, &with), || Ok(())).unwrap();
+        for path in [
+            "libexec/aros/gnu-aarch64/aarch64-aros-gcc",
+            "libexec/aros/gnu-aarch64/aarch64-aros-collect-aros",
+            "lib/aros/c-sdk-aarch64/lib/libatomic.a",
+            "lib/rustlib/aarch64-unknown-aros-abi1/aarch64-unknown-aros-abi1.json",
+            "lib/rustlib/aarch64-unknown-aros-abi1/lib/libcore-0434567890abcdef.rlib",
+        ] {
+            assert!(with.join(path).is_file(), "{path}");
+        }
+        assert_eq!(
+            fs::read_link(with.join("lib/aros/c-sdk-aarch64/lib/libatomic_asneeded.a")).unwrap(),
+            Path::new("libatomic.a")
+        );
+        assert_eq!(
+            fs::read_link(with.join("lib/rustlib/aarch64-unknown-aros-abi1/target.json")).unwrap(),
+            Path::new("aarch64-unknown-aros-abi1.json")
+        );
+        // The new target adds rows and changes none.
+        let row = |file: &FileIdentity| (file.path.clone(), file.sha256.clone(), file.mode);
+        let after_rows = after.files.iter().map(row).collect::<BTreeSet<_>>();
+        assert!(
+            before
+                .files
+                .iter()
+                .map(row)
+                .all(|row| after_rows.contains(&row))
+        );
+        assert!(
+            after
+                .files
+                .iter()
+                .filter(|file| !file.path.contains("aarch64"))
+                .count()
+                == before.files.len()
+        );
+    }
+
+    #[test]
+    fn refuses_an_incomplete_or_unknown_additional_component() {
+        let refused = |change: &dyn Fn(&mut Fixture), edit: &dyn Fn(&mut NativePrefixSpec<'_>)| {
+            let mut fixture = Fixture::new();
+            change(&mut fixture);
+            let destination = fixture.root.join("prefix");
+            let mut spec = aarch64_spec(&fixture, &destination);
+            edit(&mut spec);
+            let failure = assemble_native_prefix(spec, || Ok(())).unwrap_err();
+            assert!(!destination.exists());
+            failure.to_string()
+        };
+        for (index, prefix) in [AARCH64_COMPILER_PREFIX, AARCH64_CSDK_PREFIX]
+            .into_iter()
+            .enumerate()
+        {
+            let reason = refused(&|_| (), &|spec| {
+                spec.additional_components.remove(index);
+            });
+            assert!(reason.contains(prefix), "{reason}");
+            let reason = refused(&|_| (), &|spec| {
+                let repeated = spec.additional_components[index];
+                spec.additional_components.push(repeated);
+            });
+            assert!(reason.contains("repeats an additional"), "{reason}");
+        }
+        let reason = refused(&|_| (), &|spec| {
+            spec.additional_components[1].prefix = "lib/aros/c-sdk-other";
+        });
+        assert!(reason.contains("unsupported output prefix"), "{reason}");
+        for tool in AARCH64_COMPILER_TOOLS {
+            refused(
+                &|fixture| {
+                    fixture
+                        .aarch64_compiler
+                        .files
+                        .retain(|row| row.path != tool)
+                },
+                &|_| (),
+            );
+        }
+        // The compiler and the ABI-v11 C SDK have no links; the AArch64 C SDK has one.
+        let reason = refused(&|_| (), &|spec| {
+            spec.additional_components[1].prefix = ABI11_CSDK_PREFIX;
+        });
+        assert!(reason.contains("regular files only"), "{reason}");
+        refused(
+            &|fixture| {
+                fixture.aarch64_csdk.symlinks[0].target = "libother.a".to_owned();
+            },
+            &|_| (),
+        );
+        refused(
+            &|fixture| {
+                fs::write(
+                    fixture.aarch64_csdk.root.join("lib/libatomic.a"),
+                    b"changed",
+                )
+                .unwrap();
+            },
+            &|_| (),
+        );
+    }
+
+    #[test]
+    fn public_view_covers_the_aarch64_compiler() {
+        let (fixture, policy) = public_fixture();
+        let destination = fixture.root.join("public-prefix");
+        let receipt = assemble_native_prefix_inner(
+            aarch64_spec(&fixture, &destination),
+            || Ok(()),
+            Some(policy),
+        )
+        .unwrap();
+        assert_eq!(receipt.excluded_public_files.len(), 21);
+        for omitted in &receipt.excluded_public_files {
+            assert!(!destination.join(&omitted.path).exists());
+        }
+
+        let (mut fixture, policy) = public_fixture();
+        fixture.aarch64_compiler.files.pop();
+        let destination = fixture.root.join("public-prefix");
+        assert!(
+            assemble_native_prefix_inner(
+                aarch64_spec(&fixture, &destination),
+                || Ok(()),
+                Some(policy)
+            )
+            .is_err()
+        );
+        assert!(!destination.exists());
     }
 
     #[test]

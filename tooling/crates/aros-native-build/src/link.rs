@@ -26,7 +26,7 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
     let parsed = parse(arguments)?;
     let (toolchain, objects) = load_native_objects(&parsed.native_objects)?;
     let recipe = toolchain.recipe(
-        objects.abi,
+        objects.target,
         parsed.native_objects.join("source"),
         objects.testing,
     );

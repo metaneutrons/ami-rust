@@ -1,6 +1,6 @@
 use crate::{
     Refusal, Result,
-    inputs::Toolchain,
+    inputs::{ArosTarget, Toolchain},
     recipe::{ArosAbi, CommandRecipe, NativeCompiler, c_source_units},
 };
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use std::{
     process::Command,
 };
 
-const SCHEMA: &str = "aros-cargo-native-objects-v2";
+const SCHEMA: &str = "aros-cargo-native-objects-v3";
 const RECORD: &str = "native.json";
 const OWNER: &str = ".ami-native-owner";
 const SOURCES: &[(&str, &[u8])] = &[
@@ -81,7 +81,7 @@ pub(crate) struct FileIdentity {
 #[serde(deny_unknown_fields)]
 pub(crate) struct NativeObjects {
     schema: String,
-    pub abi: ArosAbi,
+    pub target: ArosTarget,
     pub toolchain_root: PathBuf,
     pub toolchain_identity: String,
     pub testing: bool,
@@ -153,11 +153,14 @@ fn remedy(message: &str) -> Option<&'static str> {
     } else if message.starts_with("Cargo must explicitly select this toolchain's aros-link") {
         Some(
             "add the AROS target sections to .cargo/config.toml: linker = \"aros-link\" and \
-             rustflags = [\"-Zunstable-options\"] for x86_64-unknown-aros-abi1 and \
-             x86_64-unknown-aros-abi11.",
+             rustflags = [\"-Zunstable-options\"] for x86_64-unknown-aros-abi1, \
+             x86_64-unknown-aros-abi11 and aarch64-unknown-aros-abi1.",
         )
     } else if message.starts_with("native bridge requires a supported AROS target") {
-        Some("build with --target x86_64-unknown-aros-abi1 or --target x86_64-unknown-aros-abi11.")
+        Some(
+            "build with --target x86_64-unknown-aros-abi1, --target x86_64-unknown-aros-abi11 or \
+             --target aarch64-unknown-aros-abi1.",
+        )
     } else if message.starts_with("AROS target flags must not override") {
         Some(
             "remove --sysroot, --target, -C linker and -C linker-flavor from RUSTFLAGS and from the rustflags in your Cargo configuration.",
@@ -169,15 +172,11 @@ fn remedy(message: &str) -> Option<&'static str> {
 
 fn prepare_checked(options: BuildOptions) -> Result<()> {
     verify_rust_target_path(env::var_os("RUST_TARGET_PATH").as_deref())?;
-    let abi = match env::var("TARGET").ok().as_deref() {
-        Some("x86_64-unknown-aros-abi1") => ArosAbi::Abi1,
-        Some("x86_64-unknown-aros-abi11") => ArosAbi::Abi11,
-        _ => {
-            return Err(Refusal::new(
-                "native bridge requires a supported AROS target",
-            ));
-        }
-    };
+    let target = env::var("TARGET")
+        .ok()
+        .and_then(|name| ArosTarget::from_name(&name))
+        .ok_or_else(|| Refusal::new("native bridge requires a supported AROS target"))?;
+    let abi = target.abi();
     let host = native_host_triple(crate::inputs::current_host()?)?;
     if env::var("HOST").ok().as_deref() != Some(host) {
         return Err(Refusal::new(
@@ -220,7 +219,7 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
     }
     // The selected compiler's own sysroot and target definition are checked
     // independently of Cargo's package resolution.
-    if !tc.rustc().is_file() || !tc.target_spec(abi).is_file() {
+    if !tc.rustc().is_file() || !tc.target_spec(target).is_file() {
         return Err(Refusal::new(
             "selected compiler or target specification is missing",
         ));
@@ -238,7 +237,7 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
     prepare_directory(&objects)?;
     let source_root = objects.join("source");
     stage_sources(&source_root)?;
-    let recipe = tc.recipe(abi, source_root, options.testing);
+    let recipe = tc.recipe(target, source_root, options.testing);
     run_recipe(&recipe.startup_spec_into(&objects)?, tc.source_date_epoch())?;
     for unit in c_source_units(abi, options.testing, recipe.compiler) {
         run_recipe(
@@ -257,7 +256,7 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
     }
     let record = NativeObjects {
         schema: SCHEMA.to_owned(),
-        abi,
+        target,
         toolchain_root: tc.root().to_owned(),
         toolchain_identity: tc.identity().to_owned(),
         testing: options.testing,
@@ -656,7 +655,7 @@ pub(crate) fn verify_native_objects(
             "selected target linker bytes changed after native preparation",
         ));
     }
-    let names = object_names(record.abi, record.testing, compiler);
+    let names = object_names(record.target.abi(), record.testing, compiler);
     if record.objects.len() != names.len() {
         return Err(Refusal::new("incomplete native object record"));
     }
@@ -683,7 +682,7 @@ pub(crate) fn load_native_objects(dir: &Path) -> Result<(Toolchain, NativeObject
         ));
     }
     let compiler = tc
-        .recipe(record.abi, dir.join("source"), record.testing)
+        .recipe(record.target, dir.join("source"), record.testing)
         .compiler;
     verify_native_objects(dir, &record, compiler)?;
     Ok((tc, record))
@@ -945,7 +944,7 @@ mod tests {
         let (bytes, sha256) = file_identity(&toolchain.join("bin/aros-link")).unwrap();
         NativeObjects {
             schema: SCHEMA.to_owned(),
-            abi: ArosAbi::Abi1,
+            target: ArosTarget::X86_64Abi1,
             toolchain_root: toolchain,
             toolchain_identity: "fixture".to_owned(),
             testing: false,

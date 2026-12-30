@@ -38,7 +38,7 @@ unchanged.
 
 The public component view excludes the Python helpers of GCC and Rust, which the
 supported Cargo application path does not need. The versioned
-`pins/public-view-v2.json` selects each file by component, path, byte length and
+`pins/public-view-v3.json` selects each file by component, path, byte length and
 SHA-256. The crate derives its expected tree from the original pins, includes
 the policy bytes in the input identity and rejects reintroduced paths.
 

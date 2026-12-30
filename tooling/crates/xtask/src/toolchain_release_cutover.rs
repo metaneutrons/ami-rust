@@ -49,7 +49,7 @@ const QUALIFICATION_OBSERVATION_BOUNDARY: (&str, &str) = (
     "PASS_EXACT_DUAL_ABI_CARGO_BUILD_ON_THREE_HOSTS",
 );
 const HOSTS: [&str; 3] = ["macos-aarch64", "linux-x86_64", "linux-aarch64"];
-const TARGETS: [&str; 2] = ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"];
+const TARGETS: [&str; 3] = ami_rust_core::aros_targets::AROS_TARGET_NAMES;
 const COMPONENTS: [(&str, &str); 3] = [
     ("rustup-rustc-component", "rustc"),
     ("rustup-cargo-component", "cargo"),

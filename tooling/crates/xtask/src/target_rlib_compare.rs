@@ -7,6 +7,7 @@
 
 use ami_rust_core::{
     Refusal, Result,
+    aros_targets::AROS_TARGET_NAMES,
     digest::{is_sha256_digest, sha256_bytes, sha256_file},
     native_prefix::TARGET_LIBRARY_CRATES,
 };
@@ -110,15 +111,15 @@ pub(super) fn compare(hosts: Vec<HostTargetRlibs>) -> Result<Value> {
                 )));
             }
         }
-        let expected = ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"]
+        let expected = AROS_TARGET_NAMES
             .into_iter()
             .flat_map(|target| {
                 TARGET_LIBRARY_CRATES.map(|crate_name| format!("{target}/{crate_name}"))
             })
-            .collect::<Vec<_>>();
-        if libraries.keys().cloned().collect::<Vec<_>>() != expected {
+            .collect::<BTreeSet<_>>();
+        if libraries.keys().cloned().collect::<BTreeSet<_>>() != expected {
             return Err(Refusal::new(format!(
-                "{} target libraries do not contain the exact dual-ABI crate set",
+                "{} target libraries do not contain the exact crate set of every AROS target",
                 host.host
             )));
         }
@@ -128,12 +129,9 @@ pub(super) fn compare(hosts: Vec<HostTargetRlibs>) -> Result<Value> {
     let baseline = &loaded[0];
     let mut comparisons = Vec::new();
     for candidate in &loaded[1..] {
-        for key in ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"]
-            .into_iter()
-            .flat_map(|target| {
-                TARGET_LIBRARY_CRATES.map(move |crate_name| format!("{target}/{crate_name}"))
-            })
-        {
+        for key in AROS_TARGET_NAMES.into_iter().flat_map(|target| {
+            TARGET_LIBRARY_CRATES.map(move |crate_name| format!("{target}/{crate_name}"))
+        }) {
             comparisons.push(compare_rlib(
                 &baseline.0,
                 &baseline.1[&key],
@@ -145,8 +143,8 @@ pub(super) fn compare(hosts: Vec<HostTargetRlibs>) -> Result<Value> {
     Ok(json!({
         "rule": "R1-A2_SEPARATE_HOST_METADATA_QUALIFICATION",
         "hosts": loaded.iter().map(|(host, _)| host).collect::<Vec<_>>(),
-        "targets": ["x86_64-unknown-aros-abi1", "x86_64-unknown-aros-abi11"],
-        "libraries_per_host": 2 * TARGET_LIBRARY_CRATES.len(),
+        "targets": AROS_TARGET_NAMES,
+        "libraries_per_host": AROS_TARGET_NAMES.len() * TARGET_LIBRARY_CRATES.len(),
         "pairwise_comparisons": comparisons,
         "native_object_and_symbol_index_records_equal": true,
         "allowed_host_metadata": [
@@ -704,10 +702,7 @@ fn library_filename(path: &str) -> Result<(String, String, String)> {
     let (target, leaf) = relative
         .split_once("/lib/lib")
         .ok_or_else(|| Refusal::new("target-library path has an unexpected layout"))?;
-    if !matches!(
-        target,
-        "x86_64-unknown-aros-abi1" | "x86_64-unknown-aros-abi11"
-    ) {
+    if !AROS_TARGET_NAMES.contains(&target) {
         return Err(Refusal::new("target-library path has an unexpected target"));
     }
     let leaf = leaf
