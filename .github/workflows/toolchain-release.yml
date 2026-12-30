@@ -33,8 +33,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  registry-access:
+    name: Require access to release-hub before anything is public
+    if: github.repository == 'metaneutrons/ami-rust' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release-crates
+    permissions: {}
+    steps:
+      # The token is not used. Without it the crates could not be requested later.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
+          owner: metaneutrons
+          repositories: release-hub
+          permission-actions: write
+
   release:
     name: Sign, attest and read back the exact candidate
+    needs: registry-access
     if: github.repository == 'metaneutrons/ami-rust' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -492,7 +510,9 @@ jobs:
           bash tools/download-registry-bundle.sh "$VERSION" "$RUNNER_TEMP/crates.tar"
 
       # The hub checks the attestation against the tag and publishes append-only.
-      # Repeating a request changes nothing.
+      # Repeating a request changes nothing. Once a newer version is published,
+      # the hub refuses an older one before it writes, so recovering an old
+      # release fails here and leaves index and page as they are.
       - uses: metaneutrons/release-hub/request@cbe6965ee4d868111179418080f396c37209cf1a # main
         with:
           channel: registry

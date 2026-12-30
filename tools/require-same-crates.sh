@@ -10,11 +10,14 @@ for commit in "$@"; do
   git cat-file -e "$commit^{commit}" || fail "unknown commit: $commit"
 done
 
-# What tools/package-crates.sh archives, and what decides how it packs.
+# What the crates consist of, and what decides how tools/package-crates.sh packs
+# them. It also copies examples and tests, but only as members the workspace
+# needs: no crate contains them, and their dependencies show in Cargo.lock.
 paths=(
   Cargo.toml Cargo.lock crates tooling/crates/aros-elf tooling/crates/aros-native-build
   tools/package-crates.sh tools/registry tools/bootstrap-host-rust.sh
   release/maintainer-rust-bootstrap-inputs.json
+  release/native-cargo-vendor-inputs.json release/inputs/native-cargo-vendor.tar.xz
 )
 changed=$(git diff --name-only "$1" "$2" -- "${paths[@]}")
 [[ -z "$changed" ]] || fail "the crates changed after the qualification; qualify the release commit again:

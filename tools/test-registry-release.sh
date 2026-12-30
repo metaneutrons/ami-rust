@@ -26,6 +26,14 @@ echo two > crates/aros/lib.rs
 changed=$(commit crate)
 bash "$tools/require-same-crates.sh" "$source_commit" "$documented" >/dev/null || die 'a documentation change was refused'
 refused 'crates/aros/lib.rs' 'a changed crate was accepted' bash "$tools/require-same-crates.sh" "$source_commit" "$changed"
+git checkout -q "$documented"
+for input in release/native-cargo-vendor-inputs.json release/inputs/native-cargo-vendor.tar.xz; do
+  mkdir -p "$(dirname "$input")"
+  echo other > "$input"
+  refused "$input" "a changed $input was accepted" \
+    bash "$tools/require-same-crates.sh" "$documented" "$(commit input)"
+  git checkout -q "$documented"
+done
 refused 'unknown commit' 'an unknown commit was accepted' bash "$tools/require-same-crates.sh" "$source_commit" "$(printf 'a%.0s' {1..40})"
 refused 'not a full commit' 'a branch name was accepted' bash "$tools/require-same-crates.sh" "$source_commit" HEAD
 
