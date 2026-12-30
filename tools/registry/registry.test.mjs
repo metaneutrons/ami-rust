@@ -56,23 +56,6 @@ const manifest = (name, version, extra = '') => `[package]\nname = "${name}"\nve
 const entryOf = (text, name = 'aros', version = '0.2.0', own = ['aros', 'aros-sys']) =>
   JSON.parse(registry.indexLine(crateBytes(name, version, text), name, version, new Set(own), OWN_URL));
 
-class FakeBucket {
-  constructor() {
-    this.store = new Map();
-    this.writes = [];
-  }
-  async get(key) {
-    return this.store.get(key) ?? null;
-  }
-  async put(key, data) {
-    this.store.set(key, Buffer.from(data));
-    this.writes.push(key);
-  }
-  async headBucket() {
-    return true;
-  }
-}
-
 test('index paths follow the length of the name', () => {
   assert.equal(registry.indexPath('a'), '1/a');
   assert.equal(registry.indexPath('ab'), '2/ab');
@@ -172,17 +155,6 @@ test('tar members: a long name in a pax header is honoured', () => {
   assert.deepEqual(names, [long]);
 });
 
-test('merging appends, is idempotent, and refuses to change a published version', () => {
-  const line = (version, { yanked = false, cksum = 'a' } = {}) => registry.canonicalJson({ name: 'aros', vers: version, cksum, yanked });
-  const first = registry.mergeIndex('', [line('0.1.0')]);
-  const second = registry.mergeIndex(first, [line('0.2.0')]);
-  assert.equal(second, `${first}${line('0.2.0')}\n`);
-  assert.equal(registry.mergeIndex(second, [line('0.1.0'), line('0.2.0')]), second);
-  assert.throws(() => registry.mergeIndex(first, [line('0.1.0', { cksum: 'b' })]), registry.Refusal);
-  const yanked = registry.mergeIndex('', [line('0.1.0', { yanked: true })]);
-  assert.equal(registry.mergeIndex(yanked, [line('0.1.0')]), yanked, 'a yanked flag is not a content change');
-});
-
 function tree(entries) {
   const root = mkdtempSync(join(tmpdir(), 'registry-'));
   for (const [path, text] of entries) {
@@ -229,93 +201,74 @@ test('counter-probes: forms that cannot be staged are refused, not skipped', () 
   }
 });
 
-test('signing reproduces the AWS documented GET Object example', () => {
-  const { authorization } = registry.sigv4({
-    method: 'GET', host: 'examplebucket.s3.amazonaws.com', path: '/test.txt', headers: { range: 'bytes=0-9' },
-    payloadHash: sha256(''), amzDate: '20130524T000000Z', region: 'us-east-1', service: 's3',
-    accessKey: 'AKIAIOSFODNN7EXAMPLE', secretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
-  });
-  assert.ok(authorization.endsWith('Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41'), authorization);
-});
+const PAGE = Buffer.from('<p>x</p>');
+const HOST = 'crates.example.org';
 
-test('counter-probe: a changed input changes the signature', () => {
-  const base = { method: 'GET', host: 'h', path: '/k', payloadHash: sha256(''), amzDate: '20130524T000000Z', region: 'auto', service: 's3', accessKey: 'id', secretKey: 'secret' };
-  assert.notEqual(registry.sigv4(base).authorization, registry.sigv4({ ...base, path: '/k2' }).authorization);
-});
-
-function build(root, version = '0.2.0', sysExtra = '') {
-  const crates = join(root, 'crates-in');
-  const stat = join(root, 'static');
-  mkdirSync(crates, { recursive: true });
-  mkdirSync(stat, { recursive: true });
-  writeFileSync(join(stat, 'config.json'), '{"dl":"https://crates.example.org/crates/{crate}/{crate}-{version}.crate"}');
-  writeFileSync(join(stat, 'index.html'), '<p>x</p>');
-  writeFileSync(join(crates, `aros-sys-${version}.crate`), crateBytes('aros-sys', version, manifest('aros-sys', version, sysExtra)));
+function packaged(version = '0.2.0') {
+  const crates = mkdtempSync(join(tmpdir(), 'registry-'));
+  writeFileSync(join(crates, `aros-sys-${version}.crate`), crateBytes('aros-sys', version, manifest('aros-sys', version)));
   writeFileSync(join(crates, `aros-${version}.crate`), crateBytes('aros', version, manifest('aros', version, `[dependencies]\naros-sys = "=${version}"\n`)));
-  const out = join(root, `out-${version}-${sysExtra.length}`);
-  mkdirSync(out);
-  registry.buildIndex(crates, out, OWN_URL, stat);
-  return out;
+  return crates;
 }
 
-const publicFrom = (bucket, transform = (key, data) => data) => async (host, key) => {
-  const data = bucket.store.get(key);
-  if (!data) throw new registry.Refusal(`${key}: HTTP 404`);
-  return transform(key, data);
-};
+const bundle = (crates = packaged(), names = ['aros', 'aros-sys']) => registry.buildBundle(crates, '0.2.0', names, OWN_URL, PAGE);
+const plainTar = (members) => gunzipSync(tarGz(members));
 
-test('publication is complete, writes crates before indexes, and is idempotent', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'registry-'));
-  const out = build(root);
-  const bucket = new FakeBucket();
-  await silently(() => registry.publish(out, bucket, 'crates.example.org', publicFrom(bucket)));
-  assert.deepEqual([...bucket.store.keys()].sort(), ['ar/os/aros', 'ar/os/aros-sys', 'config.json', 'crates/aros-sys/aros-sys-0.2.0.crate', 'crates/aros/aros-0.2.0.crate', 'index.html']);
-  const lastCrate = Math.max(...bucket.writes.map((k, i) => (k.endsWith('.crate') ? i : -1)));
-  const firstIndex = Math.min(...bucket.writes.map((k, i) => (k.startsWith('ar/') ? i : Infinity)));
-  assert.ok(lastCrate < firstIndex);
-  bucket.writes.length = 0;
-  await silently(() => registry.publish(out, bucket, 'crates.example.org', publicFrom(bucket)));
-  assert.deepEqual(bucket.writes, [], 'a second publication writes nothing');
+/** What a registry serves after release-hub published the archive. */
+function serve(archive, change = {}) {
+  const store = new Map();
+  for (const { key, data, line } of registry.publicFiles(archive)) store.set(key, data ?? Buffer.from(`{"vers":"0.1.0"}\n${line}\n`));
+  for (const [key, data] of Object.entries(change)) store.set(key, data);
+  return async (host, key) => {
+    const data = store.get(key);
+    if (host !== HOST || !data) throw new registry.Refusal(`${key}: HTTP 404`);
+    return data;
+  };
+}
+
+test('the release archive holds exactly the crates, their index lines and the page, reproducibly', () => {
+  const archive = bundle();
+  const members = [...registry.tarMembers(archive)];
+  assert.deepEqual(members.map((m) => m.name), ['aros-0.2.0.crate', 'aros-sys-0.2.0.crate', 'index.html', 'index.jsonl']);
+  assert.deepEqual(archive, bundle());
+  const lines = members[3].data.toString().trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(lines.map((line) => line.name), ['aros', 'aros-sys']);
+  assert.equal(lines[0].cksum, sha256(members[0].data));
+  assert.equal(lines[0].deps[0].registry, null);
+  assert.deepEqual(members[2].data, PAGE);
 });
 
-test('a later version is appended to the index', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'registry-'));
-  const bucket = new FakeBucket();
-  await silently(() => registry.publish(build(root, '0.2.0'), bucket, 'h', publicFrom(bucket)));
-  await silently(() => registry.publish(build(root, '0.2.1'), bucket, 'h', publicFrom(bucket)));
-  const versions = bucket.store.get('ar/os/aros').toString().trim().split('\n').map((line) => JSON.parse(line).vers);
-  assert.deepEqual(versions, ['0.2.0', '0.2.1']);
+test('counter-probes: a missing, additional or differently versioned crate is not packed', () => {
+  assert.throws(() => bundle(packaged(), ['aros']), registry.Refusal);
+  assert.throws(() => bundle(packaged(), ['aros', 'aros-new', 'aros-sys']), registry.Refusal);
+  assert.throws(() => bundle(packaged('0.2.1')), registry.Refusal);
+  assert.throws(() => bundle(mkdtempSync(join(tmpdir(), 'registry-')), []), registry.Refusal);
 });
 
-test('counter-probe: a published archive with other bytes is refused', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'registry-'));
-  const bucket = new FakeBucket();
-  await silently(() => registry.publish(build(root), bucket, 'h', publicFrom(bucket)));
-  const changed = build(root, '0.2.0', 'description = "changed"\n');
-  await assert.rejects(() => silently(() => registry.publish(changed, bucket, 'h', publicFrom(bucket))), registry.Refusal);
+test('counter-probes: an archive that does not match its own index is refused', () => {
+  const crate = crateBytes('aros', '0.2.0', manifest('aros', '0.2.0'));
+  const line = (cksum) => JSON.stringify({ name: 'aros', vers: '0.2.0', cksum });
+  const good = [['aros-0.2.0.crate', crate], ['index.jsonl', line(sha256(crate))], ['index.html', PAGE]];
+  assert.equal(registry.publicFiles(plainTar(good)).length, 3);
+  const bad = {
+    'wrong checksum': [good[0], ['index.jsonl', line(sha256('x'))], good[2]],
+    'missing crate': [good[1], good[2]],
+    'missing page': [good[0], good[1]],
+    'additional file': [...good, ['extra', 'x']],
+    'repeated file': [...good, good[2]],
+    'no crate': [['index.jsonl', ''], good[2]],
+  };
+  for (const [name, members] of Object.entries(bad)) assert.throws(() => registry.publicFiles(plainTar(members)), registry.Refusal, name);
 });
 
-test('counter-probe: a tampered output file is refused', async () => {
-  const out = build(mkdtempSync(join(tmpdir(), 'registry-')));
-  writeFileSync(join(out, 'crates/aros/aros-0.2.0.crate'), Buffer.concat([readFileSync(join(out, 'crates/aros/aros-0.2.0.crate')), Buffer.from('x')]));
-  const bucket = new FakeBucket();
-  await assert.rejects(() => silently(() => registry.publish(out, bucket, 'h', publicFrom(bucket))), registry.Refusal);
-});
-
-test('counter-probe: a manifest key cannot escape the output directory', async () => {
-  const out = build(mkdtempSync(join(tmpdir(), 'registry-')));
-  const path = join(out, 'registry-manifest.json');
-  const data = JSON.parse(readFileSync(path, 'utf8'));
-  data.files[0].key = '../x';
-  writeFileSync(path, JSON.stringify(data));
-  await assert.rejects(() => silently(() => registry.publish(out, new FakeBucket(), 'h', async () => Buffer.alloc(0))));
-});
-
-test('counter-probe: the public copy must match what was built', async () => {
-  const out = build(mkdtempSync(join(tmpdir(), 'registry-')));
-  const bucket = new FakeBucket();
-  const lying = publicFrom(bucket, (key, data) => (key.endsWith('.crate') ? Buffer.concat([data, Buffer.from('x')]) : data));
-  await assert.rejects(() => silently(() => registry.publish(out, bucket, 'h', lying)), registry.Refusal);
+test('the public registry is compared with the release archive', async () => {
+  const archive = bundle();
+  const verify = (change) => silently(() => registry.verifyPublic(registry.publicFiles(archive), HOST, serve(archive, change)));
+  await verify();
+  await assert.rejects(() => verify({ 'crates/aros/aros-0.2.0.crate': Buffer.from('x') }), registry.Refusal);
+  await assert.rejects(() => verify({ 'ar/os/aros': Buffer.from('{"vers":"0.1.0"}\n') }), registry.Refusal);
+  await assert.rejects(() => verify({ 'index.html': Buffer.from('old') }), registry.Refusal);
+  await assert.rejects(() => verify({ 'ar/os/aros-sys': undefined }), registry.Refusal);
 });
 
 test('public fetches carry an explicit user agent and retry a refusal', async () => {
@@ -331,15 +284,6 @@ test('public fetches carry an explicit user agent and retry a refusal', async ()
   assert.deepEqual(seen, [registry.USER_AGENT, registry.USER_AGENT]);
   assert.ok(!seen[0].includes('node'));
   await assert.rejects(() => registry.fetchPublic('h', 'k', { fetcher: async () => ({ status: 404, arrayBuffer: async () => Buffer.alloc(0) }), retries: 2, delay: 0 }), registry.Refusal);
-});
-
-test('configuration: complete values pass and every missing or malformed value is refused', () => {
-  const good = { R2_ENDPOINT: 'https://acc.r2.cloudflarestorage.com', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'secret', REGISTRY_HOSTNAME: 'crates.example.org' };
-  const [, bucket] = registry.environmentBucket(good);
-  assert.equal(bucket.bucket, 'b');
-  for (const name of Object.keys(good)) assert.throws(() => registry.environmentBucket({ ...good, [name]: '' }), registry.Refusal, name);
-  assert.throws(() => registry.environmentBucket({ ...good, R2_ENDPOINT: 'http://insecure.example' }), registry.Refusal);
-  assert.throws(() => registry.environmentBucket({ ...good, REGISTRY_HOSTNAME: 'a b' }), registry.Refusal);
 });
 
 test('TOML: the constructs of a normalised Cargo manifest', () => {

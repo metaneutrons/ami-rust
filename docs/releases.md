@@ -43,7 +43,7 @@ git checkout v0.4.0
 
 ## Distribution channels
 
-0.4.0 is distributed through GitHub Release archives and an immutable rustup catalog. APT, Homebrew, AUR and crates.io are not channels for 0.4.0. The 13 `aros-*` library crates and build tooling crates (`aros-native-build`, `aros-elf`) are also delivered through the read-only ami-rust Cargo registry at `crates.metaneutrons.cc`, which holds every release since 0.2.0: the protected release workflow packages them offline from the release commit, appends them to the static index without ever changing a published version, and reads every byte back publicly. Publishing the crates to crates.io would need its own review of names, public API, ownership and licences.
+0.4.0 is distributed through GitHub Release archives and an immutable rustup catalog. APT, Homebrew, AUR and crates.io are not channels for 0.4.0. The 13 `aros-*` library crates and build tooling crates (`aros-native-build`, `aros-elf`) are also delivered through the read-only ami-rust Cargo registry at `crates.metaneutrons.cc`, which holds every release since 0.2.0: they are packaged offline and released as one attested archive, `ami-rust-<version>-crates.tar`, which [release-hub](https://github.com/metaneutrons/release-hub) appends to the static index without ever changing a published version. The release workflow then reads every byte back publicly. Publishing the crates to crates.io would need its own review of names, public API, ownership and licences.
 
 ## Changes
 

@@ -132,7 +132,11 @@ jobs:
         shell: bash
         run: bash tools/test-relabel-release-pr.sh
 
-      - name: Package the registry crates and build their index (no upload)
+      - name: Test the registry release scripts
+        shell: bash
+        run: bash tools/test-registry-release.sh
+
+      - name: Package the registry crates and their release archive (no upload)
         if: matrix.os == 'ubuntu-24.04'
         env:
           HOST_TRIPLE: ${{ matrix.triple }}
@@ -141,12 +145,9 @@ jobs:
           set -euo pipefail
           index='sparse+https://crates.metaneutrons.cc/'
           bash tools/package-crates.sh "$RUNNER_TEMP/rg-work" "$RUNNER_TEMP/rg-crates" "$HOST_TRIPLE" metaneutrons "$index"
-          node tools/registry/registry.mjs index --crates "$RUNNER_TEMP/rg-crates" --out "$RUNNER_TEMP/rg-out" \
-            --index-url "$index" --static registry
-          # The crates named by their manifests are the crates that were packaged.
-          node tools/registry/registry.mjs crates --source . --registry metaneutrons | sort > "$RUNNER_TEMP/rg-expected"
-          find "$RUNNER_TEMP/rg-crates" -type f -name '*.crate' -printf '%f\n' | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+.*\.crate$//' | sort > "$RUNNER_TEMP/rg-actual"
-          diff "$RUNNER_TEMP/rg-expected" "$RUNNER_TEMP/rg-actual"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          node tools/registry/registry.mjs bundle --crates "$RUNNER_TEMP/rg-crates" --version "$version" \
+            --source . --registry metaneutrons --index-url "$index" --out "$RUNNER_TEMP/ami-rust-$version-crates.tar"
 
       - name: Check the Rust workspace and release components offline
         shell: bash
