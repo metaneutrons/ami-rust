@@ -4,7 +4,7 @@
 //! other file-backed section payload is compared byte-for-byte before return.
 //! Full native ELF validation remains the responsibility of `elf::audit`.
 
-use crate::{Refusal, Result};
+use crate::{Refusal, Result, elf::Machine};
 use std::{borrow::Cow, ops::Range, str};
 
 const ELF_HEADER_SIZE: usize = 64;
@@ -60,7 +60,7 @@ pub fn compact_elf_sections(bytes: &[u8]) -> Result<Vec<u8>> {
 /// what changed, as [`compact_elf_sections`] does without the report.
 ///
 /// The input must be a 64-bit little-endian ELF version 1 file with OS/ABI byte
-/// `0x0f` and ABI version 1, of type `ET_REL` for x86-64, with no program
+/// `0x0f` and ABI version 1, of type `ET_REL` for x86-64 or AArch64, with no program
 /// headers and 64-byte section header entries. The section name string table
 /// must end before the section header table begins.
 ///
@@ -89,8 +89,13 @@ pub fn compact_elf_sections_with_report(bytes: &[u8]) -> Result<CompactedElf> {
     if bytes.len() < ELF_HEADER_SIZE {
         return Err(Refusal::new("truncated ELF header"));
     }
-    if read_u16(bytes, 16, "ELF object type")? != 1 || read_u16(bytes, 18, "ELF machine")? != 62 {
-        return Err(Refusal::new("expected native ET_REL/x86-64 ELF"));
+    let machine = read_u16(bytes, 18, "ELF machine")?;
+    if read_u16(bytes, 16, "ELF object type")? != 1
+        || ![Machine::X86_64, Machine::Aarch64]
+            .map(Machine::elf_value)
+            .contains(&machine)
+    {
+        return Err(Refusal::new("expected native ET_REL/x86-64 or AArch64 ELF"));
     }
     if read_u16(bytes, 56, "program header count")? != 0 {
         return Err(Refusal::new("unexpected program header"));

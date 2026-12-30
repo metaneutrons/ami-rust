@@ -10,7 +10,7 @@ use crate::portable_view::{
     normalize_portable_mode,
 };
 use crate::public_view::{PUBLIC_VIEW_JSON, PublicViewPolicy};
-use crate::recipe::{ArosAbi, NativeBuildRecipe, NativeCompiler, NativeRecipePaths};
+use crate::recipe::{ArosAbi, NativeBuildRecipe, NativeCompiler, NativeRecipePaths, TargetArch};
 use crate::{Refusal, Result};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -194,6 +194,8 @@ impl Toolchain {
                 sdk_root: self.sdk_root(abi),
                 collector: self.collector.clone(),
             },
+            // The prefix has a compiler and an SDK only for x86-64.
+            arch: TargetArch::X86_64,
             abi,
             compiler: NativeCompiler::Gnu,
             testing,

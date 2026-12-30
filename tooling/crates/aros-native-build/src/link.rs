@@ -95,8 +95,13 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
         .map_err(|error| Refusal::new(format!("cannot read stripped linker output: {error}")))?;
     let compacted = aros_elf::compact::compact_elf_sections_with_report(&stripped_bytes)
         .map_err(|error| Refusal::new(error.to_string()))?;
-    aros_elf::elf::audit(&compacted.bytes, "core", output_label)
-        .map_err(|error| Refusal::new(error.to_string()))?;
+    aros_elf::elf::audit_for(
+        recipe.arch.machine(),
+        &compacted.bytes,
+        "core",
+        output_label,
+    )
+    .map_err(|error| Refusal::new(error.to_string()))?;
 
     let mut output_temp = OutputTemp::write(&output_parent, &compacted.bytes)?;
 

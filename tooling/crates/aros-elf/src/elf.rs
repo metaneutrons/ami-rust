@@ -1,4 +1,4 @@
-//! Read-only auditor for AROS-native x86_64 ELF relocatable objects.
+//! Read-only auditor for AROS-native x86-64 and AArch64 ELF relocatable objects.
 //!
 //! The reference thresholds in the returned report are measurements only. They
 //! intentionally do not reject a valid object that exceeds those thresholds.
@@ -28,7 +28,46 @@ const SHF_WRITE: u64 = 1;
 const SHF_ALLOC: u64 = 2;
 const SHF_EXECINSTR: u64 = 4;
 const STARTUP_SYMBOL: &str = "__startup_entry";
-const ALLOWED_RELOCATIONS: [u32; 8] = [0, 1, 2, 4, 10, 11, 24, 25];
+
+/// Processor of a native AROS program.
+///
+/// Every processor has its own list of relocations, because each AROS loader
+/// (`rom/dos/internalloadseg_elf.c`) resolves only the ones it knows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Machine {
+    /// `EM_X86_64` (62).
+    X86_64,
+    /// `EM_AARCH64` (183), little-endian.
+    Aarch64,
+}
+
+impl Machine {
+    /// Return the `e_machine` value of the ELF header.
+    pub const fn elf_value(self) -> u16 {
+        match self {
+            Self::X86_64 => 62,
+            Self::Aarch64 => 183,
+        }
+    }
+
+    /// Return the number of bytes a relocation changes, or `None` when the AROS
+    /// loader of this processor does not resolve it.
+    fn relocation_width(self, kind: u32) -> Option<u64> {
+        match (self, kind) {
+            (_, 0) => Some(0),
+            (Self::X86_64, 1 | 24 | 25) => Some(8),
+            (Self::X86_64, 2 | 4 | 10 | 11) => Some(4),
+            // ABS64 and PREL64.
+            (Self::Aarch64, 257 | 260) => Some(8),
+            // ABS32 and PREL32, then the instruction relocations: MOVW_UABS_*,
+            // LD_PREL_LO19, ADR_PREL_*, ADD_ABS_LO12_NC, LDST*_ABS_LO12_NC,
+            // TSTBR14, CONDBR19, JUMP26 and CALL26. The loader refuses
+            // references through a global offset table (311 and 312).
+            (Self::Aarch64, 258 | 261 | 263..=269 | 273..=280 | 282..=286 | 299) => Some(4),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct Section {
@@ -112,11 +151,19 @@ impl Symbol<'_> {
     }
 }
 
-/// Audit an in-memory ELF object and return the legacy report shape.
+/// Audit an in-memory x86-64 ELF object and return the legacy report shape.
+///
+/// This is [`audit_for`] with [`Machine::X86_64`].
+pub fn audit(bytes: &[u8], variant: &str, path: &str) -> Result<Value> {
+    audit_for(Machine::X86_64, bytes, variant, path)
+}
+
+/// Audit an in-memory ELF object for one processor and return the legacy report
+/// shape. An object for another processor is refused.
 ///
 /// `variant` selects only the reference-test thresholds (`core` or the legacy
 /// default/dependency thresholds). `path` is reported verbatim and is not read.
-pub fn audit(bytes: &[u8], variant: &str, path: &str) -> Result<Value> {
+pub fn audit_for(machine: Machine, bytes: &[u8], variant: &str, path: &str) -> Result<Value> {
     let expected_identity = [0x7f, b'E', b'L', b'F', 2, 1, 1, 0x0f, 1];
     if bytes.get(..expected_identity.len()) != Some(expected_identity.as_slice()) {
         return Err(Refusal::new("wrong ELF identity/ABI marker"));
@@ -126,9 +173,12 @@ pub fn audit(bytes: &[u8], variant: &str, path: &str) -> Result<Value> {
     }
 
     let object_type = read_u16(bytes, 16, "ELF object type")?;
-    let machine = read_u16(bytes, 18, "ELF machine")?;
-    if (object_type, machine) != (1, 62) {
-        return Err(Refusal::new("wrong native ET_REL/x86_64"));
+    let observed_machine = read_u16(bytes, 18, "ELF machine")?;
+    if (object_type, observed_machine) != (1, machine.elf_value()) {
+        return Err(Refusal::new(match machine {
+            Machine::X86_64 => "wrong native ET_REL/x86_64",
+            Machine::Aarch64 => "wrong native ET_REL/aarch64",
+        }));
     }
 
     let section_offset = read_u64(bytes, 40, "section header offset")?;
@@ -360,19 +410,12 @@ pub fn audit(bytes: &[u8], variant: &str, path: &str) -> Result<Value> {
             let relocation_type = info as u32;
             let symbol_index = usize::try_from(info >> 32)
                 .map_err(|_| Refusal::new("relocation symbol index does not fit host"))?;
-            if !ALLOWED_RELOCATIONS.contains(&relocation_type) {
-                return Err(Refusal::new(format!(
-                    "unsupported AROS relocation: {relocation_type}"
-                )));
-            }
+            let width = machine.relocation_width(relocation_type).ok_or_else(|| {
+                Refusal::new(format!("unsupported AROS relocation: {relocation_type}"))
+            })?;
             let symbol = symbols
                 .get(symbol_index)
                 .ok_or_else(|| Refusal::new("invalid relocation symbol"))?;
-            let width = match relocation_type {
-                2 | 4 | 10 | 11 => 4_u64,
-                0 => 0,
-                _ => 8,
-            };
             if destination
                 .checked_add(width)
                 .is_none_or(|end| end > target.size)
@@ -580,7 +623,7 @@ fn cached_name<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{RawName, audit, cached_name};
+    use super::{Machine, RawName, audit, audit_for, cached_name};
     use serde_json::Value;
     use std::{
         collections::{HashMap, hash_map::DefaultHasher},
@@ -863,6 +906,44 @@ mod tests {
 
         let wrong_machine = fixture(128, 1024, 3, None, false);
         assert!(audit(&wrong_machine.bytes, "core", "fixture.o").is_err());
+    }
+
+    #[test]
+    fn audits_each_processor_with_its_own_relocations() {
+        let accepts = |machine: Machine, kind: u32| {
+            let object = fixture(128, 1024, machine.elf_value(), Some(kind), false);
+            audit_for(machine, &object.bytes, "core", "fixture.o").is_ok()
+        };
+        let accepted = |machine| {
+            (0..1100)
+                .filter(|kind| accepts(machine, *kind))
+                .collect::<Vec<u32>>()
+        };
+        assert_eq!(accepted(Machine::X86_64), [0, 1, 2, 4, 10, 11, 24, 25]);
+        assert_eq!(
+            accepted(Machine::Aarch64),
+            [
+                0, 257, 258, 260, 261, 263, 264, 265, 266, 267, 268, 269, 273, 274, 275, 276, 277,
+                278, 279, 280, 282, 283, 284, 285, 286, 299
+            ]
+        );
+
+        let arm = fixture(128, 1024, 183, None, false);
+        let intel = fixture(128, 1024, 62, None, false);
+        assert!(audit(&arm.bytes, "core", "fixture.o").is_err());
+        assert!(audit_for(Machine::Aarch64, &intel.bytes, "core", "fixture.o").is_err());
+    }
+
+    #[test]
+    fn checks_relocation_bounds_with_the_width_of_the_processor() {
+        // The last four bytes of .text have room for an instruction, not for a pointer.
+        for (kind, fits) in [(283_u32, true), (261, true), (257, false), (260, false)] {
+            let mut object = fixture(128, 1024, 183, Some(kind), false);
+            let offset = object.rela_offset.unwrap();
+            object.bytes[offset..offset + 8].copy_from_slice(&124_u64.to_le_bytes());
+            let result = audit_for(Machine::Aarch64, &object.bytes, "core", "fixture.o");
+            assert_eq!(result.is_ok(), fits, "relocation {kind}");
+        }
     }
 
     #[test]
