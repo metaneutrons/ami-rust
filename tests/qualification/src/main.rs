@@ -18,6 +18,7 @@ mod m10;
 mod m11;
 mod m12;
 mod m13;
+mod m14;
 mod m2;
 mod m3;
 mod m4;
@@ -2751,6 +2752,20 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-audio-forgotten", 1)
             } else {
                 fatal(context, 123)
+            }
+        }
+        Some("datatypes") => {
+            if m14::datatypes(context) {
+                success(context, b"qualification-datatypes", 7)
+            } else {
+                fatal(context, 124)
+            }
+        }
+        Some("datatypes-forgotten") => {
+            if m14::datatypes_forgotten(context) {
+                success(context, b"qualification-datatypes-forgotten", 1)
+            } else {
+                fatal(context, 125)
             }
         }
         Some("clipboard-forgotten") => {

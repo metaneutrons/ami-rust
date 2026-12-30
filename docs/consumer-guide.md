@@ -31,6 +31,7 @@ The Cargo **target** selects the AROS ABI, and your source is the same for both.
 | [`aros-rexx`](/api/aros-rexx/) | An ARexx port so scripts can control the program, commands to other programs, and running scripts (since 0.5.0) | Safe, built on `aros` |
 | [`aros-commodities`](/api/aros-commodities/) | Hotkeys that work in every window, and the entry in Exchange with its commands (since 0.5.0) | Safe, built on `aros` |
 | [`aros-audio`](/api/aros-audio/) | Sound output through `ahi.device`, with or without waiting (since 0.5.0) | Safe, built on `aros` |
+| [`aros-datatypes`](/api/aros-datatypes/) | Pictures, sounds and texts from files of any format the system knows (since 0.5.0) | Safe, built on `aros` |
 | [`aros-sys`](/api/aros-sys/) | A raw AROS declaration or library vector call that `aros` does not cover yet | Unsafe: you own every pointer, library base and lifetime |
 | [`aros-mui-sys`](/api/aros-mui-sys/) | A raw MUI vector, class, tag or message that `aros-mui` does not model safely | Unsafe: you own the complete native contract |
 | [`aros-native-build`](/api/aros-native-build/) | A build dependency. Your `build.rs` calls `aros_native_build::prepare`; your application code never uses it. | Not an application API |

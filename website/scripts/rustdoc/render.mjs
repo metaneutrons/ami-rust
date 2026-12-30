@@ -508,9 +508,9 @@ export function createPageWriter(options) {
     const crates = [...registry.entries.values()].filter((entry) => entry.publicPath.length === 1)
       .sort((a, b) => a.name.localeCompare(b.name));
     const rows = crates.map((entry) => `| ${linkTo(entry)} | ${tableCell(plainSummaryOf(entry))} |`);
-    await writePage(['index.md'], `${frontmatter('Rust API reference', 'Reference documentation for the public aros, aros-mui, aros-timer, aros-graphics, aros-intuition, aros-asl, aros-locale, aros-icon, aros-workbench, aros-clipboard, aros-cybergraphics, aros-font, aros-rexx, aros-commodities and aros-audio crates, generated from the source.')}
+    await writePage(['index.md'], `${frontmatter('Rust API reference', 'Reference documentation for the public aros, aros-mui, aros-timer, aros-graphics, aros-intuition, aros-asl, aros-locale, aros-icon, aros-workbench, aros-clipboard, aros-cybergraphics, aros-font, aros-rexx, aros-commodities, aros-audio and aros-datatypes crates, generated from the source.')}
 This reference is generated from the public items and Rustdoc comments of the
-\`aros\`, \`aros-mui\`, \`aros-timer\`, \`aros-graphics\`, \`aros-intuition\`, \`aros-asl\`, \`aros-locale\`, \`aros-icon\`, \`aros-workbench\`, \`aros-clipboard\`, \`aros-cybergraphics\`, \`aros-font\`, \`aros-rexx\`, \`aros-commodities\` and \`aros-audio\` crates at revision [\`${revision.slice(0, 12)}\`](${repository}/tree/${revision}).
+\`aros\`, \`aros-mui\`, \`aros-timer\`, \`aros-graphics\`, \`aros-intuition\`, \`aros-asl\`, \`aros-locale\`, \`aros-icon\`, \`aros-workbench\`, \`aros-clipboard\`, \`aros-cybergraphics\`, \`aros-font\`, \`aros-rexx\`, \`aros-commodities\`, \`aros-audio\` and \`aros-datatypes\` crates at revision [\`${revision.slice(0, 12)}\`](${repository}/tree/${revision}).
 The API is the same on every supported target. The few items that exist on only one ABI profile (the AROS ABI is selected by the Cargo target, not by the API) say so at the top of their page.
 
 | Crate | Purpose |
@@ -556,7 +556,7 @@ For concepts and worked examples, start with the [programming model](/api/) and 
 [Rust API](/reference/) › ABI differences
 
 The safe crates (\`aros\`, \`aros-mui\`, \`aros-timer\`, \`aros-graphics\`, \`aros-intuition\`, \`aros-asl\`, \`aros-locale\`,
-\`aros-icon\`, \`aros-workbench\`, \`aros-clipboard\`, \`aros-cybergraphics\`, \`aros-font\`, \`aros-rexx\`, \`aros-commodities\` and \`aros-audio\`) offer the same items on ABI-v1 and ABI-v11: the Cargo target selects the ABI and
+\`aros-icon\`, \`aros-workbench\`, \`aros-clipboard\`, \`aros-cybergraphics\`, \`aros-font\`, \`aros-rexx\`, \`aros-commodities\`, \`aros-audio\` and \`aros-datatypes\`) offer the same items on ABI-v1 and ABI-v11: the Cargo target selects the ABI and
 application source does not change. The items on this page are the exceptions. They come from the public MUI headers of the two
 AROS builds: [Deadwood's AROS](https://github.com/deadwood2/AROS) (ABI-v11) does not declare the \`Panel\` family in
 \`mui.h\`, while upstream AROS (ABI-v1, the standard) does. ami-rust keeps the upstream items instead of reducing the API to what both profiles share.
@@ -591,7 +591,7 @@ ${variantRows.length ? `| Enum | Variant | Availability |\n| --- | --- | --- |\n
     };
     return [{
       label: 'Rust API reference',
-      items: [{ label: 'Overview', link: '/reference/' }, group('aros', 'aros'), group('aros_mui', 'aros-mui'), group('aros_timer', 'aros-timer'), group('aros_graphics', 'aros-graphics'), group('aros_intuition', 'aros-intuition'), group('aros_asl', 'aros-asl'), group('aros_locale', 'aros-locale'), group('aros_icon', 'aros-icon'), group('aros_workbench', 'aros-workbench'), group('aros_clipboard', 'aros-clipboard'), group('aros_cybergraphics', 'aros-cybergraphics'), group('aros_font', 'aros-font'), group('aros_rexx', 'aros-rexx'), group('aros_commodities', 'aros-commodities'), group('aros_audio', 'aros-audio'), { label: 'ABI differences', link: '/reference/abi-differences/' }],
+      items: [{ label: 'Overview', link: '/reference/' }, group('aros', 'aros'), group('aros_mui', 'aros-mui'), group('aros_timer', 'aros-timer'), group('aros_graphics', 'aros-graphics'), group('aros_intuition', 'aros-intuition'), group('aros_asl', 'aros-asl'), group('aros_locale', 'aros-locale'), group('aros_icon', 'aros-icon'), group('aros_workbench', 'aros-workbench'), group('aros_clipboard', 'aros-clipboard'), group('aros_cybergraphics', 'aros-cybergraphics'), group('aros_font', 'aros-font'), group('aros_rexx', 'aros-rexx'), group('aros_commodities', 'aros-commodities'), group('aros_audio', 'aros-audio'), group('aros_datatypes', 'aros-datatypes'), { label: 'ABI differences', link: '/reference/abi-differences/' }],
     }];
   };
 

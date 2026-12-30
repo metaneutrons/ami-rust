@@ -33,6 +33,7 @@ dependencies = [
  "aros-clipboard",
  "aros-commodities",
  "aros-cybergraphics",
+ "aros-datatypes",
  "aros-font",
  "aros-graphics",
  "aros-icon",
@@ -99,6 +100,14 @@ version = "0.4.0"
 dependencies = [
  "aros",
  "aros-graphics",
+ "aros-sys",
+]
+
+[[package]]
+name = "aros-datatypes"
+version = "0.4.0"
+dependencies = [
+ "aros",
  "aros-sys",
 ]
 
