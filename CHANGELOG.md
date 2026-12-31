@@ -2,6 +2,28 @@
 
 All notable changes to ami-rust will be documented here.
 
+## [0.5.0](https://github.com/metaneutrons/ami-rust/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* ARexx ports and Commodities brokers ([#193](https://github.com/metaneutrons/ami-rust/issues/193)) ([c5e3714](https://github.com/metaneutrons/ami-rust/commit/c5e3714ee9edbf3e356df3ada867dd28b4d5890b))
+* **aros:** watch files and manage assigns ([#196](https://github.com/metaneutrons/ami-rust/issues/196)) ([12f8bb6](https://github.com/metaneutrons/ami-rust/commit/12f8bb6de201f54cf3be002edf98c3833c3ec681))
+* **clipboard:** aros-clipboard for text and whole clips ([#191](https://github.com/metaneutrons/ami-rust/issues/191)) ([d184aed](https://github.com/metaneutrons/ami-rust/commit/d184aed67d715654661bd1c7c1ee39a73b75bd02))
+* **graphics:** pixel buffers, colors and fonts ([#192](https://github.com/metaneutrons/ami-rust/issues/192)) ([b2c74a7](https://github.com/metaneutrons/ami-rust/commit/b2c74a7e7053aac28a1316d10ca6a1fbb6b5ebfd))
+* load pictures, sounds and texts through datatypes ([#195](https://github.com/metaneutrons/ami-rust/issues/195)) ([285fdb5](https://github.com/metaneutrons/ami-rust/commit/285fdb59456cd7340f4f157624094acf0a916b19))
+* **release:** pin aros-toolchains v0.4.0 ([#189](https://github.com/metaneutrons/ami-rust/issues/189)) ([f857689](https://github.com/metaneutrons/ami-rust/commit/f857689735babbf359eacfdd06a239aa5a7a629e))
+* sound output through ahi.device ([#194](https://github.com/metaneutrons/ami-rust/issues/194)) ([1aa895d](https://github.com/metaneutrons/ami-rust/commit/1aa895dd7e2f78cc5911556b8b5117bc07038ba4))
+* **std:** share sockets between threads and end waits with the program ([#190](https://github.com/metaneutrons/ami-rust/issues/190)) ([f143dec](https://github.com/metaneutrons/ami-rust/commit/f143decd5cf32c0beb776c03b416f6da49b84d19))
+* **std:** support AArch64 ABI-v1 in the source tree ([#188](https://github.com/metaneutrons/ami-rust/issues/188)) ([b2c83fa](https://github.com/metaneutrons/ami-rust/commit/b2c83fa02043a02edc1ed917d88f90d7535b9991))
+* **toolchain:** build AArch64 into every toolchain ([#200](https://github.com/metaneutrons/ami-rust/issues/200)) ([a4f30a1](https://github.com/metaneutrons/ami-rust/commit/a4f30a14c9765d5ef5a7435a5b9720d5bd8ff5a2))
+
+
+### Bug Fixes
+
+* **tests:** remove the file that the env mode leaves in RAM ([#199](https://github.com/metaneutrons/ami-rust/issues/199)) ([96fdf3d](https://github.com/metaneutrons/ami-rust/commit/96fdf3d0ce6217f832440a6a6c780ee17478699a))
+* **website:** update packages with known vulnerabilities ([#198](https://github.com/metaneutrons/ami-rust/issues/198)) ([23f0402](https://github.com/metaneutrons/ami-rust/commit/23f0402cef01429b116491c9b9ad186062d8e7c2))
+
 ## [0.4.0](https://github.com/metaneutrons/ami-rust/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 

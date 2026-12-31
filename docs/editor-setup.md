@@ -12,7 +12,7 @@ Pin the toolchain for the project so that rust-analyzer, Cargo and rustc agree. 
 ```toml
 # rust-toolchain.toml
 [toolchain]
-channel = "0.4.0"
+channel = "0.5.0"
 ```
 
 With that file in place the editor needs no further toolchain setting.

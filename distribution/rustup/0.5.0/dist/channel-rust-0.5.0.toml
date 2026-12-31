@@ -1,0 +1,88 @@
+manifest-version = "2"
+date = "2026-10-27"
+
+[profiles]
+minimal = ["rustc", "cargo", "rust-std"]
+default = ["rustc", "cargo", "rust-std"]
+complete = ["rustc", "cargo", "rust-std"]
+
+[pkg.rust]
+version = "1.100.0-nightly (330d31712 2026-09-17)"
+
+[pkg.rust.target.aarch64-apple-darwin]
+available = true
+components = [
+  { pkg = "rustc", target = "aarch64-apple-darwin" },
+  { pkg = "cargo", target = "aarch64-apple-darwin" },
+  { pkg = "rust-std", target = "aarch64-apple-darwin" },
+]
+
+[pkg.rust.target.x86_64-unknown-linux-gnu]
+available = true
+components = [
+  { pkg = "rustc", target = "x86_64-unknown-linux-gnu" },
+  { pkg = "cargo", target = "x86_64-unknown-linux-gnu" },
+  { pkg = "rust-std", target = "x86_64-unknown-linux-gnu" },
+]
+
+[pkg.rust.target.aarch64-unknown-linux-gnu]
+available = true
+components = [
+  { pkg = "rustc", target = "aarch64-unknown-linux-gnu" },
+  { pkg = "cargo", target = "aarch64-unknown-linux-gnu" },
+  { pkg = "rust-std", target = "aarch64-unknown-linux-gnu" },
+]
+
+[pkg.rustc]
+version = "1.100.0-nightly (330d31712 2026-09-17)"
+
+[pkg.rustc.target.aarch64-apple-darwin]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-rustc-0.5.0-macos-aarch64.tar.xz"
+xz_hash = "5acf1699efcf44196968c1db2dcf01c0b47c222bfae54299ec118f30e50a159f"
+
+[pkg.rustc.target.x86_64-unknown-linux-gnu]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-rustc-0.5.0-linux-x86_64.tar.xz"
+xz_hash = "a88c7eba3f59245a4e4ed0da244cfa9beece39578ee49b060a571366d4ab7cbd"
+
+[pkg.rustc.target.aarch64-unknown-linux-gnu]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-rustc-0.5.0-linux-aarch64.tar.xz"
+xz_hash = "47a45bf48499016bc2d4d45c471e6b6744632ca62ba66a47b9d6fffb1635a95b"
+
+[pkg.cargo]
+version = "1.100.0-nightly (495c385d0 2026-09-16)"
+
+[pkg.cargo.target.aarch64-apple-darwin]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-cargo-0.5.0-macos-aarch64.tar.xz"
+xz_hash = "5e9d828556deb407fc98bb71d91a3088449a2fe2200ca26a923f4983d4288d42"
+
+[pkg.cargo.target.x86_64-unknown-linux-gnu]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-cargo-0.5.0-linux-x86_64.tar.xz"
+xz_hash = "8e7abd44918e07e9dba5fd35be8a550ead39ed23238cb485e50a0b6cf1464687"
+
+[pkg.cargo.target.aarch64-unknown-linux-gnu]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-cargo-0.5.0-linux-aarch64.tar.xz"
+xz_hash = "e738222b4ba1fa13046ae96fbd18ab9d1d90c85c9bb2c11ab2408ebf68c6fc6c"
+
+[pkg.rust-std]
+version = "1.100.0-nightly (330d31712 2026-09-17)"
+
+[pkg.rust-std.target.aarch64-apple-darwin]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-rust-std-0.5.0-macos-aarch64.tar.xz"
+xz_hash = "36ff994c14dcf0402e6d30644f908e73dd9ae6c6e056b19c51a0bee9225fe275"
+
+[pkg.rust-std.target.x86_64-unknown-linux-gnu]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-rust-std-0.5.0-linux-x86_64.tar.xz"
+xz_hash = "ef65c60713856ccb769b36476603417235e87002a0feba71eb0d23839567dc7a"
+
+[pkg.rust-std.target.aarch64-unknown-linux-gnu]
+available = true
+xz_url = "https://github.com/metaneutrons/ami-rust/releases/download/v0.5.0/ami-rust-rust-std-0.5.0-linux-aarch64.tar.xz"
+xz_hash = "365e200144a9f75512629422de9a7b8f7c4c796159c086237b8f89db52105846"

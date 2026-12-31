@@ -374,7 +374,7 @@ jobs:
           gh="$RUNNER_TEMP/rp3-tools/gh"
           if test "$MODE" = publish; then
             "$gh" release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "$tag" \
-              --notes "Qualified ami-rust $VERSION toolchain release for AROS x86-64 ABI-v1 and ABI-v11."
+              --notes "Qualified ami-rust $VERSION toolchain release for AROS x86-64 ABI-v1 and ABI-v11, with experimental AArch64 ABI-v1."
           fi
           is_draft=$("$gh" release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
           if test "$MODE" = recover && test "$is_draft" = true; then
