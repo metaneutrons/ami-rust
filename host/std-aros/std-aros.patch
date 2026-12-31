@@ -12,7 +12,7 @@ index 98856b58d..01ee6a63d 100644
          || env::var("RUSTC_BOOTSTRAP_SYNTHETIC_TARGET").is_ok()
 diff --git a/library/std/src/os/aros/fs.rs b/library/std/src/os/aros/fs.rs
 new file mode 100644
-index 0000000..1bab84d
+index 000000000..1bab84d02
 --- /dev/null
 +++ b/library/std/src/os/aros/fs.rs
 @@ -0,0 +1,56 @@
@@ -74,7 +74,7 @@ index 0000000..1bab84d
 +}
 diff --git a/library/std/src/os/aros/mod.rs b/library/std/src/os/aros/mod.rs
 new file mode 100644
-index 0000000..cc1ba1d
+index 000000000..cc1ba1dbb
 --- /dev/null
 +++ b/library/std/src/os/aros/mod.rs
 @@ -0,0 +1,5 @@
@@ -84,7 +84,7 @@ index 0000000..cc1ba1d
 +
 +pub mod fs;
 diff --git a/library/std/src/os/mod.rs b/library/std/src/os/mod.rs
-index 8068f92..24992e8 100644
+index 8068f92bc..24992e899 100644
 --- a/library/std/src/os/mod.rs
 +++ b/library/std/src/os/mod.rs
 @@ -85,6 +85,8 @@ mod net;
@@ -97,7 +97,7 @@ index 8068f92..24992e8 100644
  pub mod android;
  #[cfg(target_os = "cygwin")]
 diff --git a/library/std/src/path.rs b/library/std/src/path.rs
-index fe72ad4..8d9e190 100644
+index fe72ad469..8d9e190b3 100644
 --- a/library/std/src/path.rs
 +++ b/library/std/src/path.rs
 @@ -210,6 +210,8 @@ impl<'a> Prefix<'a> {
@@ -122,10 +122,10 @@ index fe72ad4..8d9e190 100644
      #[inline]
 diff --git a/library/std/src/sys/alloc/aros.rs b/library/std/src/sys/alloc/aros.rs
 new file mode 100644
-index 0000000..8431b98
+index 000000000..abd6e3e27
 --- /dev/null
 +++ b/library/std/src/sys/alloc/aros.rs
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,82 @@
 +use super::{MIN_ALIGN, realloc_fallback};
 +use crate::alloc::Layout;
 +use crate::ptr;
@@ -165,6 +165,10 @@ index 0000000..8431b98
 +    if layout.align() <= MIN_ALIGN && layout.align() <= layout.size() {
 +        unsafe { c::malloc(layout.size()) as *mut u8 }
 +    } else {
++        // The C library asks for the size and the alignment together.
++        if layout.align() > MAX_REQUEST - layout.size() {
++            return ptr::null_mut();
++        }
 +        let mut out = ptr::null_mut();
 +        let align = layout.align().max(size_of::<usize>());
 +        let ret = unsafe { c::posix_memalign(&mut out, align, layout.size()) };
@@ -205,7 +209,7 @@ index 0000000..8431b98
 +    }
 +}
 diff --git a/library/std/src/sys/alloc/mod.rs b/library/std/src/sys/alloc/mod.rs
-index 66a2c3b..3fc2383 100644
+index 66a2c3be3..3fc2383c4 100644
 --- a/library/std/src/sys/alloc/mod.rs
 +++ b/library/std/src/sys/alloc/mod.rs
 @@ -72,6 +72,10 @@ cfg_select! {
@@ -221,7 +225,7 @@ index 66a2c3b..3fc2383 100644
          use hermit as imp;
 diff --git a/library/std/src/sys/args/aros.rs b/library/std/src/sys/args/aros.rs
 new file mode 100644
-index 0000000..d257f45
+index 000000000..d257f45e5
 --- /dev/null
 +++ b/library/std/src/sys/args/aros.rs
 @@ -0,0 +1,32 @@
@@ -258,7 +262,7 @@ index 0000000..d257f45
 +    Args::new(vec)
 +}
 diff --git a/library/std/src/sys/args/mod.rs b/library/std/src/sys/args/mod.rs
-index c8011a6..6aeaded 100644
+index c8011a6fe..6aeadedcd 100644
 --- a/library/std/src/sys/args/mod.rs
 +++ b/library/std/src/sys/args/mod.rs
 @@ -5,6 +5,7 @@
@@ -282,7 +286,7 @@ index c8011a6..6aeaded 100644
          pub use motor::*;
 diff --git a/library/std/src/sys/env/aros.rs b/library/std/src/sys/env/aros.rs
 new file mode 100644
-index 0000000..0ffb722
+index 000000000..0ffb72220
 --- /dev/null
 +++ b/library/std/src/sys/env/aros.rs
 @@ -0,0 +1,84 @@
@@ -371,7 +375,7 @@ index 0000000..0ffb722
 +    })
 +}
 diff --git a/library/std/src/sys/env/mod.rs b/library/std/src/sys/env/mod.rs
-index 8985651..0f01cd0 100644
+index 89856516b..0f01cd036 100644
 --- a/library/std/src/sys/env/mod.rs
 +++ b/library/std/src/sys/env/mod.rs
 @@ -4,6 +4,7 @@
@@ -394,7 +398,7 @@ index 8985651..0f01cd0 100644
          mod xous;
          pub use xous::*;
 diff --git a/library/std/src/sys/exit.rs b/library/std/src/sys/exit.rs
-index b9ebe2d..072ed55 100644
+index b9ebe2d97..072ed55b9 100644
 --- a/library/std/src/sys/exit.rs
 +++ b/library/std/src/sys/exit.rs
 @@ -143,6 +143,26 @@ pub fn exit(code: i32) -> ! {
@@ -426,10 +430,10 @@ index b9ebe2d..072ed55 100644
          _ => {
 diff --git a/library/std/src/sys/fs/aros.rs b/library/std/src/sys/fs/aros.rs
 new file mode 100644
-index 000000000..3eec50b31
+index 000000000..77b7d837c
 --- /dev/null
 +++ b/library/std/src/sys/fs/aros.rs
-@@ -0,0 +1,1072 @@
+@@ -0,0 +1,1188 @@
 +//! The file system of AROS through the C library (descriptors, `open`, `read`, `write`, `lseek`).
 +//!
 +//! Metadata and directories use the 64-bit entry points (`stat64`, `readdir64`), because the plain
@@ -462,7 +466,7 @@ index 000000000..3eec50b31
 +    /// shared with the duplicates of the handle, as the position of the descriptor is.
 +    beyond_end: Arc<AtomicU64>,
 +    /// The absolute path that the file was opened with, for `set_times`: the C library has no
-+    /// `futimes`. DOS refuses to rename or delete a file that is open, so it stays valid.
++    /// `futimes`. It is only used when DOS cannot say what the open file is called now (`File::name`).
 +    path: Option<Arc<PathBuf>>,
 +    /// A modification time set through a handle that can write, as seconds since 1970, or 0. DOS sets
 +    /// the date of a written file to "now" when it is closed, so the date is set again after the last
@@ -719,7 +723,13 @@ index 000000000..3eec50b31
 +
 +impl DirEntry {
 +    pub fn path(&self) -> PathBuf {
-+        // `Path::join` knows that a name goes directly after a volume (`RAM:` and `x` give `RAM:x`).
++        // `Path::join` knows that a name goes directly after a volume (`RAM:` and `x` give `RAM:x`), but the
++        // colon alone, the root of the current volume, is a name to it.
++        if self.dir.root.as_os_str() == ":" {
++            let mut path = OsString::from(":");
++            path.push(self.file_name());
++            return PathBuf::from(path);
++        }
 +        self.dir.root.join(self.file_name())
 +    }
 +
@@ -769,6 +779,12 @@ index 000000000..3eec50b31
 +const EBUSY: i32 = 16;
 +const ENOTDIR: i32 = 20;
 +const EISDIR: i32 = 21;
++const EMFILE: i32 = 24;
++const EFBIG: i32 = 27;
++
++/// The largest position in a file. DOS of ABI-v11 has 32-bit positions, and its C library cuts a longer
++/// one off without an error: `set_len` of 4 GiB emptied the file.
++const MAX_POSITION: u64 = if cfg!(target_abi = "abi11") { i32::MAX as u64 } else { i64::MAX as u64 };
 +
 +/// DOS takes a signed 32-bit length, so one call never moves more than this.
 +const IO_LIMIT: usize = 1 << 30;
@@ -825,6 +841,50 @@ index 000000000..3eec50b31
 +    } else {
 +        error
 +    }
++}
++
++/// The error of a call that takes a descriptor. The C library sets no error when it has none left.
++fn open_error() -> io::Error {
++    if errno() == 0 { io::Error::from_raw_os_error(EMFILE) } else { last_error() }
++}
++
++/// Opens a directory. With all 128 descriptors in use, `opendir` of ABI-v11 writes before the start of its
++/// table, so it is only called when there is one. The caller holds the `ClibLock`, under which every
++/// descriptor is taken.
++fn open_dir(path: &CStr) -> io::Result<DirStream> {
++    set_errno(0);
++    #[cfg(target_abi = "abi11")]
++    {
++        // SAFETY: a C string, and a descriptor that was just opened.
++        unsafe {
++            let probe = c::open(c"NIL:".as_ptr(), flag::O_RDONLY);
++            if probe == -1 {
++                return Err(open_error());
++            }
++            c::close(probe);
++        }
++    }
++    // SAFETY: `path` is a valid C string.
++    let stream = without_requesters(|| unsafe { c::opendir(path.as_ptr()) });
++    if stream.is_null() { Err(open_error()) } else { Ok(DirStream(stream)) }
++}
++
++/// The directory part of a path in DOS form, empty for a name alone. `Path::parent` takes several slashes
++/// for one, and in DOS each of them is a directory further up (`//x` is in `//`).
++fn dos_parent(path: &Path) -> PathBuf {
++    let bytes = path.as_os_str().as_encoded_bytes();
++    let bytes = match bytes {
++        // A slash after a name ends it.
++        [name @ .., b'/'] if !matches!(name.last(), None | Some(b'/' | b':')) => name,
++        _ => bytes,
++    };
++    let end = match bytes.iter().rposition(|&b| b == b'/' || b == b':') {
++        None => 0,
++        Some(at) if bytes[at] == b'/' && at > 0 && !matches!(bytes[at - 1], b'/' | b':') => at,
++        Some(at) => at + 1,
++    };
++    // SAFETY: cut next to an ASCII byte of a valid encoding.
++    PathBuf::from(unsafe { crate::ffi::OsStr::from_encoded_bytes_unchecked(&bytes[..end]) })
 +}
 +
 +/// A result of a C call that is -1 on failure, as an `io::Result`.
@@ -896,9 +956,13 @@ index 000000000..3eec50b31
 +        let flags = opts.access_mode()? | opts.creation_mode()?;
 +        let path_for_times = path;
 +        with_path(path, &|path| {
++            set_errno(0);
 +            // SAFETY: `path` is a valid C string. The mode is only used when the file is created.
 +            let fd = without_requesters(|| unsafe { c::open(path.as_ptr(), flags, 0o666 as c_int) });
-+            cvt(fd, -1).map(|fd| File {
++            if fd == -1 {
++                return Err(open_error());
++            }
++            Ok(File {
 +                fd,
 +                readable: opts.read,
 +                writable: opts.write || opts.append,
@@ -920,6 +984,10 @@ index 000000000..3eec50b31
 +    }
 +
 +    pub fn fsync(&self) -> io::Result<()> {
++        // Nothing was written through this handle; ABI-v11 has an error for that.
++        if !self.writable {
++            return Ok(());
++        }
 +        let _clib = ClibLock::new();
 +        // SAFETY: `fd` is open for as long as `self` exists.
 +        cvt(unsafe { c::fsync(self.fd) }, -1).map(drop)
@@ -952,10 +1020,16 @@ index 000000000..3eec50b31
 +
 +    pub fn truncate(&self, size: u64) -> io::Result<()> {
 +        let _clib = ClibLock::new();
++        if size > MAX_POSITION {
++            return Err(io::Error::from_raw_os_error(EFBIG));
++        }
 +        self.pending_date.store(0, Ordering::Relaxed);
-+        let size = i64::try_from(size).map_err(|_| io::Error::from_raw_os_error(EINVAL))?;
++        // The position stays where it is, also when it is now past the end. The C library moves it.
++        let position = self.position()?;
 +        // SAFETY: `fd` is open for as long as `self` exists.
-+        cvt(unsafe { c::ftruncate(self.fd, size) }, -1).map(drop)
++        let result = cvt(unsafe { c::ftruncate(self.fd, size as i64) }, -1).map(drop);
++        self.seek(SeekFrom::Start(position))?;
++        result
 +    }
 +
 +    pub fn read(&self, buf: &mut [u8]) -> io::Result<usize> {
@@ -963,9 +1037,13 @@ index 000000000..3eec50b31
 +        if !self.readable {
 +            return Err(io::Error::from_raw_os_error(EBADF));
 +        }
-+        // After a seek past the end there is nothing to read.
-+        if self.beyond_end.load(Ordering::Relaxed) != NO_POSITION {
-+            return Ok(0);
++        // After a seek past the end there is nothing to read, unless the file has grown since.
++        let position = self.beyond_end.load(Ordering::Relaxed);
++        if position != NO_POSITION {
++            self.seek(SeekFrom::Start(position))?;
++            if self.beyond_end.load(Ordering::Relaxed) != NO_POSITION {
++                return Ok(0);
++            }
 +        }
 +        let count = buf.len().min(IO_LIMIT);
 +        // SAFETY: `buf` is valid for `count` bytes.
@@ -990,14 +1068,18 @@ index 000000000..3eec50b31
 +            return Err(io::Error::from_raw_os_error(EBADF));
 +        }
 +        self.pending_date.store(0, Ordering::Relaxed);
-+        if self.append {
-+            // The C library only moves to the end when the file is opened, so a handle that
-+            // was moved with `seek` would overwrite. Append means that every write goes to the end.
++        // Append means that every write goes to the end, and the C library only moves there when the file is
++        // opened. The lock is held until the data is written, so that the threads of this program do not
++        // write over each other. DOS has no such lock between two programs.
++        let _append = if self.append {
++            let lock = ClibLock::new();
 +            self.beyond_end.store(NO_POSITION, Ordering::Relaxed);
 +            self.lseek(0, SEEK_END)?;
++            Some(lock)
 +        } else {
 +            self.materialise_position()?;
-+        }
++            None
++        };
 +        let count = buf.len().min(IO_LIMIT);
 +        // SAFETY: `buf` is valid for `count` bytes.
 +        let n = unsafe { c::write(self.fd, buf.as_ptr().cast(), count) };
@@ -1038,6 +1120,9 @@ index 000000000..3eec50b31
 +        if position == NO_POSITION {
 +            return Ok(());
 +        }
++        if position > MAX_POSITION {
++            return Err(io::Error::from_raw_os_error(EFBIG));
++        }
 +        let size = self.lseek(0, SEEK_END)?;
 +        if position > size {
 +            // SAFETY: `fd` is open for as long as `self` exists.
@@ -1055,9 +1140,13 @@ index 000000000..3eec50b31
 +    /// the next write extends the file with zeros. Seeks inside the file, and from the end to
 +    /// before it, are correct in the C library on both ABIs and go straight to it.
 +    pub fn seek(&self, pos: SeekFrom) -> io::Result<u64> {
++        let _clib = ClibLock::new();
 +        let invalid = || io::Error::from_raw_os_error(EINVAL);
 +        let target = match pos {
 +            SeekFrom::End(offset) if offset <= 0 => {
++                if offset.unsigned_abs() > MAX_POSITION {
++                    return Err(invalid());
++                }
 +                let position = self.lseek(offset, SEEK_END)?;
 +                self.beyond_end.store(NO_POSITION, Ordering::Relaxed);
 +                return Ok(position);
@@ -1113,10 +1202,10 @@ index 000000000..3eec50b31
 +    }
 +
 +    pub fn set_times(&self, times: FileTimes) -> io::Result<()> {
-+        let Some(path) = &self.path else {
++        let Some(path) = self.name() else {
 +            return Err(io::const_error!(io::ErrorKind::Other, "the path of the file is not known"));
 +        };
-+        set_times(path, times)?;
++        set_times(&path, times)?;
 +        if self.writable {
 +            if let Some(modified) = times.modified {
 +                self.pending_date.store(modified.unix_seconds() as u64, Ordering::Relaxed);
@@ -1124,21 +1213,33 @@ index 000000000..3eec50b31
 +        }
 +        Ok(())
 +    }
++
++    /// The full name of the file as it is now: DOS renames a file that is open.
++    fn name(&self) -> Option<PathBuf> {
++        unsafe extern "C" {
++            /// Writes the full name of the open file and returns 0, or a DOS error code.
++            fn sdk_fd_name(fd: c_int, buf: *mut c_char, size: usize) -> crate::ffi::c_long;
++        }
++        let _clib = ClibLock::new();
++        // SAFETY: `fd` is open for as long as `self` exists, and the buffer has the size that is passed.
++        dos_string(|buf, size| unsafe { sdk_fd_name(self.fd, buf, size) })
++            .ok()
++            .or_else(|| self.path.as_deref().cloned())
++    }
 +}
 +
 +impl Drop for File {
 +    fn drop(&mut self) {
++        // The last handle of a file whose date was set: DOS sets it to "now" at the close.
++        let pending = self.pending_date.load(Ordering::Relaxed);
++        let dated = if pending != 0 && Arc::strong_count(&self.pending_date) == 1 { self.name() } else { None };
 +        // SAFETY: `fd` was opened by this `File` and is closed only here. An error from `close`
 +        // cannot be reported from a destructor.
 +        unsafe { c::close(self.fd) };
-+        // The last handle of a file whose date was set: DOS has just set it to "now".
-+        let pending = self.pending_date.load(Ordering::Relaxed);
-+        if pending != 0 && Arc::strong_count(&self.pending_date) == 1 {
-+            if let Some(path) = &self.path {
-+                let mut times = FileTimes::default();
-+                times.set_modified(SystemTime::from_c_seconds(pending as u32 as i32, 0));
-+                let _ = set_times(path, times);
-+            }
++        if let Some(path) = dated {
++            let mut times = FileTimes::default();
++            times.set_modified(SystemTime::from_c_seconds(pending as u32 as i32, 0));
++            let _ = set_times(&path, times);
 +        }
 +    }
 +}
@@ -1164,13 +1265,9 @@ index 000000000..3eec50b31
 +
 +pub fn readdir(p: &Path) -> io::Result<ReadDir> {
 +    with_path(p, &|path| {
-+        // SAFETY: `path` is a valid C string.
-+        let stream = without_requesters(|| unsafe { c::opendir(path.as_ptr()) });
-+        if stream.is_null() {
-+            return Err(last_error());
-+        }
++        let stream = open_dir(path)?;
 +        Ok(ReadDir {
-+            inner: Arc::new(InnerReadDir { stream: DirStream(stream), root: p.to_path_buf() }),
++            inner: Arc::new(InnerReadDir { stream, root: p.to_path_buf() }),
 +            end_of_stream: false,
 +        })
 +    })
@@ -1179,7 +1276,7 @@ index 000000000..3eec50b31
 +pub fn unlink(p: &Path) -> io::Result<()> {
 +    with_path(p, &|p| {
 +        // The C library's `unlink` is `DeleteFile`, which also deletes an empty directory.
-+        if let Ok(attr) = stat_with(p, c::lstat64) {
++        if let Ok(attr) = lstat_with(p) {
 +            if attr.file_type().is_dir() {
 +                return Err(io::Error::from_raw_os_error(EISDIR));
 +            }
@@ -1225,14 +1322,13 @@ index 000000000..3eec50b31
 +        return Err(io::Error::from_raw_os_error(ENOENT));
 +    }
 +    let new_dos = crate::sys::path::to_dos_path(new).into_owned();
-+    let parent = new_dos.parent().filter(|p| !p.as_os_str().is_empty());
-+    if let Some(parent) = parent {
-+        if lstat(parent).is_err() {
++    let parent = dos_parent(&new_dos);
++    if !parent.as_os_str().is_empty() {
++        if lstat(&parent).is_err() {
 +            return Err(io::Error::from_raw_os_error(ENOENT));
 +        }
 +    }
-+    let here = Path::new("");
-+    let (Ok(from), Ok(to)) = (dos_name(old), dos_name(parent.unwrap_or(here))) else { return Err(error_from(code)) };
++    let (Ok(from), Ok(to)) = (dos_name(old), dos_name(&parent)) else { return Err(error_from(code)) };
 +    if from.components().next() != to.components().next() {
 +        return Err(io::Error::from_raw_os_error(EXDEV));
 +    }
@@ -1250,7 +1346,7 @@ index 000000000..3eec50b31
 +fn name_beside(path: &Path) -> io::Result<PathBuf> {
 +    static COUNTER: crate::sync::atomic::AtomicU32 = crate::sync::atomic::AtomicU32::new(0);
 +    let dos = crate::sys::path::to_dos_path(path).into_owned();
-+    let dir = dos.parent().map(Path::to_path_buf).unwrap_or_default();
++    let dir = dos_parent(&dos);
 +    for _ in 0..1000 {
 +        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
 +        let candidate = dir.join(format!(".ami-rust-rename-{n}"));
@@ -1373,12 +1469,7 @@ index 000000000..3eec50b31
 +}
 +
 +fn has_entries(path: &CStr) -> bool {
-+    // SAFETY: `path` is a valid C string.
-+    let stream = without_requesters(|| unsafe { c::opendir(path.as_ptr()) });
-+    if stream.is_null() {
-+        return false;
-+    }
-+    let stream = DirStream(stream);
++    let Ok(stream) = open_dir(path) else { return false };
 +    loop {
 +        // SAFETY: the stream is open until `stream` is dropped.
 +        let entry = unsafe { c::readdir64(stream.0) };
@@ -1396,7 +1487,7 @@ index 000000000..3eec50b31
 +pub fn rmdir(p: &Path) -> io::Result<()> {
 +    with_path(p, &|p| {
 +        // The C library's `rmdir` is `DeleteFile`, which would delete a file.
-+        let attr = stat_with(p, c::lstat64)?;
++        let attr = lstat_with(p)?;
 +        if !attr.file_type().is_dir() {
 +            return Err(io::Error::from_raw_os_error(ENOTDIR));
 +        }
@@ -1438,12 +1529,37 @@ index 000000000..3eec50b31
 +    Ok(FileAttr { stat: unsafe { stat.assume_init() } })
 +}
 +
++/// Describes a soft link itself. `lstat64` of ABI-v11 follows it, and then a link to a directory is a
++/// directory that nothing can remove, so the link is asked for first.
++fn lstat_with(path: &CStr) -> io::Result<FileAttr> {
++    #[cfg(target_abi = "abi11")]
++    {
++        unsafe extern "C" {
++            /// Whether the object at `path` is a soft link itself.
++            fn sdk_path_is_softlink(path: *const c_char) -> c_int;
++        }
++        // SAFETY: `path` is a valid C string.
++        if without_requesters(|| unsafe { sdk_path_is_softlink(path.as_ptr()) }) != 0 {
++            // The date and the flags are those of the object that the link points to, when there is one.
++            let mut attr = match stat_with(path, c::lstat64) {
++                Ok(attr) => attr,
++                // SAFETY: every field is an integer.
++                Err(_) => FileAttr { stat: unsafe { crate::mem::zeroed() } },
++            };
++            attr.stat.st_mode = attr.stat.st_mode & 0o7777 | S_IFLNK as u16;
++            attr.stat.st_size = 0;
++            return Ok(attr);
++        }
++    }
++    stat_with(path, c::lstat64)
++}
++
 +pub fn stat(p: &Path) -> io::Result<FileAttr> {
 +    with_path(p, &|p| stat_with(p, c::stat64))
 +}
 +
 +pub fn lstat(p: &Path) -> io::Result<FileAttr> {
-+    with_path(p, &|p| stat_with(p, c::lstat64))
++    with_path(p, &|p| lstat_with(p))
 +}
 +
 +/// The error for a DOS error code.
@@ -1464,24 +1580,28 @@ index 000000000..3eec50b31
 +    }
 +    let dos = crate::sys::path::to_dos_path(p).into_owned();
 +    run_path_with_cstr(&dos, &|path| {
-+        let mut size = 256;
-+        loop {
-+            let mut buf = vec![0u8; size];
-+            // SAFETY: `path` is a C string and `buf` has `size` bytes.
-+            let code = without_requesters(|| unsafe { sdk_path_name(path.as_ptr(), buf.as_mut_ptr().cast(), size) });
-+            match code {
-+                0 => {
-+                    let len = buf.iter().position(|&b| b == 0).unwrap_or(size);
-+                    buf.truncate(len);
-+                    // SAFETY: the name that DOS gave, as `std` stores every path.
-+                    return Ok(PathBuf::from(unsafe { OsString::from_encoded_bytes_unchecked(buf) }));
-+                }
-+                // ERROR_LINE_TOO_LONG
-+                120 if size < 1 << 20 => size *= 4,
-+                code => return Err(dos_error(code)),
-+            }
-+        }
++        // SAFETY: `path` is a C string and the buffer has the size that is passed.
++        dos_string(|buf, size| without_requesters(|| unsafe { sdk_path_name(path.as_ptr(), buf, size) }))
 +    })
++}
++
++/// A name that DOS writes to a buffer, which is made larger until the name fits.
++fn dos_string(mut call: impl FnMut(*mut c_char, usize) -> crate::ffi::c_long) -> io::Result<PathBuf> {
++    let mut size = 256;
++    loop {
++        let mut buf = vec![0u8; size];
++        match call(buf.as_mut_ptr().cast(), size) {
++            0 => {
++                let len = buf.iter().position(|&b| b == 0).unwrap_or(size);
++                buf.truncate(len);
++                // SAFETY: the name that DOS gave, as `std` stores every path.
++                return Ok(PathBuf::from(unsafe { OsString::from_encoded_bytes_unchecked(buf) }));
++            }
++            // ERROR_LINE_TOO_LONG
++            120 if size < 1 << 20 => size *= 4,
++            code => return Err(dos_error(code)),
++        }
++    }
 +}
 +
 +/// The C library's `realpath` fails for every path (it starts with `open(".")`, and DOS has no `.`),
@@ -1495,7 +1615,7 @@ index 000000000..3eec50b31
 +        Err(e) if e.raw_os_error() == Some(1000 + 202) => {
 +            let dos = crate::sys::path::to_dos_path(p).into_owned();
 +            let name = dos.file_name().ok_or(e)?.to_owned();
-+            let dir = dos.parent().map(Path::to_path_buf).unwrap_or_default();
++            let dir = dos_parent(&dos);
 +            Ok(dos_name(&dir)?.join(name))
 +        }
 +        result => result,
@@ -1503,7 +1623,7 @@ index 000000000..3eec50b31
 +}
 +
 diff --git a/library/std/src/sys/fs/mod.rs b/library/std/src/sys/fs/mod.rs
-index b2666eb..d77d8f0 100644
+index b2666eb2a..d77d8f0eb 100644
 --- a/library/std/src/sys/fs/mod.rs
 +++ b/library/std/src/sys/fs/mod.rs
 @@ -27,6 +27,10 @@ cfg_select! {
@@ -1519,10 +1639,10 @@ index b2666eb..d77d8f0 100644
          use hermit as imp;
 diff --git a/library/std/src/sys/io/error/aros.rs b/library/std/src/sys/io/error/aros.rs
 new file mode 100644
-index 0000000..fb31bbe
+index 000000000..94f05446e
 --- /dev/null
 +++ b/library/std/src/sys/io/error/aros.rs
-@@ -0,0 +1,203 @@
+@@ -0,0 +1,207 @@
 +use crate::ffi::{CStr, c_char, c_int};
 +use crate::io::ErrorKind;
 +use crate::{fmt, io};
@@ -1720,6 +1840,10 @@ index 0000000..fb31bbe
 +            None => write!(f, "DOS error {code}"),
 +        };
 +    }
++    // The C library looks a negative number up as well, before the start of its table.
++    if errno < 0 {
++        return f.write_str("unknown error");
++    }
 +    let text = unsafe { strerror(errno as c_int) };
 +    if text.is_null() {
 +        return f.write_str("unknown error");
@@ -1727,7 +1851,7 @@ index 0000000..fb31bbe
 +    write!(f, "{}", unsafe { CStr::from_ptr(text) }.display())
 +}
 diff --git a/library/std/src/sys/io/error/mod.rs b/library/std/src/sys/io/error/mod.rs
-index a56030f..d706282 100644
+index a56030f17..d706282ca 100644
 --- a/library/std/src/sys/io/error/mod.rs
 +++ b/library/std/src/sys/io/error/mod.rs
 @@ -1,4 +1,8 @@
@@ -1740,7 +1864,7 @@ index a56030f..d706282 100644
          mod hermit;
          pub use hermit::*;
 diff --git a/library/std/src/sys/io/mod.rs b/library/std/src/sys/io/mod.rs
-index b9c48e3..19abee6 100644
+index b9c48e3fe..19abee6e9 100644
 --- a/library/std/src/sys/io/mod.rs
 +++ b/library/std/src/sys/io/mod.rs
 @@ -49,6 +49,7 @@ pub use error::errno_location;
@@ -1753,10 +1877,10 @@ index b9c48e3..19abee6 100644
  pub use error::{decode_error_kind, errno, format_error, is_interrupted};
 diff --git a/library/std/src/sys/net/connection/aros.rs b/library/std/src/sys/net/connection/aros.rs
 new file mode 100644
-index 000000000..426d43b21
+index 000000000..ee897af5f
 --- /dev/null
 +++ b/library/std/src/sys/net/connection/aros.rs
-@@ -0,0 +1,670 @@
+@@ -0,0 +1,676 @@
 +//! Sockets on AROS: `bsdsocket.library`, through the functions `sdk_net_*` of the native bridge.
 +//!
 +//! The library is not part of the C library. Where the stack lets the threads of a program share a library
@@ -1771,7 +1895,7 @@ index 000000000..426d43b21
 +use crate::io::{self, BorrowedCursor, IoSlice, IoSliceMut};
 +use crate::net::{Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, SocketAddrV4, SocketAddrV6, ToSocketAddrs};
 +use crate::sync::Arc;
-+use crate::sync::atomic::{AtomicI64, Ordering};
++use crate::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 +use crate::sys::pal::safe_point;
 +use crate::time::{Duration, Instant};
 +
@@ -1829,7 +1953,8 @@ index 000000000..426d43b21
 +    }
 +}
 +
-+/// A wait also ends with `EINTR` when the program is ending; the thread then ends here.
++/// A wait ends with `EINTR` when the user breaks the program with Ctrl-C (once for each break), and when the
++/// program is ending; the thread then ends here.
 +fn cvt(result: i64) -> io::Result<i64> {
 +    if result == -EINTR {
 +        safe_point();
@@ -1839,8 +1964,8 @@ index 000000000..426d43b21
 +
 +/// A transfer with a timeout in milliseconds (below 0: none). `TAKEN` means that the wait succeeded and another
 +/// thread was faster, so the call is made again with the time that is left.
-+fn transfer(timeout: &AtomicI64, mut call: impl FnMut(i64) -> i64) -> io::Result<usize> {
-+    let timeout = timeout.load(Ordering::Relaxed);
++fn transfer(nonblocking: &AtomicBool, timeout: &AtomicI64, mut call: impl FnMut(i64) -> i64) -> io::Result<usize> {
++    let timeout = if nonblocking.load(Ordering::Relaxed) { -1 } else { timeout.load(Ordering::Relaxed) };
 +    let deadline = u64::try_from(timeout).ok().and_then(|ms| Instant::now().checked_add(Duration::from_millis(ms)));
 +    let mut left = timeout;
 +    loop {
@@ -1906,10 +2031,11 @@ index 000000000..426d43b21
 +    }
 +}
 +
-+fn to_ms(timeout: Option<Duration>) -> i64 {
++fn to_ms(timeout: Option<Duration>) -> io::Result<i64> {
 +    match timeout {
-+        None => -1,
-+        Some(d) => d.as_millis().clamp(1, i64::MAX as u128) as i64,
++        None => Ok(-1),
++        Some(Duration::ZERO) => Err(io::Error::ZERO_TIMEOUT),
++        Some(d) => Ok(d.as_millis().clamp(1, i64::MAX as u128) as i64),
 +    }
 +}
 +
@@ -1922,6 +2048,8 @@ index 000000000..426d43b21
 +    raw: i64,
 +    read_timeout: AtomicI64,
 +    write_timeout: AtomicI64,
++    /// The socket does not block, so its timeouts do not apply.
++    nonblocking: AtomicBool,
 +}
 +
 +impl Drop for Handle {
@@ -1938,7 +2066,7 @@ index 000000000..426d43b21
 +
 +impl Socket {
 +    fn from_raw(raw: i64) -> Socket {
-+        Socket(Arc::new(Handle { raw, read_timeout: AtomicI64::new(-1), write_timeout: AtomicI64::new(-1) }))
++        Socket(Arc::new(Handle { raw, read_timeout: AtomicI64::new(-1), write_timeout: AtomicI64::new(-1), nonblocking: AtomicBool::new(false) }))
 +    }
 +
 +    fn raw(&self) -> i64 {
@@ -1946,12 +2074,12 @@ index 000000000..426d43b21
 +    }
 +
 +    fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-+        self.0.read_timeout.store(to_ms(timeout), Ordering::Relaxed);
++        self.0.read_timeout.store(to_ms(timeout)?, Ordering::Relaxed);
 +        Ok(())
 +    }
 +
 +    fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-+        self.0.write_timeout.store(to_ms(timeout), Ordering::Relaxed);
++        self.0.write_timeout.store(to_ms(timeout)?, Ordering::Relaxed);
 +        Ok(())
 +    }
 +
@@ -2003,7 +2131,9 @@ index 000000000..426d43b21
 +
 +    fn set_nonblocking(&self, on: bool) -> io::Result<()> {
 +        // SAFETY: plain integers.
-+        cvt_unit(unsafe { sdk_net_nonblocking(self.raw(), on as c_int) })
++        cvt_unit(unsafe { sdk_net_nonblocking(self.raw(), on as c_int) })?;
++        self.0.nonblocking.store(on, Ordering::Relaxed);
++        Ok(())
 +    }
 +
 +    fn shutdown(&self, how: Shutdown) -> io::Result<()> {
@@ -2018,12 +2148,12 @@ index 000000000..426d43b21
 +
 +    fn recv(&self, buf: &mut [u8], flags: c_int) -> io::Result<usize> {
 +        // SAFETY: the buffer is valid for its length.
-+        transfer(&self.0.read_timeout, |ms| unsafe { sdk_net_recv(self.raw(), buf.as_mut_ptr(), buf.len(), flags, ms) })
++        transfer(&self.0.nonblocking, &self.0.read_timeout, |ms| unsafe { sdk_net_recv(self.raw(), buf.as_mut_ptr(), buf.len(), flags, ms) })
 +    }
 +
 +    fn send(&self, buf: &[u8]) -> io::Result<usize> {
 +        // SAFETY: the buffer is valid for its length.
-+        transfer(&self.0.write_timeout, |ms| unsafe { sdk_net_send(self.raw(), buf.as_ptr(), buf.len(), 0, ms) })
++        transfer(&self.0.nonblocking, &self.0.write_timeout, |ms| unsafe { sdk_net_send(self.raw(), buf.as_ptr(), buf.len(), 0, ms) })
 +    }
 +}
 +
@@ -2045,7 +2175,7 @@ index 000000000..426d43b21
 +    }
 +
 +    pub fn connect_timeout(addr: &SocketAddr, timeout: Duration) -> io::Result<TcpStream> {
-+        TcpStream::open(addr, to_ms(Some(timeout)))
++        TcpStream::open(addr, to_ms(Some(timeout))?)
 +    }
 +
 +    pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
@@ -2264,7 +2394,7 @@ index 000000000..426d43b21
 +        let mut bytes = [0u8; 28];
 +        let mut len = 28 as c_int;
 +        // SAFETY: the buffers are valid for the lengths that are passed.
-+        let n = transfer(&self.socket.0.read_timeout, |ms| unsafe {
++        let n = transfer(&self.socket.0.nonblocking, &self.socket.0.read_timeout, |ms| unsafe {
 +            sdk_net_recvfrom(self.socket.raw(), buf.as_mut_ptr(), buf.len(), flags, bytes.as_mut_ptr().cast(), &mut len, ms)
 +        })?;
 +        Ok((n, decode(&bytes, len)?))
@@ -2281,7 +2411,7 @@ index 000000000..426d43b21
 +    pub fn send_to(&self, buf: &[u8], addr: &SocketAddr) -> io::Result<usize> {
 +        let raw = encode(addr);
 +        // SAFETY: the buffers are valid for the lengths that are passed.
-+        transfer(&self.socket.0.write_timeout, |ms| unsafe {
++        transfer(&self.socket.0.nonblocking, &self.socket.0.write_timeout, |ms| unsafe {
 +            sdk_net_sendto(self.socket.raw(), buf.as_ptr(), buf.len(), 0, raw.bytes.as_ptr().cast(), raw.len, ms)
 +        })
 +    }
@@ -2428,7 +2558,7 @@ index 000000000..426d43b21
 +    Ok(LookupHost { addresses: addresses.into_iter() })
 +}
 diff --git a/library/std/src/sys/net/connection/mod.rs b/library/std/src/sys/net/connection/mod.rs
-index 49a0f47..1dd5926 100644
+index 49a0f47c9..1dd59265d 100644
 --- a/library/std/src/sys/net/connection/mod.rs
 +++ b/library/std/src/sys/net/connection/mod.rs
 @@ -29,6 +29,10 @@ cfg_select! {
@@ -2444,10 +2574,10 @@ index 49a0f47..1dd5926 100644
          pub use unsupported::*;
 diff --git a/library/std/src/sys/pal/aros/mod.rs b/library/std/src/sys/pal/aros/mod.rs
 new file mode 100644
-index 0000000..ac1ccf5
+index 000000000..1e664eff0
 --- /dev/null
 +++ b/library/std/src/sys/pal/aros/mod.rs
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,163 @@
 +//! The platform layer for AROS: the AROS C library and the native bridge that
 +//! the toolchain links into every program.
 +
@@ -2469,7 +2599,7 @@ index 0000000..ac1ccf5
 +}
 +
 +unsafe extern "C" {
-+    fn sdk_thread_poll() -> crate::ffi::c_int;
++    fn sdk_thread_poll(code: *mut crate::ffi::c_int) -> crate::ffi::c_int;
 +    fn sdk_clib_lock() -> crate::ffi::c_int;
 +    fn sdk_clib_unlock(token: crate::ffi::c_int);
 +}
@@ -2477,11 +2607,12 @@ index 0000000..ac1ccf5
 +/// A safe point. When the program is ending, a thread ends here (the call does not return), and the
 +/// main task ends the program with the code that a thread asked for. The end goes straight to the
 +/// native exit: `rt::cleanup` would take the lock of standard output, which an ended thread can
-+/// still hold.
++/// still hold. While the caller holds a `ClibLock` nothing ends here: `rename` is several calls, and to end
++/// between them would leave a file under its temporary name.
 +pub fn safe_point() {
-+    // SAFETY: no precondition.
-+    let code = unsafe { sdk_thread_poll() };
-+    if code >= 0 {
++    let mut code = 0;
++    // SAFETY: stores the code.
++    if unsafe { sdk_thread_poll(&mut code) } != 0 {
 +        crate::sys::exit::exit(code);
 +    }
 +}
@@ -2611,7 +2742,7 @@ index 0000000..ac1ccf5
 +    }
 +}
 diff --git a/library/std/src/sys/pal/mod.rs b/library/std/src/sys/pal/mod.rs
-index 88d9d42..ed2f54c 100644
+index 88d9d4205..ed2f54c3f 100644
 --- a/library/std/src/sys/pal/mod.rs
 +++ b/library/std/src/sys/pal/mod.rs
 @@ -60,6 +60,10 @@ cfg_select! {
@@ -2627,10 +2758,10 @@ index 88d9d42..ed2f54c 100644
          pub use self::unsupported::*;
 diff --git a/library/std/src/sys/path/aros.rs b/library/std/src/sys/path/aros.rs
 new file mode 100644
-index 0000000..9fb2cd7
+index 000000000..6e082bcf4
 --- /dev/null
 +++ b/library/std/src/sys/path/aros.rs
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,129 @@
 +//! Paths on AROS: `volume:dir/dir/name`.
 +//!
 +//! A path starts with the name of a volume or an assign and a colon (`RAM:`, `SYS:`, `T:`) or is
@@ -2680,6 +2811,8 @@ index 0000000..9fb2cd7
 +    let bytes = path.as_os_str().as_encoded_bytes();
 +    let volume = match parse_prefix(path.as_os_str()) {
 +        Some(Prefix::DeviceNS(v)) => v.as_encoded_bytes().len(),
++        // The root of the current volume.
++        _ if bytes.first() == Some(&b':') => 1,
 +        _ => 0,
 +    };
 +    let leading = if volume == 0 { bytes.iter().take_while(|&&b| b == b'/').count() } else { 0 };
@@ -2759,7 +2892,7 @@ index 0000000..9fb2cd7
 +    Ok(base)
 +}
 diff --git a/library/std/src/sys/path/mod.rs b/library/std/src/sys/path/mod.rs
-index bbb7577..47ff73b 100644
+index bbb7577e1..47ff73ba6 100644
 --- a/library/std/src/sys/path/mod.rs
 +++ b/library/std/src/sys/path/mod.rs
 @@ -35,6 +35,10 @@ cfg_select! {
@@ -2775,7 +2908,7 @@ index bbb7577..47ff73b 100644
          mod windows_prefix;
 diff --git a/library/std/src/sys/paths/aros.rs b/library/std/src/sys/paths/aros.rs
 new file mode 100644
-index 0000000..d6b7990
+index 000000000..d6b7990ce
 --- /dev/null
 +++ b/library/std/src/sys/paths/aros.rs
 @@ -0,0 +1,138 @@
@@ -2918,7 +3051,7 @@ index 0000000..d6b7990
 +    None
 +}
 diff --git a/library/std/src/sys/paths/mod.rs b/library/std/src/sys/paths/mod.rs
-index 69c814e..2c18cd1 100644
+index 69c814ef0..2c18cd19b 100644
 --- a/library/std/src/sys/paths/mod.rs
 +++ b/library/std/src/sys/paths/mod.rs
 @@ -33,6 +33,10 @@ cfg_select! {
@@ -2934,10 +3067,10 @@ index 69c814e..2c18cd1 100644
          use uefi as imp;
 diff --git a/library/std/src/sys/process/aros.rs b/library/std/src/sys/process/aros.rs
 new file mode 100644
-index 0000000..b1b8e38
+index 000000000..231e6269b
 --- /dev/null
 +++ b/library/std/src/sys/process/aros.rs
-@@ -0,0 +1,864 @@
+@@ -0,0 +1,883 @@
 +//! Child programs on AROS: `process::Command` over `LoadSeg` and `CreateNewProc`.
 +//!
 +//! A command runs as a DOS process of its own. `spawn` makes a thread of `std` for it (a DOS process too),
@@ -2977,7 +3110,7 @@ index 0000000..b1b8e38
 +use crate::{fmt, fs};
 +
 +unsafe extern "C" {
-+    /// Stores the standard input, output and error handles of the calling process.
++    /// Stores the standard input, output and error handles of the program's main task.
 +    fn sdk_proc_streams(input: *mut usize, output: *mut usize, error: *mut usize);
 +    /// Loads `program`, starts it with `arguments` as a process of its own and waits for it; stores its
 +    /// return code. Returns 0 or a DOS error code. A stream is a file name, or the handle when the name is
@@ -3025,6 +3158,8 @@ index 0000000..b1b8e38
 +    InheritFile(File),
 +    /// The captured output of another child, which this child reads as its input.
 +    Captured(Arc<Shared>, Arc<TempFile>),
++    /// The input of another child, which would need a pipe that both use at once.
++    ChildInput,
 +}
 +
 +/// A file in `T:` that is removed when the last reference goes.
@@ -3138,11 +3273,14 @@ index 0000000..b1b8e38
 +            }
 +        }
 +        let env: Vec<(OsString, Option<OsString>)> = self.env.iter().map(|(k, v)| (k.to_owned(), v.map(|v| v.to_owned()))).collect();
++        if env.iter().any(|(k, v)| k.as_encoded_bytes().contains(&0) || v.as_ref().is_some_and(|v| v.as_encoded_bytes().contains(&0))) {
++            return Err(io::const_error!(io::ErrorKind::InvalidInput, "a variable has a nul byte"));
++        }
 +
-+        let default_in = if needs_stdin { default_clone(&default) } else { Stdio::Null };
-+        let stdin = self.stdin.take().unwrap_or(default_in);
-+        let stdout = self.stdout.take().unwrap_or_else(|| default_clone(&default));
-+        let stderr = self.stderr.take().unwrap_or_else(|| default_clone(&default));
++        // The settings stay, because a command can be started again.
++        let stdin = share(self.stdin.as_ref().unwrap_or(if needs_stdin { &default } else { &Stdio::Null }))?;
++        let stdout = share(self.stdout.as_ref().unwrap_or(&default))?;
++        let stderr = share(self.stderr.as_ref().unwrap_or(&default))?;
 +
 +        let shared = Arc::new(Shared::new());
 +        let mut pipes = StdioPipes { stdin: None, stdout: None, stderr: None };
@@ -3170,14 +3308,16 @@ index 0000000..b1b8e38
 +                shared.keep(temp);
 +                (Some(name), 0)
 +            }
-+            Stdio::InheritFile(_) => return Err(io::Error::UNSUPPORTED_PLATFORM),
++            Stdio::InheritFile(_) | Stdio::ChildInput => return Err(io::Error::UNSUPPORTED_PLATFORM),
 +        };
 +        let (out_name, out_handle, out_temp) = output_stream(stdout, parent_out, parent_out, parent_err)?;
 +        let (err_name, err_handle, err_temp) = output_stream(stderr, parent_err, parent_out, parent_err)?;
 +        if let Some(temp) = out_temp {
++            shared.keep(temp.clone());
 +            pipes.stdout = Some(ChildPipe::output(shared.clone(), temp));
 +        }
 +        if let Some(temp) = err_temp {
++            shared.keep(temp.clone());
 +            pipes.stderr = Some(ChildPipe::output(shared.clone(), temp));
 +        }
 +
@@ -3223,8 +3363,10 @@ index 0000000..b1b8e38
 +            match fs::metadata(&candidate) {
 +                Ok(m) if m.is_file() => {
 +                    // A program found in the directory of `cwd` is passed as it was found: the child
-+                    // starts in that directory and finds it by the name that was given.
-+                    return Ok(if self.cwd.is_some() && !has_volume && !candidate.starts_with("C:") { self.program.clone() } else { candidate.into_os_string() });
++                    // starts in that directory and finds it by the name that was given. DOS knows neither `.`
++                    // nor `..`, so both are resolved as for every other path.
++                    let found = if self.cwd.is_some() && !has_volume && !candidate.starts_with("C:") { program } else { &candidate };
++                    return Ok(crate::sys::path::to_dos_path(found).into_owned().into_os_string());
 +                }
 +                Ok(_) => {}
 +                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -3238,15 +3380,17 @@ index 0000000..b1b8e38
 +    }
 +}
 +
-+fn default_clone(default: &Stdio) -> Stdio {
-+    match default {
++/// The same setting for one more child, or an error for one that no child can have.
++fn share(stdio: &Stdio) -> io::Result<Stdio> {
++    Ok(match stdio {
 +        Stdio::Inherit => Stdio::Inherit,
 +        Stdio::Null => Stdio::Null,
 +        Stdio::MakePipe => Stdio::MakePipe,
 +        Stdio::ParentStdout => Stdio::ParentStdout,
 +        Stdio::ParentStderr => Stdio::ParentStderr,
-+        _ => Stdio::Inherit,
-+    }
++        Stdio::Captured(source, file) => Stdio::Captured(source.clone(), file.clone()),
++        Stdio::InheritFile(_) | Stdio::ChildInput => return Err(io::Error::UNSUPPORTED_PLATFORM),
++    })
 +}
 +
 +/// Where one output stream of the child goes: the name of a file (or none), the handle of the parent that
@@ -3263,13 +3407,13 @@ index 0000000..b1b8e38
 +        }
 +        Stdio::ParentStdout => (None, stdout, None),
 +        Stdio::ParentStderr => (None, stderr, None),
-+        Stdio::InheritFile(_) | Stdio::Captured(..) => return Err(io::Error::UNSUPPORTED_PLATFORM),
++        Stdio::InheritFile(_) | Stdio::Captured(..) | Stdio::ChildInput => return Err(io::Error::UNSUPPORTED_PLATFORM),
 +    })
 +}
 +
 +/// Quotes one word of the argument string in the way that the C start-up of AROS reads it (the quoting of
 +/// DOS). A word of plain characters is left as it is; any other is put in double quotes, with `*` (the
-+/// escape of DOS) before a `*` and a `"`, and a line feed or carriage return written `*N` and `*R`.
++/// escape of DOS) before a `*` and a `"`, and a line feed written `*N`.
 +fn quote(word: &[u8], out: &mut Vec<u8>) -> io::Result<()> {
 +    if word.contains(&0) {
 +        return Err(io::const_error!(io::ErrorKind::InvalidInput, "a command line has a nul byte"));
@@ -3285,7 +3429,6 @@ index 0000000..b1b8e38
 +            b'*' => out.extend_from_slice(b"**"),
 +            b'"' => out.extend_from_slice(b"*\""),
 +            b'\n' => out.extend_from_slice(b"*N"),
-+            b'\r' => out.extend_from_slice(b"*R"),
 +            _ => out.push(b),
 +        }
 +    }
@@ -3311,8 +3454,7 @@ index 0000000..b1b8e38
 +    fn from(pipe: ChildPipe) -> Stdio {
 +        match &pipe.kind {
 +            PipeKind::Output { shared, file, .. } => Stdio::Captured(shared.clone(), file.clone()),
-+            // The input of another child: nothing to read from it.
-+            PipeKind::Input { .. } => Stdio::Null,
++            PipeKind::Input { .. } => Stdio::ChildInput,
 +        }
 +    }
 +}
@@ -3434,7 +3576,7 @@ index 0000000..b1b8e38
 +    /// from running.
 +    done: Mutex<Option<Result<i32, i32>>>,
 +    ended: Condvar,
-+    /// Files that the child reads, kept until it has ended.
++    /// The files of the child's streams, kept until it has ended, whatever happens to the pipes.
 +    keep: Mutex<Vec<Arc<TempFile>>>,
 +}
 +
@@ -3464,17 +3606,26 @@ index 0000000..b1b8e38
 +        let Some(launch) = self.launch.lock().unwrap().take() else { return Ok(()) };
 +        let shared = self.clone();
 +        let spawned = crate::thread::Builder::new().name("std-process".to_string()).spawn(move || {
-+            let result = run(launch);
-+            *shared.done.lock().unwrap() = Some(result);
-+            shared.ended.notify_all();
++            shared.end(run(launch));
 +        });
 +        match spawned {
 +            Ok(handle) => {
 +                drop(handle);
 +                Ok(())
 +            }
-+            Err(e) => Err(e),
++            Err(e) => {
++                // Nobody else will: a later `wait` gets the error (ERROR_NO_FREE_STORE) too.
++                self.end(Err(1000 + 103));
++                Err(e)
++            }
 +        }
++    }
++
++    fn end(&self, result: Result<i32, i32>) {
++        *self.done.lock().unwrap() = Some(result);
++        self.ended.notify_all();
++        let files = crate::mem::take(&mut *self.keep.lock().unwrap());
++        drop(files);
 +    }
 +
 +    fn finished(&self) -> Option<Result<i32, i32>> {
@@ -3559,7 +3710,8 @@ index 0000000..b1b8e38
 +        if let Some(status) = self.status {
 +            return Ok(status);
 +        }
-+        self.shared.start()?;
++        // A child with a pipe as its input starts when that is closed. `Child::wait` has closed its own; when
++        // the program has taken it, its input is complete only when the program drops it.
 +        let status = status_of(self.shared.wait())?;
 +        self.status = Some(status);
 +        Ok(status)
@@ -3803,7 +3955,7 @@ index 0000000..b1b8e38
 +    }
 +}
 diff --git a/library/std/src/sys/process/mod.rs b/library/std/src/sys/process/mod.rs
-index e0d52a6..6ab5683 100644
+index e0d52a6c5..6ab5683a1 100644
 --- a/library/std/src/sys/process/mod.rs
 +++ b/library/std/src/sys/process/mod.rs
 @@ -15,6 +15,10 @@ cfg_select! {
@@ -3975,7 +4127,7 @@ index 000000000..758802b56
 +    __ami_rust_random_source.store(source, Ordering::Relaxed);
 +}
 diff --git a/library/std/src/sys/random/mod.rs b/library/std/src/sys/random/mod.rs
-index bc3dd50..2e71bbf 100644
+index bc3dd5017..2e71bbfb3 100644
 --- a/library/std/src/sys/random/mod.rs
 +++ b/library/std/src/sys/random/mod.rs
 @@ -28,6 +28,10 @@ cfg_select! {
@@ -3991,7 +4143,7 @@ index bc3dd50..2e71bbf 100644
          pub use getentropy::fill_bytes;
 diff --git a/library/std/src/sys/stdio/aros.rs b/library/std/src/sys/stdio/aros.rs
 new file mode 100644
-index 0000000..1e176be
+index 000000000..1e176be31
 --- /dev/null
 +++ b/library/std/src/sys/stdio/aros.rs
 @@ -0,0 +1,95 @@
@@ -4091,7 +4243,7 @@ index 0000000..1e176be
 +    Some(Stderr::new())
 +}
 diff --git a/library/std/src/sys/stdio/mod.rs b/library/std/src/sys/stdio/mod.rs
-index 86d0f3f..1e41a6b 100644
+index 86d0f3fe4..1e41a6bbc 100644
 --- a/library/std/src/sys/stdio/mod.rs
 +++ b/library/std/src/sys/stdio/mod.rs
 @@ -37,6 +37,10 @@ cfg_select! {
@@ -4106,7 +4258,7 @@ index 86d0f3f..1e41a6b 100644
          mod xous;
          pub use xous::*;
 diff --git a/library/std/src/sys/sync/condvar/mod.rs b/library/std/src/sys/sync/condvar/mod.rs
-index 615781e..f26e594 100644
+index 615781ea9..f26e594e1 100644
 --- a/library/std/src/sys/sync/condvar/mod.rs
 +++ b/library/std/src/sys/sync/condvar/mod.rs
 @@ -10,6 +10,7 @@ cfg_select! {
@@ -4119,7 +4271,7 @@ index 615781e..f26e594 100644
          mod futex;
 diff --git a/library/std/src/sys/sync/futex/aros.rs b/library/std/src/sys/sync/futex/aros.rs
 new file mode 100644
-index 0000000..dfc72f1
+index 000000000..dfc72f147
 --- /dev/null
 +++ b/library/std/src/sys/sync/futex/aros.rs
 @@ -0,0 +1,46 @@
@@ -4170,7 +4322,7 @@ index 0000000..dfc72f1
 +    unsafe { sdk_futex_wake(futex.as_ptr(), i32::MAX) };
 +}
 diff --git a/library/std/src/sys/sync/futex/mod.rs b/library/std/src/sys/sync/futex/mod.rs
-index 0edb46c..975ba98 100644
+index 0edb46cc1..975ba98b3 100644
 --- a/library/std/src/sys/sync/futex/mod.rs
 +++ b/library/std/src/sys/sync/futex/mod.rs
 @@ -19,6 +19,10 @@ cfg_select! {
@@ -4185,7 +4337,7 @@ index 0edb46c..975ba98 100644
      // wasi-libc builds. For now that means it's only required on wasip3 (which
      // requires a newer wasi-libc anyway). In the future this'll probably switch to
 diff --git a/library/std/src/sys/sync/mutex/mod.rs b/library/std/src/sys/sync/mutex/mod.rs
-index 895ab9c..89cf2d9 100644
+index 895ab9c89..89cf2d9db 100644
 --- a/library/std/src/sys/sync/mutex/mod.rs
 +++ b/library/std/src/sys/sync/mutex/mod.rs
 @@ -9,6 +9,7 @@ cfg_select! {
@@ -4197,7 +4349,7 @@ index 895ab9c..89cf2d9 100644
      ) => {
          mod futex;
 diff --git a/library/std/src/sys/sync/once/mod.rs b/library/std/src/sys/sync/once/mod.rs
-index eee7edf..252c8f0 100644
+index eee7edf85..252c8f036 100644
 --- a/library/std/src/sys/sync/once/mod.rs
 +++ b/library/std/src/sys/sync/once/mod.rs
 @@ -19,6 +19,7 @@ cfg_select! {
@@ -4209,7 +4361,7 @@ index eee7edf..252c8f0 100644
      ) => {
          mod futex;
 diff --git a/library/std/src/sys/sync/rwlock/mod.rs b/library/std/src/sys/sync/rwlock/mod.rs
-index 9991f29..79734c1 100644
+index 9991f290e..79734c1fa 100644
 --- a/library/std/src/sys/sync/rwlock/mod.rs
 +++ b/library/std/src/sys/sync/rwlock/mod.rs
 @@ -9,6 +9,7 @@ cfg_select! {
@@ -4221,7 +4373,7 @@ index 9991f29..79734c1 100644
          all(target_os = "wasi", target_env = "p3"),
      ) => {
 diff --git a/library/std/src/sys/sync/thread_parking/mod.rs b/library/std/src/sys/sync/thread_parking/mod.rs
-index f1385ef..e3005b2 100644
+index f1385ef7b..e3005b227 100644
 --- a/library/std/src/sys/sync/thread_parking/mod.rs
 +++ b/library/std/src/sys/sync/thread_parking/mod.rs
 @@ -10,6 +10,7 @@ cfg_select! {
@@ -4234,13 +4386,13 @@ index f1385ef..e3005b2 100644
          mod futex;
 diff --git a/library/std/src/sys/thread/aros.rs b/library/std/src/sys/thread/aros.rs
 new file mode 100644
-index 0000000..2cbee63
+index 000000000..be3d3baab
 --- /dev/null
 +++ b/library/std/src/sys/thread/aros.rs
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,129 @@
 +//! Threads on AROS. A thread is a DOS process, started and ended by the native bridge
 +//! (`sdk_thread_spawn`, `sdk_thread_join`); see `sdk.c` for how a program ends while threads run.
-+//! Sleeping is `nanosleep` of the C library, which waits on timer.device.
++//! Sleeping is a wait of the bridge that nobody wakes, so that it ends when the program does.
 +//!
 +//! Differences from Unix, because every DOS process has its own: the current directory
 +//! (`env::set_current_dir`) and the local DOS variables (`env::set_var`) of a thread are its own; a new
@@ -4249,8 +4401,9 @@ index 0000000..2cbee63
 +use crate::ffi::{CStr, c_char, c_int, c_void};
 +use crate::io;
 +use crate::num::NonZero;
++use crate::sync::atomic::Atomic;
 +use crate::thread::ThreadInit;
-+use crate::time::Duration;
++use crate::time::{Duration, Instant};
 +
 +/// The stack of a thread when the program asks for none. DOS processes usually get far less; Rust
 +/// code needs more. `RUST_MIN_STACK` and `Builder::stack_size` choose another.
@@ -4346,48 +4499,28 @@ index 0000000..2cbee63
 +    // The name is given to the DOS process when it is made (`Thread::new`).
 +}
 +
-+/// `EINTR` in the numbering of the AROS C library (NetBSD's).
-+const EINTR: i32 = 4;
-+
-+/// The C `struct timespec` of AROS: a 32-bit `time_t` and a 64-bit `long`.
-+#[repr(C)]
-+struct CTimespec {
-+    tv_sec: i32,
-+    tv_nsec: i64,
-+}
-+
-+unsafe extern "C" {
-+    fn nanosleep(request: *const CTimespec, remaining: *mut CTimespec) -> i32;
-+}
-+
 +pub fn sleep(dur: Duration) {
-+    let mut remaining = dur;
-+    while !remaining.is_zero() {
-+        // `time_t` is 32 bits, so a longer sleep is made of several calls.
-+        let secs = remaining.as_secs().min(i32::MAX as u64);
-+        let nanos = if remaining.as_secs() > secs { 0 } else { remaining.subsec_nanos() };
-+        let request = CTimespec { tv_sec: secs as i32, tv_nsec: nanos as i64 };
-+        let mut left = CTimespec { tv_sec: 0, tv_nsec: 0 };
-+        // SAFETY: both point to valid `timespec` values.
-+        let result = unsafe { nanosleep(&request, &mut left) };
-+        let asked = Duration::new(secs, nanos);
-+        if result == 0 {
-+            remaining -= asked;
-+        } else if crate::io::Error::last_os_error().raw_os_error() == Some(EINTR) {
-+            // Interrupted, for example by a break: sleep for what is left.
-+            let unslept = Duration::new(
-+                left.tv_sec.max(0) as u64,
-+                (left.tv_nsec.clamp(0, 999_999_999)) as u32,
-+            );
-+            remaining = (remaining - asked) + unslept.min(asked);
-+        } else {
-+            break;
-+        }
++    // `nanosleep` of the C library cannot be ended early: a thread that sleeps for an hour would keep the
++    // program from ending for an hour.
++    unsafe extern "C" {
++        /// Waits while the value at `address` is `expected`, at most for the timeout in microseconds.
++        fn sdk_futex_wait(address: *mut u32, expected: u32, timeout_us: i64) -> i32;
++    }
++    let started = Instant::now();
++    let never_woken = Atomic::<u32>::new(0);
++    while let Some(left) = dur.checked_sub(started.elapsed())
++        && !left.is_zero()
++    {
++        crate::sys::pal::safe_point();
++        // Rounded up: the timer counts microseconds.
++        let left = i64::try_from(left.as_nanos().div_ceil(1000)).unwrap_or(i64::MAX);
++        // SAFETY: the address is that of a live atomic for the whole call.
++        unsafe { sdk_futex_wait(never_woken.as_ptr(), 0, left) };
 +    }
 +    crate::sys::pal::safe_point();
 +}
 diff --git a/library/std/src/sys/thread/mod.rs b/library/std/src/sys/thread/mod.rs
-index dfbfc2b..8c08976 100644
+index dfbfc2bc8..8c089763e 100644
 --- a/library/std/src/sys/thread/mod.rs
 +++ b/library/std/src/sys/thread/mod.rs
 @@ -41,6 +41,13 @@ cfg_select! {
@@ -4406,7 +4539,7 @@ index dfbfc2b..8c08976 100644
          pub use uefi::{available_parallelism, sleep};
 diff --git a/library/std/src/sys/thread_local/key/aros.rs b/library/std/src/sys/thread_local/key/aros.rs
 new file mode 100644
-index 0000000..d7ea314
+index 000000000..d7ea314f5
 --- /dev/null
 +++ b/library/std/src/sys/thread_local/key/aros.rs
 @@ -0,0 +1,103 @@
@@ -4514,7 +4647,7 @@ index 0000000..d7ea314
 +    }
 +}
 diff --git a/library/std/src/sys/thread_local/mod.rs b/library/std/src/sys/thread_local/mod.rs
-index 809ef5c..5259eca 100644
+index 809ef5cfe..5259ecaf2 100644
 --- a/library/std/src/sys/thread_local/mod.rs
 +++ b/library/std/src/sys/thread_local/mod.rs
 @@ -111,7 +111,7 @@ pub(crate) mod guard {
@@ -4554,7 +4687,7 @@ index 809ef5c..5259eca 100644
              #[cfg(test)]
 diff --git a/library/std/src/sys/time/aros.rs b/library/std/src/sys/time/aros.rs
 new file mode 100644
-index 0000000..85987ff
+index 000000000..85987ff39
 --- /dev/null
 +++ b/library/std/src/sys/time/aros.rs
 @@ -0,0 +1,171 @@
@@ -4730,7 +4863,7 @@ index 0000000..85987ff
 +    }
 +}
 diff --git a/library/std/src/sys/time/mod.rs b/library/std/src/sys/time/mod.rs
-index 179c968..dbc17a7 100644
+index 179c968ee..dbc17a79e 100644
 --- a/library/std/src/sys/time/mod.rs
 +++ b/library/std/src/sys/time/mod.rs
 @@ -1,4 +1,8 @@

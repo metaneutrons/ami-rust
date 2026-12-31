@@ -18,11 +18,11 @@ subsystem on the `unsupported` fallback:
 | `sys/alloc` | New `aros.rs` on `malloc`, `calloc`, `realloc`, `free` and `posix_memalign` |
 | `sys/io/error` | New `aros.rs`: `errno` and `set_errno` through the C library accessor, NetBSD errno table, `strerror`; and the DOS errors that the C library reports as `1000 + code` get their own kinds and texts |
 | `sys/random` | New `aros.rs`: `getentropy` on ABI-v1; on ABI-v11 (which has none) the weak clock and address mixing with `RDRAND` mixed in when the CPU is x86-64 and has it. It also exports `__ami_rust_random_source`, which a test reads to see which source was used |
-| `sys/pal` | New `aros`: `abort_internal` enters the native fatal path (`sdk_fatal`), which ends the program with return code 20; this also covers every panic under `panic = "abort"`. It also defines `rust_sdk_main`, which the native `main` calls and which runs the entry of a `fn main` program (see `examples/std-runtime/README.md`). It also has `without_requesters`, which switches DOS requesters off around path calls through the bridge function `sdk_proc_window_set`. Whether it does so is a flag that a program sets through `std::os::aros::fs`. Also `safe_point` (a thread ends there, the main task ends the program, when the program is ending) and `ClibLock`, under which `std` calls the C library and reads `errno` once a thread exists |
+| `sys/pal` | New `aros`: `abort_internal` enters the native fatal path (`sdk_fatal`), which ends the program with return code 20; this also covers every panic under `panic = "abort"`. It also defines `rust_sdk_main`, which the native `main` calls and which runs the entry of a `fn main` program (see `examples/std-runtime/README.md`). It also has `without_requesters`, which switches DOS requesters off around path calls through the bridge function `sdk_proc_window_set`. Whether it does so is a flag that a program sets through `std::os::aros::fs`. Also `safe_point` (a thread ends there, the main task ends the program, when the program is ending; not while the caller holds the lock) and `ClibLock`, under which `std` calls the C library and reads `errno` once a thread exists |
 | `os/aros` | New `std::os::aros::fs`, behind the unstable feature `aros_ext`: `requesters`, `set_requesters` and `with_requesters`, which let a program turn DOS requesters back on for `std::fs`, at any time |
 | `sys/time` | New `aros.rs`: `Instant` on `CLOCK_MONOTONIC` and `SystemTime` on `CLOCK_REALTIME`, with the 32-bit `time_t` read as unsigned so that `SystemTime` is correct until 2106; the same reading is used for file dates |
-| `sys/thread` | New `aros.rs`: threads as DOS processes through the bridge (`sdk_thread_spawn`, `sdk_thread_join`, detach), `yield_now`, a default stack of 256 KiB, `available_parallelism` of 1, and `thread::sleep` on `nanosleep`; every wait is a safe point (see `sys/pal`) |
-| `sys/fs` | New `aros.rs`: `File` and `OpenOptions` on the descriptors of the C library (open, read, write, seek, truncate, duplicate, sync), metadata (`stat64`, `lstat64`, `fstat64`), permissions (read-only through `chmod`), setting the date (through the bridge function `sdk_set_file_date`), `read_dir`, `create_dir`, `remove_dir`, `remove_file`, `rename` (never with an existing destination in the C library), `canonicalize` (through the bridge function `sdk_path_name`), and `copy`, `exists` and `remove_dir_all` from the common code. Links and locks stay unsupported. Works around the behaviours of the C library listed in `examples/std-fs/README.md` |
+| `sys/thread` | New `aros.rs`: threads as DOS processes through the bridge (`sdk_thread_spawn`, `sdk_thread_join`, detach), `yield_now`, a default stack of 256 KiB, `available_parallelism` of 1, and `thread::sleep` on the bridge's futex, so that a sleeping thread ends with the program; every wait is a safe point (see `sys/pal`) |
+| `sys/fs` | New `aros.rs`: `File` and `OpenOptions` on the descriptors of the C library (open, read, write, seek, truncate, duplicate, sync), metadata (`stat64`, `lstat64`, `fstat64`), permissions (read-only through `chmod`), setting the date (through the bridge function `sdk_set_file_date`), `read_dir`, `create_dir`, `remove_dir`, `remove_file`, `rename` (never with an existing destination in the C library), `canonicalize` (through the bridge function `sdk_path_name`), the current name of an open file (`sdk_fd_name`) and the check for a soft link on ABI-v11 (`sdk_path_is_softlink`), and `copy`, `exists` and `remove_dir_all` from the common code. Links and locks stay unsupported. Works around the behaviours of the C library listed in `examples/std-fs/README.md` |
 | `sys/path` | New `aros.rs`: the volume with its colon is the prefix of a path (`Prefix::DeviceNS`), a path with a volume is absolute, `path::absolute` resolves a leading `:` and leading slashes; and `to_dos_path`, which resolves `.` and `..` before a path goes to the C library |
 | `sys/paths` | New `aros.rs`: `getcwd` and `chdir` (refuses a file), `temp_dir` is `T:`, path lists separated by `;`, `home_dir` is `None`, `current_exe` unsupported |
 | `path.rs` | Two lines under `cfg!(target_os = "aros")`: the length of a `DeviceNS` prefix is the volume name itself, and it is followed directly by the path like a Windows drive, so `join` adds no slash after `RAM:` |
@@ -45,7 +45,7 @@ set -eu
 repo=$(pwd -P)
 work=$(mktemp -d)
 cp -R "$(rustc +0.2.0 --print sysroot)/lib/rustlib/src/rust" "$work/rust"
-echo "1502073835c586361b70a108a9aa91a4c0ca3c184d1f8b71ff378e18b34c56c7  host/std-aros/std-aros.patch" | shasum -a 256 -c
+echo "dff6793dd9cbea9b4ece32190f1a65b0ad7d6aa903590908d0cd35256cde905b  host/std-aros/std-aros.patch" | shasum -a 256 -c
 patch -p1 -d "$work/rust" < host/std-aros/std-aros.patch
 ```
 
@@ -89,6 +89,6 @@ Whenever the patch changes, the digests in the contract, the target library pins
 
 ## Limits
 
-`std` on this patch supports threads, time, the file system, paths, random numbers, the environment and arguments, and
-stdio; networking and processes are the `unsupported` fallback. The supported surface and its limits per ABI are in
+`std` on this patch supports threads, time, the file system, paths, random numbers, the environment and arguments,
+stdio, child programs and networking. The supported surface and its limits per ABI are in
 `docs/plans/std-m3-findings.md`, `docs/plans/std-m4-findings.md` and the test programs' READMEs.

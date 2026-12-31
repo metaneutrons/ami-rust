@@ -329,6 +329,30 @@ fn main() -> ExitCode {
             println!("INFO next free slot {s}");
             unsafe { sdk_tls_free(s) };
         }
+        "bounds" => {
+            // A wait that is longer than the timer can count does not end at once.
+            let pair = Arc::new((Mutex::new(false), Condvar::new()));
+            let other = pair.clone();
+            let h = thread::spawn(move || { thread::sleep(Duration::from_millis(400)); *other.0.lock().unwrap() = true; other.1.notify_all(); });
+            let started = Instant::now();
+            let (g, r) = pair.1.wait_timeout_while(pair.0.lock().unwrap(), Duration::MAX, |done| !*done).unwrap();
+            t.check("wait_timeout(Duration::MAX)", *g && !r.timed_out(), format!("timed out {} after {:?}", r.timed_out(), started.elapsed()));
+            drop(g);
+            h.join().unwrap();
+            let (tx, rx) = mpsc::channel();
+            let h = thread::spawn(move || { thread::sleep(Duration::from_millis(400)); tx.send(1).unwrap(); });
+            let r = rx.recv_timeout(Duration::from_secs(1 << 33));
+            t.check("recv_timeout of 2^33 seconds", r == Ok(1), format!("{r:?}"));
+            h.join().unwrap();
+            for size in [1usize << 31, 4 << 30, 1 << 40] {
+                let r = thread::Builder::new().stack_size(size).spawn(|| ());
+                t.check(&format!("a stack of {size} bytes is refused"), r.is_err(), String::new());
+                if let Ok(h) = r { h.join().unwrap(); }
+            }
+            let layout = std::alloc::Layout::from_size_align(8, 1 << 40).unwrap();
+            let q = unsafe { std::alloc::alloc(layout) };
+            t.check("an alignment of 2^40 is refused", q.is_null(), format!("{q:?}"));
+        }
         // How the program ends. These print, then end in their own way; the expected return code is in README.md.
         "end-main-waiting" => {
             let (_tx, rx) = mpsc::channel::<u32>();
@@ -373,7 +397,59 @@ fn main() -> ExitCode {
             thread::sleep(Duration::from_millis(50));
             panic!("a panic in the main thread");
         }
-        _ => println!("modes: spawn memory mutex condvar rwlock once park channel tls errors process yield limit end-main-waiting end-main-busy end-thread-exit end-thread-exit-join end-thread-panic end-main-panic"),
+        "end-negative" => {
+            thread::spawn(|| { thread::sleep(Duration::from_millis(100)); std::process::exit(-1); });
+            let (_tx, rx) = mpsc::channel::<u32>();
+            let _ = rx.recv();
+            println!("RESULT threads recv returned FAIL");
+        }
+        "end-sleeping" => {
+            thread::spawn(|| { thread::sleep(Duration::from_secs(3600)); println!("RESULT threads the sleep returned FAIL"); });
+            thread::sleep(Duration::from_millis(200));
+            println!("RESULT threads main returns while a thread sleeps for an hour ok");
+            return ExitCode::SUCCESS;
+        }
+        "end-files" => {
+            // Threads are in the middle of file operations when the program ends.
+            for n in 0..2 { fs::write(p(&format!("e{n}")), b"content").unwrap(); }
+            for n in 0..2 { thread::spawn(move || loop { let _ = fs::copy(p(&format!("e{n}")), p(&format!("f{n}"))); let _ = fs::rename(p(&format!("f{n}")), p(&format!("e{n}"))); }); }
+            for _ in 0..3 { thread::spawn(|| loop { let _ = fs::metadata(p("e0")); }); }
+            thread::sleep(Duration::from_millis(700));
+            println!("RESULT threads main returns while threads use files ok");
+            return ExitCode::SUCCESS;
+        }
+        "end-files-check" => {
+            // Run after `end-files`: a rename that had begun was finished.
+            for n in 0..2 { t.check(&format!("e{n} is there"), fs::read(p(&format!("e{n}"))).is_ok_and(|c| c == b"content"), format!("{:?}", fs::read(p(&format!("e{n}"))).map(|c| c.len()).map_err(|e| e.kind()))); }
+            let left: Vec<_> = fs::read_dir(BASE).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name()).filter(|n| n.to_string_lossy().contains("ami-rust-rename")).collect();
+            t.check("no temporary name is left", left.is_empty(), format!("{left:?}"));
+        }
+        "end-scope" => {
+            // A thread that ends early keeps its stack until the threads that borrow from it have ended.
+            thread::spawn(|| {
+                let mut lent = [0x11u8; 4096];
+                let view = &mut lent;
+                thread::scope(|s| {
+                    s.spawn(move || {
+                        let started = Instant::now();
+                        let mut sound = true;
+                        while started.elapsed() < Duration::from_millis(2500) { sound &= view.iter().all(|&b| std::hint::black_box(b) == 0x11); }
+                        println!("RESULT threads memory lent by an ended thread stays {}", if sound { "ok" } else { "FAIL" });
+                    });
+                    s.spawn(|| { thread::sleep(Duration::from_millis(300)); std::process::exit(6) });
+                });
+            });
+            // takes and overwrites whatever memory becomes free
+            thread::spawn(|| {
+                let started = Instant::now();
+                while started.elapsed() < Duration::from_millis(2500) {
+                    let blocks: Vec<Vec<u8>> = (0..12).map(|_| vec![0xAAu8; 64 * 1024]).collect();
+                    std::hint::black_box(&blocks);
+                }
+            });
+            loop { thread::park(); }
+        }
+        _ => println!("modes: spawn memory mutex condvar rwlock once park channel tls errors process yield limit end-main-waiting end-main-busy end-thread-exit end-thread-exit-join end-thread-panic end-main-panic bounds end-negative end-sleeping end-files end-files-check end-scope"),
     }
     println!("RESULT threads summary {} of {} checks passed", t.total - t.failed, t.total);
     if t.failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(3) }

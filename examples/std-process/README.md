@@ -19,9 +19,14 @@ that did not hold: the shell ends a quoted word at an escaped quote (`*"`) when 
 `"quote*"inside" "semi;colon"` lost everything after the semicolon, and a `>` in an argument would have been
 a redirection. Without the shell every argument arrives as it was given.
 
+DOS puts the arguments into the buffer of the program's input, where `ReadArgs` looks for them. A child that inherits the
+input therefore gets a file handle of its own on the same open file; otherwise several children at once would find each
+other's arguments. The inherited streams are those of the main task, also for a child that a thread starts: the streams of a
+thread are its own, on `NIL:`, and are closed with it. `PROGDIR:` of the child is the directory of its program.
+
 ## Modes and results
 
-All 11 modes with checks pass on both ABIs: 62 checks on each.
+All 15 modes with checks pass on both ABIs, and on AArch64 (ABI-v1): 80 checks on each.
 
 | Mode | Checks | What it covers |
 | --- | --- | --- |
@@ -36,6 +41,10 @@ All 11 modes with checks pass on both ABIs: 62 checks on each.
 | `wait` | 9 | `spawn` returns while the child runs, `try_wait` while it runs, `kill` is `Unsupported`, `wait` returns after the child, twice, `id` differs |
 | `concurrent` | 5 | three threads each run a child; three children at once: each waits until all three have arrived, and one alone waits in vain |
 | `lookup` | 5 | a program in `C:` by its name, in another case, by its full path, in the child's directory, by a relative path |
+| `threadio` | 2 | the child of a thread writes to the program's output (the run looks for its line), also after the thread has ended |
+| `stdinargs` | 3 | up to 24 children at once that inherit the input get their own arguments, also long ones |
+| `openinput` | 2 | `wait` does not start a child before its input is complete |
+| `again` | 10 | a command started twice has its pipes both times; `.` and `..` in the path of a program; `PROGDIR:`; a carriage return in an argument; dropped pipes leave no file in `T:`; the input of a child as an output and a nul byte in a variable are refused |
 | `end-child-running` | | the parent returns while a child sleeps for a second; the program ends after it |
 
 ## Differences between the ABIs

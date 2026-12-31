@@ -40,6 +40,8 @@ next to `C`. Without them it reports that it cannot read its configuration and m
 | `limit` | 6 or 8 | up to 100 sockets held at once: each keeps its own port and gets its own data. On ABI-v11 the 33rd fails with error 24, `accept` too, and a place is free again after a close |
 | `clones` | 8 | `try_clone` of a listener, a stream and a UDP socket: one socket, shared timeouts, open until the last handle is dropped |
 | `shared` | 6 | ABI-v1 only. Four threads accept on one listener, and the streams go to another thread; sockets outlive the thread that made them; one thread reads while another writes; each thread gets the error of its own call; lookups in four threads; a drop in another thread closes at once |
+| `bounds` | 10 | a timeout of zero is refused; a socket that does not block does not wait for its timeout; timeouts of three years, 2^32 seconds and `Duration::MAX`; a write that the other side does not take ends with its timeout |
+| `break` | 1 | a Ctrl-C (sent with `C:Break`) ends one waiting `recv` with `Interrupted`, and the next one waits for its datagram |
 | `exit` | 1 | the program ends with its return code although two threads wait on sockets |
 
 `threads` takes the number of pairs as a second argument (4 if it is missing). It prints `INFO` lines with the time of

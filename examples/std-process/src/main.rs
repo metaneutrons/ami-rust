@@ -99,6 +99,15 @@ fn main() -> ExitCode {
             println!("READ {} bytes: {}", s.len(), s.trim_end());
             return ExitCode::SUCCESS;
         }
+        "child-late" => {
+            thread::sleep(Duration::from_millis(args[2].parse().unwrap()));
+            println!("INFO written late by a child");
+            return ExitCode::SUCCESS;
+        }
+        "child-cat" => {
+            println!("{}", fs::read_to_string(&args[2]).unwrap_or_else(|e| format!("{:?}", e.kind())));
+            return ExitCode::SUCCESS;
+        }
         "child-both" => {
             println!("to-stdout");
             eprintln!("to-stderr");
@@ -363,7 +372,97 @@ fn main() -> ExitCode {
             t.is("a relative path", o.map(|s| s.code()).ok(), Some(Some(4)));
             let _ = fs::remove_dir_all(format!("{BASE}bin"));
         }
-        _ => println!("modes: basic memory exitcodes args cwd env stdio notfound wait concurrent end-child-running lookup"),
+        "threadio" => {
+            // The child of a thread writes where the program writes, also when the thread has ended.
+            let s = thread::spawn(|| Command::new("Echo").arg("INFO written by the child of a thread").status()).join().unwrap();
+            t.is("a child started in a thread", s.map(|s| s.code()).ok(), Some(Some(0)));
+            thread::spawn(|| drop(child(&["child-late", "700"]).spawn().unwrap())).join().unwrap();
+            let blocks: Vec<Vec<u8>> = (0..64).map(|n| vec![n as u8; 600]).collect();
+            thread::sleep(Duration::from_millis(1500));
+            t.check("the memory is sound", blocks.iter().enumerate().all(|(i, b)| b.iter().all(|&x| x == i as u8)), String::new());
+        }
+        "stdinargs" => {
+            // DOS programs read their arguments from their input. Children that inherit it get their own.
+            let mut wrong = 0;
+            for round in 0..20 {
+                let ps: Vec<_> = (0..4).map(|n| {
+                    let word = format!("word-{round}-{n}");
+                    let p = Command::new("Echo").arg(&word).stdin(Stdio::inherit()).stdout(Stdio::piped()).spawn().unwrap();
+                    (word, p)
+                }).collect();
+                for (word, p) in ps {
+                    let got = text(&p.wait_with_output().unwrap().stdout);
+                    if got != format!("{word}\n") {
+                        wrong += 1;
+                        if wrong < 4 { println!("INFO wanted {word:?}, got {got:?}"); }
+                    }
+                }
+            }
+            t.is("every child gets its own arguments", wrong, 0);
+            // long ones move the buffer of the input; ReadArgs() takes no more than 256 characters
+            let long = "x".repeat(230);
+            let ps: Vec<_> = (0..6).map(|n| Command::new("Echo").arg(format!("{n}{long}")).stdin(Stdio::inherit()).stdout(Stdio::piped()).spawn().unwrap()).collect();
+            let right = ps.into_iter().enumerate().filter(|(n, _)| *n < 6).map(|(n, p)| text(&p.wait_with_output().unwrap().stdout) == format!("{n}{long}\n")).filter(|x| *x).count();
+            t.is("long arguments too", right, 6);
+            // many at once, so that several are made before the first one reads
+            let mut wrong = 0;
+            for round in 0..4 {
+                let ps: Vec<_> = (0..24).map(|n| Command::new("Echo").arg(format!("many-{round}-{n}")).stdin(Stdio::inherit()).stdout(Stdio::piped()).spawn().unwrap()).collect();
+                for (n, p) in ps.into_iter().enumerate() {
+                    let got = text(&p.wait_with_output().unwrap().stdout);
+                    if got != format!("many-{round}-{n}\n") {
+                        wrong += 1;
+                        if wrong < 4 { println!("INFO wanted many-{round}-{n}, got {got:?}"); }
+                    }
+                }
+            }
+            t.is("24 children at once", wrong, 0);
+        }
+        "openinput" => {
+            // `wait` does not start the child before its input is complete.
+            let mut p = child(&["child-stdin"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+            let mut i = p.stdin.take().unwrap();
+            let writer = thread::spawn(move || { for _ in 0..5 { i.write_all(b"0123456789").unwrap(); thread::sleep(Duration::from_millis(100)); } });
+            let code = p.wait().map(|s| s.code());
+            writer.join().unwrap();
+            let mut out = String::new();
+            p.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+            t.is("the child ends well", code.ok(), Some(Some(0)));
+            t.check("the child gets the whole input", out.starts_with("READ 50 bytes"), format!("{out:?}"));
+        }
+        "again" => {
+            let mut c = child(&["child-args", "a"]);
+            c.stdout(Stdio::piped());
+            let first = c.spawn().unwrap().wait_with_output().map(|o| text(&o.stdout)).ok();
+            let second = c.spawn().unwrap();
+            t.check("the second run of a command has its pipe too", second.stdout.is_some(), String::new());
+            t.is("and the same output", second.wait_with_output().map(|o| text(&o.stdout)).ok(), first);
+            let _ = fs::create_dir_all(format!("{BASE}bin"));
+            fs::copy(me(), format!("{BASE}bin/mine")).unwrap();
+            fs::write(format!("{BASE}bin/note"), b"beside the program").unwrap();
+            for name in ["./bin/mine", "bin/../bin/mine", "RAM:ami-rust-m1/bin/./mine"] {
+                let r = Command::new(name).args(["child-exit", "4"]).status();
+                t.check(&format!("the program {name}"), r.as_ref().is_ok_and(|s| s.code() == Some(4)), format!("{r:?}"));
+            }
+            let o = Command::new("bin/mine").args(["child-cat", "PROGDIR:note"]).output().unwrap();
+            t.is("PROGDIR: of a child is its own directory", text(&o.stdout), "beside the program\n".to_string());
+            let _ = fs::remove_dir_all(format!("{BASE}bin"));
+            let o = child(&["child-args", "a\rb"]).output().unwrap();
+            t.is("a carriage return in an argument", text(&o.stdout), "ARG0=\"a\\rb\"\nCOUNT=1\n".to_string());
+            let left = || fs::read_dir("T:").unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("ami-rust-proc")).count();
+            let before = left();
+            for _ in 0..3 { drop(child(&["child-late", "100"]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap()); }
+            let started = Instant::now();
+            while left() != before && started.elapsed() < Duration::from_secs(20) { thread::sleep(Duration::from_millis(100)); }
+            t.is("dropped pipes leave no file in T:", left(), before);
+            let mut b = child(&["child-stdin"]).stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+            let r = child(&["child-both"]).stdout(b.stdin.take().unwrap()).stderr(Stdio::null()).spawn();
+            t.check("the input of a child as the output of another is refused", r.as_ref().is_err_and(|e| e.kind() == ErrorKind::Unsupported), format!("{:?}", r.map(drop)));
+            let _ = b.wait();
+            let r = child(&["child-env", "X"]).env("X", "a\0b").output();
+            t.check("a nul byte in a variable is refused", r.as_ref().is_err_and(|e| e.kind() == ErrorKind::InvalidInput), format!("{:?}", r.map(|o| text(&o.stdout))));
+        }
+        _ => println!("modes: basic memory exitcodes args cwd env stdio notfound wait concurrent end-child-running lookup threadio stdinargs openinput again"),
     }
     println!("RESULT process summary {} of {} checks passed", t.total - t.failed, t.total);
     if t.failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(3) }
