@@ -1,13 +1,13 @@
 ---
 title: Compatibility
-description: What ami-rust 0.5 supports and what is outside its boundary.
+description: What ami-rust 0.6 supports and what is outside its boundary.
 ---
 
-This page is the boundary of what ami-rust 0.5 supports. Anything not listed as supported is outside the release, even if it happens to work.
+This page is the boundary of what ami-rust 0.6 supports. Anything not listed as supported is outside the release, even if it happens to work.
 
 ## Supported
 
-| Area | Supported in 0.5 |
+| Area | Supported in 0.6 |
 | --- | --- |
 | Target system | PC x86-64 AROS, in two ABI profiles: `x86_64-unknown-aros-abi1` (ABI-v1) and `x86_64-unknown-aros-abi11` (ABI-v11). See [targets and ABIs](/targets-and-abis/). A third target, `aarch64-unknown-aros-abi1` for the Raspberry Pi, is **experimental**: the toolchain contains it, and it is tested only in QEMU. |
 | Development hosts | macOS 26 or 27 on Apple Silicon, Ubuntu 24.04 on x86-64, Ubuntu 24.04 on ARM64. |
@@ -19,9 +19,9 @@ This page is the boundary of what ami-rust 0.5 supports. Anything not listed as 
 
 Native host build scripts and procedural macros need the normal native prerequisites for your host: Xcode Command Line Tools on macOS, or a C compiler, binutils and libc development packages on Ubuntu.
 
-## Outside the 0.5 boundary
+## Outside the 0.6 boundary
 
-0.5 does not promise any of the following:
+0.6 does not promise any of the following:
 
 - in `std`: links, file locks, `env::current_exe`, `Child::kill` and `Command::env_clear`, which return `ErrorKind::Unsupported`; and the known issues that [Rust std](/std/#known-issues) lists;
 - a network stack: `std::net` needs AROSTCP, which the project neither ships nor starts, and traffic beyond the loopback interface, IPv6 and name servers is untested;
@@ -38,4 +38,4 @@ The safe APIs keep native registries that grow on demand (release 0.1.0 used fix
 
 ## Which release this describes
 
-The boundary above describes release 0.5.0. How this documentation relates to the release is explained in [releases and versions](/releases/).
+The boundary above describes release 0.6.0. How this documentation relates to the release is explained in [releases and versions](/releases/).

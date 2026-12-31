@@ -24,7 +24,7 @@ Release 0.2.0 and later print this explanation and the fix next to the refusal. 
 
 ```sh
 # one command
-CARGO_BUILD_RUSTC_WRAPPER= cargo +0.5.0 build --target x86_64-unknown-aros-abi11 --release
+CARGO_BUILD_RUSTC_WRAPPER= cargo +0.6.0 build --target x86_64-unknown-aros-abi11 --release
 ```
 
 ```toml
@@ -51,11 +51,11 @@ error: failed to run `rustc` to learn about target-specific information
 
 **Cause.** Cargo ran with a stable toolchain, not the ami-rust one.
 
-**Fix.** Select the toolchain explicitly with `cargo +0.5.0 …`, or pin it for the project with a `rust-toolchain.toml`:
+**Fix.** Select the toolchain explicitly with `cargo +0.6.0 …`, or pin it for the project with a `rust-toolchain.toml`:
 
 ```toml
 [toolchain]
-channel = "0.5.0"
+channel = "0.6.0"
 ```
 
 ### `RUST_TARGET_PATH must be unset or empty for the selected toolchain`
@@ -71,8 +71,8 @@ channel = "0.5.0"
 **Fix.** Fetch once, then build offline:
 
 ```sh
-cargo +0.5.0 fetch --locked
-cargo +0.5.0 build --target x86_64-unknown-aros-abi11 --release --locked --offline
+cargo +0.6.0 fetch --locked
+cargo +0.6.0 build --target x86_64-unknown-aros-abi11 --release --locked --offline
 ```
 
 ### `no global memory allocator found but one is required`
