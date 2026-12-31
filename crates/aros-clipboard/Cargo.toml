@@ -9,7 +9,7 @@ license.workspace = true
 readme = "README.md"
 
 [dependencies]
-aros = { version = "=0.5.0", path = "../aros" }
+aros = { version = "=0.6.0", path = "../aros" }
 
 [lints.rust]
 missing_docs = "deny"

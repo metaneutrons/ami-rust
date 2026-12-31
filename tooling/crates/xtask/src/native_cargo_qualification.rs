@@ -44,11 +44,11 @@ const VENDOR_SHA256: &str = "dea3c4d945f31406cdfe824581592a9253f1afcffe8423e8a1b
 const VENDOR_SOURCE_LOCKS: [(&str, &str); 2] = [
     (
         "Cargo.lock",
-        "4156cf1b92342750a4aace4418097ff4ea19a8dbc0089ec8ba53a146f1c613ab",
+        "6bb54627627ef4dc61486b5a3c247093c001c3f1b3c46a50c878feb976cd55d9",
     ),
     (
         "tooling/Cargo.lock",
-        "d5daf1a07ce7d105ed654ab9a79986423c22e7f27cdd21c3e7649ec55b431361",
+        "d9fcb012e35865c82ef4b6db07f5c6dd547ffcf8d2fb950273524e7c835f6901",
     ),
 ];
 const HOST_BOOTSTRAP_COMMIT: &str = "48a229ceaefd4985c50990b14116b6d856af0985";
