@@ -144,6 +144,8 @@ is reported in the `IoOutcome`, not as an `Err`.
 Names and values are byte strings. The protection bits follow DOS: the low four
 (delete, execute, write and read) are set when the action is *denied*. The
 `FIBB_HOLD` bit exists only on ABI-v1. `set_protection` replaces all of them.
+The comment and the functions that set or flush something or read the volume are
+available since 0.6.0.
 
 `flush_volume` reports what the file system answers. How much that covers is up
 to the file system, and a drive can have a cache of its own, so it is no
