@@ -2,6 +2,18 @@
 
 All notable changes to ami-rust will be documented here.
 
+## [0.6.0](https://github.com/metaneutrons/ami-rust/compare/v0.5.0...v0.6.0) (2026-12-31)
+
+
+### Features
+
+* **aros:** run on a stack of 128 KiB of its own and change file attributes ([#207](https://github.com/metaneutrons/ami-rust/issues/207)) ([0e9ad74](https://github.com/metaneutrons/ami-rust/commit/0e9ad741e66f2f5f28426b5e59a41a87ac0183ad))
+
+
+### Bug Fixes
+
+* **std:** correct the defects found in the review of the std patch ([#206](https://github.com/metaneutrons/ami-rust/issues/206)) ([96dcbe8](https://github.com/metaneutrons/ami-rust/commit/96dcbe8d8bc916c329a9eeb32d287855c7f467dc))
+
 ## [0.5.0](https://github.com/metaneutrons/ami-rust/compare/v0.4.0...v0.5.0) (2026-12-30)
 
 
