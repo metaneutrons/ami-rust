@@ -8,7 +8,7 @@ a toolchain that ships `std` (see `examples/std-runtime/README.md` for the build
 (`tools/native-matrix.mjs`) runs every mode on both ABIs; the set-up and expected result of each mode are in
 `tests/programs.json`.
 
-The run must create `RAM:ami-rust-m1` (`MakeDir`), start in it (`CD RAM:ami-rust-m1`) and use `Stack 131072`,
+The run must create `RAM:ami-rust-m1` (`MakeDir`) and start in it (`CD RAM:ami-rust-m1`),
 as the other `std` programs do.
 
 ## How a child is started

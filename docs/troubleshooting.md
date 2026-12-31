@@ -101,9 +101,9 @@ cargo +0.5.0 build --target x86_64-unknown-aros-abi11 --release --locked --offli
 
 ### A `std` program returns 10 or 20, or prints nothing
 
-**Cause.** 10 is an error returned from `main`, 20 is a panic, an abort, a failed allocation, or on ABI-v1 a stack that is not 128 KiB. A `std` program writes errors to standard error, which the AROS shell does not redirect.
+**Cause.** 10 is an error returned from `main`, 20 is a panic, an abort, a failed allocation, or a refused start. With a program built with 0.5.0 or earlier, that includes on ABI-v1 a stack that is not 128 KiB. A `std` program writes errors to standard error, which the AROS shell does not redirect.
 
-**Fix.** Set `Stack 131072` before starting it, and see the table of return codes under [Rust std](/std/#how-a-program-starts-and-ends).
+**Fix.** See the table of return codes under [Rust std](/std/#how-a-program-starts-and-ends). If the program was built with 0.5.0 or earlier, build it again or run `Stack 131072` before you start it.
 
 ### `unresolved import 'aros_mui::classes::Panel'` (or another MUI item)
 
@@ -118,7 +118,7 @@ cargo +0.5.0 build --target x86_64-unknown-aros-abi11 --release --locked --offli
 The native start-up refuses to run when one of its checks fails, and it prints nothing. Check, in order:
 
 1. **`exec.library` and `dos.library` versions.** `exec.library` must be version 51 and `dos.library` version 50. `Version exec.library` and `Version dos.library` report them. A different version usually means an AROS build that this release was not qualified against.
-2. **Stack size.** On ABI-v1 the stack must be exactly 128 KiB. Run `Stack 131072` in the shell before you start the program.
+2. **Stack size, for programs built with 0.5.0 or earlier.** On ABI-v1 their stack must be exactly 128 KiB. Build the program again with a later version, or run `Stack 131072` in the shell before you start it. Later versions take care of their stack themselves, and print a message if there is no memory for it.
 
 Return code 20 is also what `AppStatus::Fatal` and a panic produce. If your program does start, look for those too.
 

@@ -8,10 +8,13 @@ use core::{marker::PhantomData, mem};
 
 use super::{BytePath, Error, Operation, fresh_sys_error};
 use crate::Context;
-use aros_sys::{self as sys, SdkEntry};
+use aros_sys::{self as sys, SdkEntry, SdkVolume};
 
 /// Longest entry name in bytes (without a terminating NUL).
 pub const MAX_ENTRY_NAME_BYTES: usize = 107;
+
+/// Longest comment of an entry in bytes (without a terminating NUL).
+pub const MAX_COMMENT_BYTES: usize = 79;
 
 /// Date and time of an entry, in the units DOS stores them.
 ///
@@ -82,6 +85,14 @@ impl Entry {
     /// bit exists only on ABI-v1.
     pub const fn protection(&self) -> u32 {
         self.raw.protection
+    }
+
+    /// Returns the entry's comment as bytes, which need not be UTF-8; empty when it has none.
+    ///
+    /// [`set_comment`] changes it.
+    pub fn comment(&self) -> &[u8] {
+        let length = (self.raw.comment_length as usize).min(MAX_COMMENT_BYTES);
+        &self.raw.comment[..length]
     }
 
     /// Returns the last modification time.
@@ -305,6 +316,235 @@ pub fn rename(context: &Context, from: &BytePath, to: &BytePath) -> Result<(), E
         Ok(())
     } else {
         Err(Error::native(Operation::Rename, native_error))
+    }
+}
+
+/// Sets the DOS protection bits of the entry `path` names.
+///
+/// `bits` has the form [`Entry::protection`] returns: the low four bits
+/// (delete, execute, write and read) *deny* that action when set, the others
+/// allow or mark something when set. All bits are replaced, so read them first
+/// to change only one.
+///
+/// # Examples
+///
+/// ```ignore
+/// # use aros::{BytePath, metadata, set_protection};
+/// const SCRIPT: u32 = 1 << 6; // the `s` bit
+/// let path = BytePath::new(b"S:MyScript")?;
+/// let bits = metadata(context, &path)?.protection();
+/// set_protection(context, &path, bits | SCRIPT)?;
+/// ```
+///
+/// # Errors
+///
+/// Returns a native error if DOS refuses, for example for a missing entry or a
+/// write-protected volume. A file system without protection bits reports
+/// `ERROR_ACTION_NOT_KNOWN` (209) in the `native` field.
+pub fn set_protection(context: &Context, path: &BytePath, bits: u32) -> Result<(), Error> {
+    let mut native_error = fresh_sys_error();
+    let result =
+        unsafe { sys::sdk_set_protection(context.key(), path.as_ptr(), bits, &mut native_error) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(Error::native(Operation::SetProtection, native_error))
+    }
+}
+
+/// Sets the comment of the entry `path` names; an empty one removes it.
+///
+/// # Examples
+///
+/// ```ignore
+/// # use aros::{BytePath, set_comment};
+/// let path = BytePath::new(b"RAM:notes.txt")?;
+/// set_comment(context, &path, b"draft")?;
+/// ```
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::Limit`](crate::ErrorKind::Limit) for more than
+/// [`MAX_COMMENT_BYTES`] bytes and [`ErrorKind::Input`](crate::ErrorKind::Input)
+/// for a NUL byte, both without a native call. Returns a native error if DOS
+/// refuses; a file system without comments reports `ERROR_ACTION_NOT_KNOWN`
+/// (209) in the `native` field.
+pub fn set_comment(context: &Context, path: &BytePath, comment: &[u8]) -> Result<(), Error> {
+    if comment.len() > MAX_COMMENT_BYTES {
+        return Err(Error::limit(Operation::SetComment));
+    }
+    if comment.contains(&0) {
+        return Err(Error::input(Operation::SetComment));
+    }
+    let mut text = [0u8; MAX_COMMENT_BYTES + 1];
+    text[..comment.len()].copy_from_slice(comment);
+    let mut native_error = fresh_sys_error();
+    let result = unsafe {
+        sys::sdk_set_comment(
+            context.key(),
+            path.as_ptr(),
+            text.as_ptr(),
+            &mut native_error,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(Error::native(Operation::SetComment, native_error))
+    }
+}
+
+/// Sets the last modification time of the entry `path` names.
+///
+/// A file system may store the time more coarsely than in ticks. Close a file
+/// you have written first: closing it can set the time again.
+///
+/// # Examples
+///
+/// ```ignore
+/// # use aros::{BytePath, metadata, set_modified};
+/// let from = BytePath::new(b"RAM:a.txt")?;
+/// let to = BytePath::new(b"RAM:b.txt")?;
+/// set_modified(context, &to, metadata(context, &from)?.modified())?;
+/// ```
+///
+/// # Errors
+///
+/// Returns [`ErrorKind::Input`](crate::ErrorKind::Input) for negative days,
+/// 1440 or more minutes, or 3000 or more ticks. Returns a native error if DOS
+/// refuses; a file system without dates reports `ERROR_ACTION_NOT_KNOWN` (209)
+/// in the `native` field.
+pub fn set_modified(context: &Context, path: &BytePath, date: DateStamp) -> Result<(), Error> {
+    let mut native_error = fresh_sys_error();
+    let result = unsafe {
+        sys::sdk_set_modified(
+            context.key(),
+            path.as_ptr(),
+            date.days,
+            date.minutes,
+            date.ticks,
+            &mut native_error,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(Error::native(Operation::SetModified, native_error))
+    }
+}
+
+/// Size and state of a volume, as its file system reports them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VolumeInfo {
+    raw: SdkVolume,
+}
+
+impl VolumeInfo {
+    /// Returns the number of blocks of the volume.
+    pub const fn blocks(&self) -> u64 {
+        self.raw.blocks
+    }
+
+    /// Returns the number of blocks in use.
+    pub const fn blocks_used(&self) -> u64 {
+        self.raw.blocks_used
+    }
+
+    /// Returns the size of a block in bytes.
+    pub const fn bytes_per_block(&self) -> u32 {
+        self.raw.bytes_per_block
+    }
+
+    /// Returns the free space in bytes.
+    ///
+    /// A file needs whole blocks and usually some more for its bookkeeping, so
+    /// this is an upper bound for what still fits.
+    pub const fn free_bytes(&self) -> u64 {
+        self.raw
+            .blocks
+            .saturating_sub(self.raw.blocks_used)
+            .saturating_mul(self.raw.bytes_per_block as u64)
+    }
+
+    /// Returns `true` when the volume is write-protected.
+    pub const fn is_write_protected(&self) -> bool {
+        self.raw.state == ID_WRITE_PROTECTED
+    }
+
+    /// Returns the raw state (`id_DiskState`): `80` write-protected, `81` being
+    /// validated and not writable yet, `82` ready.
+    pub const fn state(&self) -> i32 {
+        self.raw.state
+    }
+
+    /// Returns the raw type of the file system (`id_DiskType`), four characters
+    /// such as `DOS\1` or `SFS\0` with the first one in the highest byte.
+    pub const fn disk_type(&self) -> i32 {
+        self.raw.disk_type
+    }
+}
+
+const ID_WRITE_PROTECTED: i32 = 80;
+
+/// Reads the size and the state of the volume that holds `path`.
+///
+/// On ABI-v1 the counts come from `dos64.library` when the system has it.
+/// Otherwise they are 32-bit counts of blocks.
+///
+/// # Examples
+///
+/// ```ignore
+/// # use aros::{BytePath, volume_info};
+/// let path = BytePath::new(b"SYS:")?;
+/// let volume = volume_info(context, &path)?;
+/// if !volume.is_write_protected() {
+///     context.diagnostic(b"free", volume.free_bytes());
+/// }
+/// ```
+///
+/// # Errors
+///
+/// Returns a native error if DOS cannot lock the path, which must exist, or the
+/// file system does not report about its volume.
+pub fn volume_info(context: &Context, path: &BytePath) -> Result<VolumeInfo, Error> {
+    let mut raw = SdkVolume::default();
+    let mut native_error = fresh_sys_error();
+    let result =
+        unsafe { sys::sdk_volume_info(context.key(), path.as_ptr(), &mut raw, &mut native_error) };
+    if result == 0 {
+        Ok(VolumeInfo { raw })
+    } else {
+        Err(Error::native(Operation::VolumeInfo, native_error))
+    }
+}
+
+/// Asks the file system of the volume that holds `path` to write everything it
+/// still keeps in memory (`ACTION_FLUSH`), and waits for its answer.
+///
+/// Close the files you have written first. A success is the answer of the file
+/// system and no guarantee: how much it keeps in memory and what it does on this
+/// request differs, and the drive can have a cache of its own.
+///
+/// # Examples
+///
+/// ```ignore
+/// # use aros::{BytePath, flush_volume};
+/// let path = BytePath::new(b"SYS:")?;
+/// flush_volume(context, &path)?;
+/// ```
+///
+/// # Errors
+///
+/// Returns a native error if DOS cannot lock the path, which must exist, or the
+/// file system refuses. One that does not know the request reports
+/// `ERROR_ACTION_NOT_KNOWN` (209) in the `native` field.
+pub fn flush_volume(context: &Context, path: &BytePath) -> Result<(), Error> {
+    let mut native_error = fresh_sys_error();
+    let result = unsafe { sys::sdk_volume_flush(context.key(), path.as_ptr(), &mut native_error) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(Error::native(Operation::FlushVolume, native_error))
     }
 }
 

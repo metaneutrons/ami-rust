@@ -6,7 +6,7 @@ Native test of the sockets of `std` on AROS: `TcpStream`, `TcpListener`, `UdpSoc
 for the build). The native matrix (`tools/native-matrix.mjs`) runs every mode on both ABIs; the set-up and the expected
 result of each mode are in `tests/programs.json`.
 
-The run must create `RAM:ami-rust-m1` (`MakeDir`), start in it (`CD RAM:ami-rust-m1`) and use `Stack 131072`, as the
+The run must create `RAM:ami-rust-m1` (`MakeDir`) and start in it (`CD RAM:ami-rust-m1`), as the
 other `std` programs do.
 
 ## The network stack

@@ -45,7 +45,7 @@ fn main() -> Result<ExitCode, std::io::Error> {
 }
 ```
 
-Build it with `cargo build --release --locked --offline --target x86_64-unknown-aros-abi1` (or `-abi11`) and run it as described in [Run on AROS](/run-on-aros/). The stack of the shell must be 131072 bytes on both ABIs. ABI-v1 refuses to start with any other size and returns 20.
+Build it with `cargo build --release --locked --offline --target x86_64-unknown-aros-abi1` (or `-abi11`) and run it as described in [Run on AROS](/run-on-aros/). The program gets a stack of at least 128 KiB, whatever the shell is set to. Programs built with 0.5.0 or earlier need `Stack 131072` in the shell first.
 
 Threads work as in any `std` program:
 
@@ -128,7 +128,7 @@ Not tested, so not promised: traffic beyond the loopback interface, IPv6 traffic
 - **Programs built with 0.3.0 lose 272 bytes with every run.** Each run of such a `std` program leaves 272 bytes unreleased until the system restarts, on both ABIs. This is fixed in 0.4.0; build the program again to get the fix. The loss of about 168 KB per run on ABI-v1 that this page described before did not occur on the vanilla AROS images of December 2026. Threads leave no memory behind on either ABI. See [#131](https://github.com/metaneutrons/ami-rust/issues/131).
 - **ABI-v1 can crash while Workbench is still starting.** When programs run and `Avail FLUSH` frees unused libraries during the start of Workbench, AROS can fault in `posixc.library`. It happened in 7 of 48 boots in tests, also with C programs, so it is not specific to Rust. The cause is a defect in AROS; a fix is submitted as [AROS #2904](https://github.com/aros-development-team/AROS/pull/2904). After Workbench had started, 30 boots with repeated runs showed no fault. See [#132](https://github.com/metaneutrons/ami-rust/issues/132).
 - **ABI-v1 could report an existing program as not found.** On earlier AROS images `Command::spawn` could fail with `ErrorKind::NotFound` for a program that does exist, for about a second after another child process had ended. The cause was not found. On the vanilla AROS images of December 2026 it did not occur in 840 runs of the test. See [#140](https://github.com/metaneutrons/ami-rust/issues/140).
-- **Deep recursion in the main task.** The main task runs on the stack of the shell, which is fixed at 128 KiB on ABI-v1. A program that needs more should do its work in a thread, where `thread::Builder::stack_size` sets the stack.
+- **Deep recursion in the main task.** The main task has a stack of 128 KiB, or that of the shell when it is larger. A program that needs more should do its work in a thread, where `thread::Builder::stack_size` sets the stack.
 
 ## Differences from `no_std`
 

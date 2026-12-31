@@ -1712,27 +1712,29 @@ static int fib_is_file(const void *fib,int wide) {
 }
 #define ENTRY_SIZE_LIMIT UINT64_C(0x7fffffff)
 static void entry_fill(SdkEntry *out,const void *block,int wide) {
- const UBYTE *name;LONG dir_type,entry_type,protection;const struct DateStamp *date;uint64_t size;
+ const UBYTE *name,*comment;LONG dir_type,entry_type,protection;const struct DateStamp *date;uint64_t size;
 #ifdef AMI_RUST_ABI11
  (void)wide;
 #endif
 #ifndef AMI_RUST_ABI11
  if(wide){
   const struct FileInfoBlock64 *fib=(const struct FileInfoBlock64 *)block;
-  name=fib->fib_FileName;dir_type=fib->fib_DirEntryType;entry_type=fib->fib_EntryType;protection=fib->fib_Protection;
+  name=fib->fib_FileName;comment=fib->fib_Comment;dir_type=fib->fib_DirEntryType;entry_type=fib->fib_EntryType;protection=fib->fib_Protection;
   date=&fib->fib_Date;size=(uint64_t)fib->fib_Size;
   out->size_exact=1;
  } else
 #endif
  {
   const struct FileInfoBlock *fib=(const struct FileInfoBlock *)block;
-  name=fib->fib_FileName;dir_type=fib->fib_DirEntryType;entry_type=fib->fib_EntryType;protection=fib->fib_Protection;
+  name=fib->fib_FileName;comment=fib->fib_Comment;dir_type=fib->fib_DirEntryType;entry_type=fib->fib_EntryType;protection=fib->fib_Protection;
   date=&fib->fib_Date;size=(uint64_t)(uint32_t)fib->fib_Size;
   /* A 32-bit size at the 2 GiB limit is what a truncated size looks like. */
   out->size_exact=size<ENTRY_SIZE_LIMIT?1:0;
  }
  size_t n=0;while(n<sizeof(out->name)-1 && name[n]){out->name[n]=(uint8_t)name[n];++n;}
  out->name[n]=0;out->name_length=(uint32_t)n;
+ n=0;while(n<sizeof(out->comment)-1 && comment[n]){out->comment[n]=(uint8_t)comment[n];++n;}
+ out->comment[n]=0;out->comment_length=(uint32_t)n;
  out->entry_type=(int32_t)entry_type;out->directory_type=(int32_t)dir_type;
  out->size=size;out->protection=(uint32_t)protection;
  out->days=(int32_t)date->ds_Days;out->minutes=(int32_t)date->ds_Minute;out->ticks=(int32_t)date->ds_Tick;
@@ -1857,6 +1859,65 @@ int sdk_rename(uint64_t key,const uint8_t *from,const uint8_t *to,SdkError *e) {
  if(!byte_name(from) || !byte_name(to))return refuse(e,2,0);
  if(!Rename((CONST_STRPTR)from,(CONST_STRPTR)to))return refuse(e,1,IoErr());
  return 0;
+}
+int sdk_set_protection(uint64_t key,const uint8_t *path,uint32_t bits,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(path))return refuse(e,2,0);
+ if(!SetProtection((CONST_STRPTR)path,bits))return refuse(e,1,IoErr());
+ return 0;
+}
+/* fib_Comment holds 79 bytes and a NUL. */
+int sdk_set_comment(uint64_t key,const uint8_t *path,const uint8_t *comment,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(path) || !comment)return refuse(e,2,0);
+ size_t n=0;while(n<80 && comment[n])++n;
+ if(n==80)return refuse(e,3,79);
+ if(!SetComment((CONST_STRPTR)path,(CONST_STRPTR)comment))return refuse(e,1,IoErr());
+ return 0;
+}
+int sdk_set_modified(uint64_t key,const uint8_t *path,int32_t days,int32_t minutes,int32_t ticks,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(path) || days<0 || minutes<0 || minutes>=1440 || ticks<0 || ticks>=60*TICKS_PER_SECOND)return refuse(e,2,0);
+ struct DateStamp date;date.ds_Days=days;date.ds_Minute=minutes;date.ds_Tick=ticks;
+ if(!SetFileDate((CONST_STRPTR)path,&date))return refuse(e,1,IoErr());
+ return 0;
+}
+/* The size of the volume that holds path. dos64.library counts the blocks in 64 bits, Info() in 32. */
+int sdk_volume_info(uint64_t key,const uint8_t *path,SdkVolume *out,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(path) || !out)return refuse(e,2,0);
+ BPTR lock=Lock((CONST_STRPTR)path,SHARED_LOCK);if(!lock)return refuse(e,1,IoErr());
+ int result=0;
+#ifndef AMI_RUST_ABI11
+ if(dos64_ready()){
+  struct InfoData64 *info=(struct InfoData64 *)AllocDosObject64(DOS64_INFODATA,NULL);
+  if(!info)result=refuse(e,1,ERROR_NO_FREE_STORE);
+  else{
+   if(!Info64(lock,info))result=refuse(e,1,IoErr());
+   else{out->blocks=info->id_NumBlocks64;out->blocks_used=info->id_NumBlocksUsed64;out->bytes_per_block=(uint32_t)info->id_BytesPerBlock;out->state=info->id_DiskState;out->disk_type=info->id_DiskType;}
+   FreeDosObject64(DOS64_INFODATA,info);
+  }
+  UnLock(lock);return result;
+ }
+#endif
+ struct InfoData *info=(struct InfoData *)AllocVec(sizeof(*info),MEMF_PUBLIC|MEMF_CLEAR);
+ if(!info)result=refuse(e,1,ERROR_NO_FREE_STORE);
+ else{
+  if(!Info(lock,info))result=refuse(e,1,IoErr());
+  else{out->blocks=(uint32_t)info->id_NumBlocks;out->blocks_used=(uint32_t)info->id_NumBlocksUsed;out->bytes_per_block=(uint32_t)info->id_BytesPerBlock;out->state=info->id_DiskState;out->disk_type=info->id_DiskType;}
+  FreeVec(info);
+ }
+ UnLock(lock);return result;
+}
+/* Asks the file system of path to write what it still holds in memory. The lock keeps the volume in
+   place meanwhile. */
+int sdk_volume_flush(uint64_t key,const uint8_t *path,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(path))return refuse(e,2,0);
+ BPTR lock=Lock((CONST_STRPTR)path,SHARED_LOCK);if(!lock)return refuse(e,1,IoErr());
+ int result=0;
+ if(!DoPkt(((struct FileLock *)BADDR(lock))->fl_Task,ACTION_FLUSH,0,0,0,0,0))result=refuse(e,1,IoErr());
+ UnLock(lock);return result;
 }
 /* File notification. The file system sets a signal of the owner task; no message is
    involved, so nothing is left to answer when a watch ends. */
@@ -3199,6 +3260,35 @@ _Noreturn void sdk_fatal(uint64_t reason) {
  /* Pinned _Exit skips user exit hooks and goes to native startup teardown. */
  _Exit(20);
 }
+/* ---- The stack of the main task ----
+   A Shell starts a program on a stack of its own size, 40 KiB unless the user changed it, and Workbench on
+   the size in the icon. Rust code needs more, so a smaller stack is replaced before anything else runs: this
+   entry comes after detaching (-100) and before the Workbench message (-50), and the landing point of exit()
+   (0) lies on the new stack, so exit() and _Exit() from anywhere come back here. A stack of 128 KiB and more
+   is used as it is. ABI-v11 sets the global SysBase only later (-20), so both functions use the argument. */
+#define MAIN_STACK_BYTES 131072UL
+extern void ___startup_entries_next(struct ExecBase *);
+static void main_stack_refused(struct Process *me,struct ExecBase *SysBase) {
+ static const char text[]="Not enough memory for a stack of 128 KiB\n";
+ if(me->pr_CLI){BPTR out=Output();if(out)Write(out,(APTR)text,sizeof(text)-1);SetIoErr(ERROR_NO_FREE_STORE);}
+ else{
+  /* Workbench waits for its message; the seglist must stay until the program has returned. */
+  WaitPort(&me->pr_MsgPort);struct Message *start=GetMsg(&me->pr_MsgPort);
+  Forbid();if(start)ReplyMsg(start);
+ }
+}
+static void main_stack_entry(struct ExecBase *SysBase) {
+ struct Task *me=FindTask(NULL);
+ if((IPTR)me->tc_SPUpper-(IPTR)me->tc_SPLower>=MAIN_STACK_BYTES){___startup_entries_next(SysBase);return;}
+ UBYTE *stack=(UBYTE *)AllocMem(MAIN_STACK_BYTES,MEMF_ANY);
+ if(!stack){main_stack_refused((struct Process *)me,SysBase);return;}
+ struct StackSwapStruct swap;struct StackSwapArgs args;
+ swap.stk_Lower=stack;swap.stk_Upper=stack+MAIN_STACK_BYTES;swap.stk_Pointer=stack+MAIN_STACK_BYTES;
+ args.Args[0]=(IPTR)SysBase;for(size_t i=1;i<8;i++)args.Args[i]=0;
+ NewStackSwap(&swap,(APTR)___startup_entries_next,&args);
+ FreeMem(stack,MAIN_STACK_BYTES);
+}
+ADD2SET(main_stack_entry,PROGRAM_ENTRIES,-59);
 extern int rust_sdk_main(void);
 int main(int argc,char **argv) {
 #ifdef AMI_SDK_TESTING

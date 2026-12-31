@@ -54,6 +54,9 @@
         "name": "asl"
       },
       {
+        "name": "attributes"
+      },
+      {
         "name": "asl-forgotten"
       },
       {
@@ -1124,6 +1127,58 @@
           {
             "name": "code20",
             "expected_return_code": 20
+          },
+          {
+            "name": "stack-default",
+            "stack": 40960,
+            "arguments": "stack",
+            "expected_return_code": 0,
+            "expect": [
+              "stack: 25 frames of 4 KiB, sum 25"
+            ]
+          },
+          {
+            "name": "stack-128k",
+            "stack": 131072,
+            "arguments": "stack",
+            "expected_return_code": 0,
+            "expect": [
+              "stack: 25 frames of 4 KiB, sum 25"
+            ]
+          },
+          {
+            "name": "stack-large",
+            "stack": 1000000,
+            "arguments": "stack",
+            "expected_return_code": 0,
+            "expect": [
+              "stack: 25 frames of 4 KiB, sum 25"
+            ]
+          },
+          {
+            "name": "stack-exit",
+            "stack": 40960,
+            "expected_return_code": 3,
+            "expect": [
+              "stack: sum 25"
+            ]
+          },
+          {
+            "name": "stack-panic",
+            "stack": 40960,
+            "expected_return_code": 20,
+            "expect": [
+              "stack: sum 25",
+              "ami-rust fatal 2"
+            ]
+          },
+          {
+            "name": "stack-thread-exit",
+            "stack": 40960,
+            "expected_return_code": 4,
+            "expect": [
+              "stack: sum 25"
+            ]
           }
         ]
       }
