@@ -71,6 +71,7 @@ struct ReleaseRequest {
     qualification_run_attempt: u64,
     host_outputs: BTreeMap<String, PathBuf>,
     source_capsule_output: PathBuf,
+    registry_bundle: PathBuf,
     catalog_root: Option<PathBuf>,
     catalog_commit: Option<String>,
     output: PathBuf,
@@ -300,6 +301,11 @@ fn check(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
     let release = read_regular_bounded(&workflow_root.join("toolchain-release.yml"), 256 * 1024)?;
     let release = std::str::from_utf8(&release)
         .map_err(|_| Refusal::new("RP3 release workflow must be UTF-8"))?;
+    if !release.contains("metaneutrons/release-hub/request@") {
+        return Err(Refusal::new(
+            "RP3 release workflow does not publish the crates through release-hub",
+        ));
+    }
     if !release.contains("toolchain-release-cutover recover-public") {
         return Err(Refusal::new(
             "RP3 release workflow lacks its non-mutating public recovery entry point",
@@ -420,6 +426,11 @@ fn assemble(mut arguments: impl Iterator<Item = OsString>) -> Result<()> {
             &candidate.join(&source_capsule.identity.name),
             source_capsule.identity.bytes,
             &source_capsule.identity.sha256,
+        )?);
+        raw_assets.push(copy_registry_bundle(
+            &request.registry_bundle,
+            &request.version,
+            &candidate,
         )?);
         let mut channel_assets = BTreeMap::<String, FileIdentity>::new();
         let mut invariant_target_payload: Option<Vec<ProducerSdkFile>> = None;
@@ -1378,6 +1389,19 @@ fn copy_verified(
     })
 }
 
+/// The crates of the release, which release-hub publishes to the registry.
+fn copy_registry_bundle(source: &Path, version: &str, candidate: &Path) -> Result<FileIdentity> {
+    let name = format!("ami-rust-{version}-crates.tar");
+    if source.file_name() != Some(OsStr::new(&name)) {
+        return Err(Refusal::new(format!("registry bundle is not named {name}")));
+    }
+    let bytes = regular_metadata(source)?.len();
+    if bytes == 0 {
+        return Err(Refusal::new("registry bundle is empty"));
+    }
+    copy_verified(source, &candidate.join(&name), bytes, &sha256_file(source)?)
+}
+
 fn verify_file(path: &Path, bytes: u64, digest: &str) -> Result<()> {
     let metadata = regular_metadata(path)?;
     if metadata.len() != bytes || sha256_file(path)? != digest {
@@ -1630,6 +1654,37 @@ mod tests {
 
         fs::write(root.join(&source_name), b"corrupted capsule").unwrap();
         assert!(verified_source_capsule(&root, version, commit, tree, epoch).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn registry_bundle_must_be_the_named_archive_of_this_version() {
+        let root = std::env::temp_dir().join(format!(
+            "ami-rust-registry-bundle-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&root).unwrap();
+        // macOS reaches its temporary directory through a link.
+        let root = fs::canonicalize(root).unwrap();
+        let candidate = root.join("candidate");
+        fs::create_dir(&candidate).unwrap();
+        let name = "ami-rust-0.6.0-crates.tar";
+        let source = root.join(name);
+        fs::write(&source, b"crates").unwrap();
+
+        assert!(copy_registry_bundle(&source, "0.6.1", &candidate).is_err());
+        let copied = copy_registry_bundle(&source, "0.6.0", &candidate).expect("valid bundle");
+        assert_eq!(copied.name, name);
+        assert_eq!(copied.sha256, sha256_bytes(b"crates"));
+        assert_eq!(fs::read(candidate.join(name)).unwrap(), b"crates");
+        assert!(copy_registry_bundle(&source, "0.6.0", &candidate).is_err());
+
+        fs::remove_file(candidate.join(name)).unwrap();
+        fs::write(&source, b"").unwrap();
+        assert!(copy_registry_bundle(&source, "0.6.0", &candidate).is_err());
+        fs::remove_file(&source).unwrap();
+        assert!(copy_registry_bundle(&source, "0.6.0", &candidate).is_err());
         fs::remove_dir_all(root).unwrap();
     }
 }
