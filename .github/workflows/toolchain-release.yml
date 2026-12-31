@@ -33,8 +33,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  registry-access:
+    name: Require access to release-hub before anything is public
+    if: github.repository == 'metaneutrons/ami-rust' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release-crates
+    permissions: {}
+    steps:
+      # The token is not used. Without it the crates could not be requested later.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
+          owner: metaneutrons
+          repositories: release-hub
+          permission-actions: write
+
   release:
     name: Sign, attest and read back the exact candidate
+    needs: registry-access
     if: github.repository == 'metaneutrons/ami-rust' && github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -283,8 +301,21 @@ jobs:
                 '.object.type == "commit" and .object.sha == $commit' \
                 "$RUNNER_TEMP/rp3-existing-tag.json" >/dev/null
               echo 'public=true' >> "$GITHUB_OUTPUT"
+              echo "commit=$release_commit" >> "$GITHUB_OUTPUT"
             fi
           fi
+
+      # The crates were packed from the qualified source, the tag names a later
+      # commit. Both must lead to the same crates.
+      - name: Require unchanged crates between the qualified source and the release
+        if: inputs.mode != 'prepare-catalog'
+        env:
+          RELEASE_COMMIT: ${{ steps.release-state.outputs.commit || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_commit=$(jq -er '.head_sha' "$RUNNER_TEMP/rp3-run.json")
+          bash tools/require-same-crates.sh "$source_commit" "$RELEASE_COMMIT"
 
       - name: Recover the exact already-public release without replacing bytes
         if: inputs.mode == 'recover' && steps.release-state.outputs.public == 'true'
@@ -451,115 +482,53 @@ jobs:
           compression-level: 0
 
   registry:
-    name: Publish the crates to the registry
+    name: Publish the crates through release-hub
     needs: release
     if: >-
       github.repository == 'metaneutrons/ami-rust' && github.ref == 'refs/heads/main' && github.ref_protected &&
       (inputs.mode == 'publish' || inputs.mode == 'recover')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     environment: release-crates
     permissions:
       contents: read
     steps:
-      - name: Require the protected release context
-        env:
-          VERSION: ${{ inputs.version }}
-          REGISTRY_HOSTNAME: ${{ vars.REGISTRY_HOSTNAME }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$GITHUB_EVENT_NAME:$GITHUB_REF_PROTECTED" = workflow_dispatch:true
-          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          [[ "$REGISTRY_HOSTNAME" =~ ^[a-z0-9][a-z0-9.-]*$ ]]
+      - name: Check out the publisher source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
 
-      - name: Resolve the published release commit
-        id: release
+      - name: Require a public release with its crates
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          # The release is public and not a draft or prerelease before any crate is published.
-          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
-            --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
-          tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq '.object.type + ":" + .object.sha')
-          [[ "$tag_ref" =~ ^commit:[0-9a-f]{40}$ ]]
-          echo "commit=${tag_ref#commit:}" >> "$GITHUB_OUTPUT"
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          bash tools/download-registry-bundle.sh "$VERSION" "$RUNNER_TEMP/crates.tar"
 
-      - name: Check out the exact released source and tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The hub checks the attestation against the tag and publishes append-only.
+      # Repeating a request changes nothing. Once a newer version is published,
+      # the hub refuses an older one before it writes, so recovering an old
+      # release fails here and leaves index and page as they are.
+      - uses: metaneutrons/release-hub/request@e1f3061ad37c4092c01c429bcf90b8aaae011128 # main
         with:
-          ref: ${{ steps.release.outputs.commit }}
-          persist-credentials: false
-          fetch-depth: 1
+          channel: registry
+          project: ami-rust
+          tag: v${{ inputs.version }}
+          client-id: ${{ vars.ARCHIVE_DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.ARCHIVE_DISPATCH_PRIVATE_KEY }}
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
-      - name: Test the maintainer tools
-        shell: bash
-        run: node --test tools/
-
-      - name: Check that every published crate denies missing_docs
-        shell: bash
-        run: node tools/check-docs-policy.mjs
-
-      - name: Package the crates offline with the pinned Rust
-        env:
-          REGISTRY_HOSTNAME: ${{ vars.REGISTRY_HOSTNAME }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash tools/package-crates.sh "$RUNNER_TEMP/rg-work" "$RUNNER_TEMP/rg-crates" x86_64-unknown-linux-gnu \
-            metaneutrons "sparse+https://$REGISTRY_HOSTNAME/"
-
-      - name: Build the registry files and their manifest
-        env:
-          REGISTRY_HOSTNAME: ${{ vars.REGISTRY_HOSTNAME }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          node tools/registry/registry.mjs index --crates "$RUNNER_TEMP/rg-crates" --out "$RUNNER_TEMP/rg-out" \
-            --index-url "sparse+https://$REGISTRY_HOSTNAME/" --static registry
-          node tools/registry/registry.mjs crates --source . --registry metaneutrons | sort > "$RUNNER_TEMP/rg-expected"
-          find "$RUNNER_TEMP/rg-crates" -type f -name '*.crate' -printf '%f\n' | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+.*\.crate$//' | sort > "$RUNNER_TEMP/rg-actual"
-          diff "$RUNNER_TEMP/rg-expected" "$RUNNER_TEMP/rg-actual"
-
-      - name: Preflight the bucket and the files to publish
-        env:
-          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-          REGISTRY_HOSTNAME: ${{ vars.REGISTRY_HOSTNAME }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        shell: bash
-        run: node tools/registry/registry.mjs preflight --out "$RUNNER_TEMP/rg-out"
-
-      - name: Publish the crates, then the index, and verify every byte publicly
-        env:
-          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-          REGISTRY_HOSTNAME: ${{ vars.REGISTRY_HOSTNAME }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        shell: bash
-        run: node tools/registry/registry.mjs publish --out "$RUNNER_TEMP/rg-out"
-
       - name: Read the registry back anonymously
-        env:
-          REGISTRY_HOSTNAME: ${{ vars.REGISTRY_HOSTNAME }}
         shell: bash
-        run: node tools/registry/registry.mjs verify --out "$RUNNER_TEMP/rg-out"
-
-      - name: Retain the registry manifest
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: registry-manifest-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/rg-out/registry-manifest.json
-          if-no-files-found: error
-          retention-days: 90
-          compression-level: 0
+        run: |
+          set -euo pipefail
+          node tools/registry/registry.mjs verify --bundle "$RUNNER_TEMP/crates.tar" \
+            --config registry/config.json --hostname crates.metaneutrons.cc

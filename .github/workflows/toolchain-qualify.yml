@@ -176,6 +176,25 @@ jobs:
             toolchain-release-capsules \
             --request "$RUNNER_TEMP/rp3-capsule-inputs/capsule-request.json"
 
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # The crates are part of the candidate, so they are signed, attested and
+      # read back with it. release-hub later publishes exactly this archive.
+      - name: Pack the registry crates offline with the pinned Rust
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/check-docs-policy.mjs
+          index='sparse+https://crates.metaneutrons.cc/'
+          bash tools/package-crates.sh "$RUNNER_TEMP/rg-work" "$RUNNER_TEMP/rg-crates" x86_64-unknown-linux-gnu metaneutrons "$index"
+          node tools/registry/registry.mjs bundle --crates "$RUNNER_TEMP/rg-crates" --version "$VERSION" \
+            --source . --registry metaneutrons --index-url "$index" --out "$RUNNER_TEMP/ami-rust-$VERSION-crates.tar"
+
       - name: Download the three exact host artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -206,8 +225,9 @@ jobs:
             --arg x64 "$RUNNER_TEMP/rp3-hosts/linux-x86_64" \
             --arg arm "$RUNNER_TEMP/rp3-hosts/linux-aarch64" \
             --arg source_capsule_output "$RUNNER_TEMP/rp3-capsule-inputs/capsules" \
+            --arg registry_bundle "$RUNNER_TEMP/ami-rust-$VERSION-crates.tar" \
             --arg output "$RUNNER_TEMP/rp3-assembly" \
-            '{schema:"ami-rust-rp3-release-request-v1",$source_root,$contract,$version,$rust_version,$cargo_version,$source_commit,$source_tree,$qualification_run_id,$qualification_run_attempt,host_outputs:{"macos-aarch64":$mac,"linux-x86_64":$x64,"linux-aarch64":$arm},$source_capsule_output,catalog_root:null,catalog_commit:null,$output}' \
+            '{schema:"ami-rust-rp3-release-request-v1",$source_root,$contract,$version,$rust_version,$cargo_version,$source_commit,$source_tree,$qualification_run_id,$qualification_run_attempt,host_outputs:{"macos-aarch64":$mac,"linux-x86_64":$x64,"linux-aarch64":$arm},$source_capsule_output,$registry_bundle,catalog_root:null,catalog_commit:null,$output}' \
             > "$RUNNER_TEMP/rp3-release-request.json"
           "$RUNNER_TEMP/rp3-assembly-task/target/release/ami-rust-xtask" \
             toolchain-release-cutover assemble --request "$RUNNER_TEMP/rp3-release-request.json"

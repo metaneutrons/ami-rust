@@ -10,30 +10,28 @@
 //   <index path>                      one JSON line per published version
 //   crates/<name>/<name>-<ver>.crate  the package archives
 //
-// Published files are append-only. A crate archive is written once and never
-// changes; an index file only ever gains lines. A version that is already
-// published must come out byte for byte the same, or publication stops.
+// This tool writes nothing to it. It packs the crates of a release into one
+// archive, <crate>-<version>.crate for each, index.jsonl with their index lines
+// and index.html, which is attested as a release asset. release-hub publishes
+// that archive append-only: a published version never changes.
 //
 // Subcommands:
 //   crates     list the crates whose manifests name the registry in `publish`
 //   stage      in a throwaway copy, point dependencies between those crates at the registry
-//   index      turn packaged .crate files into index lines and an upload manifest
-//   preflight  check the configuration and the bucket without changing anything
-//   publish    upload what `index` produced, append-only, then verify it publicly
-//   verify     compare the public registry with what `index` produced
+//   bundle     pack .crate files, their index lines and the page into the release archive
+//   verify     compare the public registry with such an archive
 //
 // Only Node's own modules are used.
 
-import { createHash, createHmac } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { TomlError, parseToml } from './toml.mjs';
 
 export const CRATES_IO_INDEX = 'https://github.com/rust-lang/crates.io-index';
 export const USER_AGENT = 'ami-rust-registry/1';
-export const SCHEMA = 'ami-rust-registry-manifest-v1';
 const NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const MAX_MANIFEST_BYTES = 1 << 20;
@@ -285,183 +283,84 @@ export function splitArchiveName(filename) {
   return [name, version];
 }
 
-/** Append new versions to an index file text; refuse to change a published one. */
-export function mergeIndex(existing, newLines) {
-  const lines = existing.split('\n').filter(Boolean);
-  const seen = new Map();
-  for (const line of lines) seen.set(JSON.parse(line).vers, line);
-  for (const line of newLines) {
-    const version = JSON.parse(line).vers;
-    if (seen.has(version)) {
-      const old = JSON.parse(seen.get(version));
-      const added = JSON.parse(line);
-      // Only the yanked flag may differ, and publication never sets it.
-      old.yanked = added.yanked = false;
-      if (canonicalJson(old) !== canonicalJson(added)) {
-        throw new Refusal(`version ${version} is already published with different content`);
-      }
-      continue;
-    }
-    seen.set(version, line);
-    lines.push(line);
-  }
-  return lines.map((line) => `${line}\n`).join('');
+/** One ustar header. The fixed owner, mode and time keep the archive reproducible. */
+function tarHeader(name, size) {
+  if (Buffer.byteLength(name) > 99) throw new Refusal(`the member name ${name} is too long`);
+  const header = Buffer.alloc(512);
+  header.write(name, 0);
+  header.write('0000644\0', 100);
+  header.write('0000000\0', 108);
+  header.write('0000000\0', 116);
+  header.write(`${size.toString(8).padStart(11, '0')}\0`, 124);
+  header.write('00000000000\0', 136);
+  header.write('        ', 148);
+  header.write('0', 156);
+  header.write('ustar\0', 257);
+  header.write('00', 263);
+  const sum = header.reduce((a, b) => a + b, 0);
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+  return header;
 }
 
-export function buildIndex(cratesDir, outDir, indexUrl, staticDir) {
-  const archives = readdirSync(cratesDir).filter((file) => file.endsWith('.crate')).sort();
-  if (archives.length === 0) throw new Refusal('no .crate archives to index');
-  const parsed = archives.map((file) => [file, ...splitArchiveName(file)]);
-  const ownNames = new Set(parsed.map(([, name]) => name));
-  const files = [];
-  const add = (key, data, contentType, cacheControl, kind) => {
-    const target = join(outDir, key);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, data);
-    files.push({ key, kind, bytes: data.length, sha256: sha256(data), content_type: contentType, cache_control: cacheControl });
-  };
-  const perCrate = new Map();
-  for (const [file, name, version] of parsed) {
+/** The release archive: exactly the `expected` crates, all of one version. */
+export function buildBundle(cratesDir, version, expected, indexUrl, page) {
+  const files = readdirSync(cratesDir).sort();
+  const wanted = expected.map((name) => `${name}-${version}.crate`).sort();
+  if (wanted.length === 0 || files.join('\n') !== wanted.join('\n')) {
+    throw new Refusal(`the packaged crates are not exactly the publishable crates of ${version}`);
+  }
+  const ownNames = new Set(expected);
+  const members = [];
+  const lines = [];
+  for (const name of [...expected].sort()) {
+    const file = `${name}-${version}.crate`;
+    splitArchiveName(file);
     const data = readFileSync(join(cratesDir, file));
-    add(`crates/${name}/${file}`, data, 'application/gzip', 'public, max-age=31536000, immutable', 'crate');
-    if (!perCrate.has(name)) perCrate.set(name, []);
-    perCrate.get(name).push(indexLine(data, name, version, ownNames, indexUrl));
+    lines.push(`${indexLine(data, name, version, ownNames, indexUrl)}\n`);
+    members.push([file, data]);
   }
-  for (const name of [...perCrate.keys()].sort()) {
-    const text = Buffer.from(perCrate.get(name).map((line) => `${line}\n`).join(''));
-    add(indexPath(name), text, 'text/plain; charset=utf-8', 'public, max-age=60', 'index');
+  members.push(['index.html', page], ['index.jsonl', Buffer.from(lines.join(''))]);
+  const blocks = [];
+  for (const [name, data] of members) {
+    blocks.push(tarHeader(name, data.length), data, Buffer.alloc((512 - (data.length % 512)) % 512));
   }
-  for (const [key, contentType] of [['config.json', 'application/json'], ['index.html', 'text/html; charset=utf-8']]) {
-    add(key, readFileSync(join(staticDir, key)), contentType, 'public, max-age=300', 'static');
-  }
-  files.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const manifest = { schema: SCHEMA, index_url: indexUrl, files };
-  writeFileSync(join(outDir, 'registry-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  return manifest;
+  blocks.push(Buffer.alloc(1024));
+  return Buffer.concat(blocks);
 }
 
-// ---------------------------------------------------------------------------
-// S3 access (Signature Version 4), for R2
-
-const hmac = (key, message) => createHmac('sha256', key).update(message).digest();
-const encodeSegment = (segment) =>
-  encodeURIComponent(segment).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-const encodePath = (path) => path.split('/').map(encodeSegment).join('/');
-
-/**
- * The Authorization header of an AWS Signature Version 4 request. `headers` are
- * the extra headers to sign (lower-case names); host and the x-amz date and
- * content hash headers are added here.
- */
-export function sigv4({ method, host, path, query = {}, headers = {}, payloadHash, amzDate, region, service, accessKey, secretKey }) {
-  const signed = { ...headers, host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
-  const names = Object.keys(signed).sort();
-  const canonicalHeaders = names.map((name) => `${name}:${String(signed[name]).trim().replace(/\s+/g, ' ')}\n`).join('');
-  const canonicalQuery = Object.keys(query).sort().map((k) => `${encodeSegment(k)}=${encodeSegment(query[k])}`).join('&');
-  const canonical = [method, encodePath(path), canonicalQuery, canonicalHeaders, names.join(';'), payloadHash].join('\n');
-  const date = amzDate.slice(0, 8);
-  const scope = `${date}/${region}/${service}/aws4_request`;
-  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256(canonical)].join('\n');
-  const key = hmac(hmac(hmac(hmac(`AWS4${secretKey}`, date), region), service), 'aws4_request');
-  const signature = createHmac('sha256', key).update(toSign).digest('hex');
-  return {
-    authorization: `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,
-    signed,
+/** The public files a release archive leads to: key, bytes and, for an index file, that it may hold more. */
+export function publicFiles(archive) {
+  const members = new Map();
+  for (const { name, flag, data } of tarMembers(archive)) {
+    if (flag !== '0' || members.has(name)) throw new Refusal(`unexpected archive member ${JSON.stringify(name)}`);
+    members.set(name, data);
+  }
+  const take = (name) => {
+    const data = members.get(name);
+    if (data === undefined) throw new Refusal(`the archive lacks ${name}`);
+    members.delete(name);
+    return data;
   };
-}
-
-/** Object access to one bucket on an S3-compatible endpoint. */
-export class Bucket {
-  constructor(endpoint, bucket, accessKey, secretKey, { region = 'auto', fetcher = fetch } = {}) {
-    const url = new URL(endpoint);
-    if (url.protocol !== 'https:' || !url.hostname) throw new Refusal('the endpoint must be an https URL');
-    this.host = url.host;
-    this.bucket = bucket;
-    this.accessKey = accessKey;
-    this.secretKey = secretKey;
-    this.region = region;
-    this.fetcher = fetcher;
+  const files = [];
+  const page = take('index.html');
+  for (const line of take('index.jsonl').toString().split('\n').filter(Boolean)) {
+    const { name, vers, cksum } = JSON.parse(line);
+    const file = `${name}-${vers}.crate`;
+    splitArchiveName(file);
+    const data = take(file);
+    if (sha256(data) !== cksum) throw new Refusal(`${file} differs from its index line`);
+    files.push({ key: `crates/${name}/${file}`, data }, { key: indexPath(name), line });
   }
-
-  async request(method, key, data = Buffer.alloc(0), extra = {}, retries = 1) {
-    const path = `/${this.bucket}${key ? `/${key}` : ''}`;
-    const payloadHash = sha256(data);
-    let last;
-    for (let attempt = 0; attempt < retries; attempt++) {
-      const amzDate = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
-      const { authorization, signed } = sigv4({
-        method, host: this.host, path, payloadHash, amzDate, region: this.region, service: 's3',
-        accessKey: this.accessKey, secretKey: this.secretKey,
-      });
-      const headers = { ...signed, Authorization: authorization, 'User-Agent': USER_AGENT, ...extra };
-      delete headers.host;
-      const response = await this.fetcher(`https://${this.host}${encodePath(path)}`, {
-        method,
-        headers,
-        body: method === 'PUT' || method === 'POST' ? data : undefined,
-      });
-      const body = Buffer.from(await response.arrayBuffer());
-      if ((response.status === 401 || response.status === 403) && attempt + 1 < retries) {
-        last = { status: response.status, body };
-        await sleep(6000);
-        continue;
-      }
-      return { status: response.status, body };
-    }
-    return last;
-  }
-
-  async get(key) {
-    const { status, body } = await this.request('GET', key);
-    if (status === 404) return null;
-    if (status !== 200) throw new Refusal(`GET ${key}: HTTP ${status}`);
-    return body;
-  }
-
-  async put(key, data, contentType, cacheControl) {
-    const { status } = await this.request('PUT', key, data, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
-    if (status !== 200 && status !== 201) throw new Refusal(`PUT ${key}: HTTP ${status}`);
-  }
-
-  async headBucket(retries = 8) {
-    const { status } = await this.request('HEAD', '', Buffer.alloc(0), {}, retries);
-    return status === 200;
-  }
+  if (files.length === 0 || members.size > 0) throw new Refusal('the archive does not hold exactly its indexed crates');
+  files.push({ key: 'index.html', data: page });
+  return files;
 }
 
 // ---------------------------------------------------------------------------
-// Publication
-
-export function loadManifest(outDir) {
-  const manifest = JSON.parse(readFileSync(join(outDir, 'registry-manifest.json'), 'utf8'));
-  if (manifest.schema !== SCHEMA) throw new Refusal('unknown registry manifest schema');
-  return manifest;
-}
-
-export function fileBytes(outDir, entry) {
-  const path = join(outDir, entry.key);
-  const inside = relative(realpathSync(outDir), realpathSync(path));
-  if (inside.startsWith('..') || inside.startsWith(sep)) {
-    throw new Refusal(`manifest key escapes the output directory: ${JSON.stringify(entry.key)}`);
-  }
-  const data = readFileSync(path);
-  if (sha256(data) !== entry.sha256 || data.length !== entry.bytes) throw new Refusal(`${entry.key} differs from its manifest entry`);
-  return data;
-}
-
-export function environmentBucket(environment = process.env) {
-  const values = {};
-  for (const name of ['R2_ENDPOINT', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'REGISTRY_HOSTNAME']) {
-    const value = environment[name] ?? '';
-    if (!value || value !== value.trim() || /\s/.test(value)) throw new Refusal(`${name} is missing or malformed`);
-    values[name] = value;
-  }
-  if (!/^[a-z0-9][a-z0-9.-]*$/.test(values.REGISTRY_HOSTNAME)) throw new Refusal('REGISTRY_HOSTNAME is malformed');
-  return [values, new Bucket(values.R2_ENDPOINT, values.R2_BUCKET, values.R2_ACCESS_KEY_ID, values.R2_SECRET_ACCESS_KEY)];
-}
+// The public registry
 
 export async function fetchPublic(hostname, key, { retries = 10, fetcher = fetch, delay = 5000 } = {}) {
-  const url = `https://${hostname}/${encodePath(key)}`;
+  const url = `https://${hostname}/${key}`;
   let last;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
@@ -477,71 +376,17 @@ export async function fetchPublic(hostname, key, { retries = 10, fetcher = fetch
   throw new Refusal(`${url}: ${last}`);
 }
 
-export async function verifyPublic(outDir, manifest, hostname, fetchOne = fetchPublic) {
-  for (const entry of manifest.files) {
-    const expected = fileBytes(outDir, entry);
-    const actual = await fetchOne(hostname, entry.key);
-    if (entry.kind === 'index') {
-      // The public file may hold other versions too; it must carry ours.
-      const present = new Set(actual.toString().split('\n'));
-      if (!expected.toString().split('\n').filter(Boolean).every((line) => present.has(line))) {
-        throw new Refusal(`public ${entry.key} does not carry the published lines`);
-      }
-    } else if (!actual.equals(expected)) {
-      throw new Refusal(`public ${entry.key} differs from what was built`);
+export async function verifyPublic(files, hostname, fetchOne = fetchPublic) {
+  for (const { key, data, line } of files) {
+    const actual = await fetchOne(hostname, key);
+    if (line !== undefined) {
+      // The public file holds other versions too; it must carry ours.
+      if (!actual.toString().split('\n').includes(line)) throw new Refusal(`public ${key} does not carry the released line`);
+    } else if (!actual.equals(data)) {
+      throw new Refusal(`public ${key} differs from the release`);
     }
-    console.log(`verified ${entry.key}`);
+    console.log(`verified ${key}`);
   }
-}
-
-const ORDER = { crate: 0, index: 1, static: 2 };
-const lines = (data) => data.toString().split('\n').filter(Boolean);
-
-export async function publish(outDir, bucket, hostname, fetchOne = fetchPublic) {
-  const manifest = loadManifest(outDir);
-  const ordered = [...manifest.files].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
-  for (const entry of ordered) {
-    const data = fileBytes(outDir, entry);
-    const existing = await bucket.get(entry.key);
-    if (entry.kind === 'crate') {
-      if (existing !== null && !existing.equals(data)) throw new Refusal(`${entry.key} is already published with different bytes`);
-      if (existing === null) {
-        await bucket.put(entry.key, data, entry.content_type, entry.cache_control);
-        console.log(`uploaded ${entry.key}`);
-      }
-    } else if (entry.kind === 'index') {
-      const merged = Buffer.from(mergeIndex((existing ?? Buffer.alloc(0)).toString(), lines(data)));
-      if (existing === null || !existing.equals(merged)) {
-        await bucket.put(entry.key, merged, entry.content_type, entry.cache_control);
-        console.log(`updated ${entry.key}`);
-      }
-    } else if (existing === null || !existing.equals(data)) {
-      await bucket.put(entry.key, data, entry.content_type, entry.cache_control);
-      console.log(`updated ${entry.key}`);
-    }
-  }
-  await verifyPublic(outDir, manifest, hostname, fetchOne);
-}
-
-export async function preflight(outDir, environment = process.env, fetchOne = fetchPublic) {
-  const [values, bucket] = environmentBucket(environment);
-  const manifest = loadManifest(outDir);
-  for (const entry of manifest.files) fileBytes(outDir, entry);
-  if (!(await bucket.headBucket())) throw new Refusal('the bucket is not reachable with the configured credentials');
-  // Everything that exists must be consistent with what would be written.
-  for (const entry of manifest.files) {
-    const existing = await bucket.get(entry.key);
-    const data = fileBytes(outDir, entry);
-    if (entry.kind === 'crate' && existing !== null && !existing.equals(data)) {
-      throw new Refusal(`${entry.key} is already published with different bytes`);
-    }
-    if (entry.kind === 'index') mergeIndex((existing ?? Buffer.alloc(0)).toString(), lines(data));
-  }
-  const config = JSON.parse((await fetchOne(values.REGISTRY_HOSTNAME, 'config.json')).toString());
-  if (String(config.dl ?? '').split('/')[2] !== values.REGISTRY_HOSTNAME) {
-    throw new Refusal('config.json does not point at the registry hostname');
-  }
-  console.log('preflight ok');
 }
 
 // ---------------------------------------------------------------------------
@@ -566,29 +411,19 @@ export async function main(argv) {
     } else if (command === 'stage') {
       const o = options(rest, ['source', 'registry']);
       console.log(`pointed ${stageManifests(o.source, o.registry)} dependencies at the registry`);
-    } else if (command === 'index') {
-      const o = options(rest, ['crates', 'out', 'index-url', 'static']);
-      try {
-        if (readdirSync(o.out).length > 0) throw new Refusal('the output directory must be empty');
-      } catch (error) {
-        if (error instanceof Refusal || error.code !== 'ENOENT') throw error;
-      }
-      mkdirSync(o.out, { recursive: true });
-      const manifest = buildIndex(o.crates, o.out, o['index-url'], o.static);
-      console.log(`indexed ${manifest.files.filter((f) => f.kind === 'crate').length} crates`);
-    } else if (command === 'preflight') {
-      await preflight(options(rest, ['out']).out);
-    } else if (command === 'publish') {
-      const o = options(rest, ['out']);
-      const [values, bucket] = environmentBucket();
-      await publish(o.out, bucket, values.REGISTRY_HOSTNAME);
+    } else if (command === 'bundle') {
+      const o = options(rest, ['crates', 'version', 'source', 'registry', 'index-url', 'out']);
+      const names = publishableCrates(o.source, o.registry);
+      const page = readFileSync(join(o.source, 'registry/index.html'));
+      writeFileSync(o.out, buildBundle(o.crates, o.version, names, o['index-url'], page), { flag: 'wx' });
+      console.log(`packed ${names.length} crates`);
     } else if (command === 'verify') {
-      const o = options(rest, ['out']);
-      const hostname = process.env.REGISTRY_HOSTNAME ?? '';
-      if (!hostname) throw new Refusal('REGISTRY_HOSTNAME is missing');
-      await verifyPublic(o.out, loadManifest(o.out), hostname);
+      const o = options(rest, ['bundle', 'config', 'hostname']);
+      // The configuration is uploaded by hand; the repository holds what it must be.
+      const config = { key: 'config.json', data: readFileSync(o.config) };
+      await verifyPublic([...publicFiles(readFileSync(o.bundle)), config], o.hostname);
     } else {
-      throw new Refusal('usage: registry.mjs crates|stage|index|preflight|publish|verify ...');
+      throw new Refusal('usage: registry.mjs crates|stage|bundle|verify ...');
     }
   } catch (error) {
     if (!(error instanceof Refusal) && !(error instanceof TomlError)) throw error;
