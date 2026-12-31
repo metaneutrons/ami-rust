@@ -204,6 +204,45 @@ long sdk_path_name(const char *path,char *buf,size_t size) {
  UnLock(lock);
  return named?0:(error?error:ERROR_LINE_TOO_LONG);
 }
+/* The same for an open file, whatever it is called by now. A handler that does not know the packet gives
+   an error. */
+int __get_default_file(int fd,long *handle);
+long sdk_fd_name(int fd,char *buf,size_t size) {
+ long handle=0;
+ if(!buf || size==0 || size>0x7fffffff || __get_default_file(fd,&handle)!=0 || !handle)return ERROR_BAD_NUMBER;
+ if(NameFromFH((BPTR)handle,(STRPTR)buf,(LONG)size))return 0;
+ SIPTR error=IoErr();
+ return error?error:ERROR_LINE_TOO_LONG;
+}
+/* Whether the object at path is a soft link itself; links in the directories before it are followed. Lock()
+   follows a link, so the handler is asked about the name in its directory. The answer is checked, because
+   CDVDFS gives a target ("illegal_link") for every file: the path and the target must be the same object, or
+   the path must lead nowhere. Used by std where lstat() of the C library follows links
+   (ABI-v11). */
+int sdk_path_is_softlink(const char *path) {
+ char target[1024];LONG got=-1;int link=0;
+ const char *name=(const char *)FilePart((CONST_STRPTR)path);size_t before=(size_t)(name-path);
+ if(!*name)return 0;
+ char *parent=(char *)AllocVec(before+1,MEMF_ANY);if(!parent)return 0;
+ CopyMem((APTR)path,parent,before);parent[before]=0;
+ /* "a/" is a directory as "a" is, but "/" and "a//" name a parent */
+ if(before>1 && parent[before-1]=='/' && parent[before-2]!='/' && parent[before-2]!=':')parent[before-1]=0;
+ BPTR dir=Lock((CONST_STRPTR)parent,SHARED_LOCK);
+ if(dir)got=ReadLink(((struct FileLock *)BADDR(dir))->fl_Task,dir,(CONST_STRPTR)name,(STRPTR)target,sizeof(target)-1);
+ FreeVec(parent);
+ if(got>0 && got<(LONG)sizeof(target)){
+  target[got]=0;
+  BPTR object=Lock((CONST_STRPTR)path,SHARED_LOCK);
+  if(object){
+   BPTR here=CurrentDir(dir),end=Lock((CONST_STRPTR)target,SHARED_LOCK);CurrentDir(here);
+   if(end){link=SameLock(object,end)==LOCK_SAME;UnLock(end);}
+   UnLock(object);
+  }
+  else link=IoErr()!=ERROR_OBJECT_IN_USE;
+ }
+ if(dir)UnLock(dir);
+ return link || got==-2;
+}
 /* Gives the object at path the date that is seconds after 1978-01-01 00:00. Returns 0, or the DOS error
    code. std keeps the date of a file that is still open itself. utimes() of newer C libraries keeps it
    too and sets it again at the close, even when the program wrote to the file after the call. */
@@ -225,8 +264,10 @@ long sdk_set_file_date(const char *path,uint32_t seconds) {
    with a quote and a later semicolon was cut, and a redirection in an argument would be run. Without a
    shell the program gets the argument string as it is.
 
-   sdk_proc_streams stores the Input(), Output() and ErrorOutput() handles of the calling process, which
-   a child inherits (they are valid in every process and stay open as long as the caller does).
+   sdk_proc_streams stores the Input(), Output() and ErrorOutput() handles of the main task, which a child
+   inherits. They are valid in every process and stay open until the program has ended, which waits for
+   every child. The handles of a thread are its own (DOS gives each process new ones on NIL:) and are
+   closed with it, so a child of a thread gets those of the main task too.
 
    sdk_proc_run loads the program, starts it and waits for it to end, in the calling task, and stores
    the return code in *rc. It returns 0, or a DOS error code when the program could not be run at all.
@@ -234,6 +275,10 @@ long sdk_set_file_date(const char *path,uint32_t seconds) {
    file name (NIL: is the null device; it is opened here for input, created and truncated for output) or,
    when the name is NULL, the handle that is given. When the output and the error name the same file they
    share one handle. The handles that this function opens, and only those, are closed before it returns.
+   A handle that is given is used by the parent and by other children at the same time, and DOS puts the
+   arguments of a program into the buffer of its input, where ReadArgs() looks for them. So the child gets
+   a handle structure of its own for it, on the same open file (proc_alias), as exec() of the C library does.
+   PROGDIR: of the child is the directory of its program.
    The return code comes from NP_ExitCode, which DOS calls in the child when the program has ended. The
    function returns only when the child process has gone altogether (NP_NotifyOnDeath: DOS signals
    SIGF_CHILD as the last thing the process does): the exit code is given earlier, while the process still
@@ -245,9 +290,21 @@ static void proc_child_exit(IPTR result,IPTR data) {
  struct proc_child *c=(struct proc_child *)data;
  c->rc=(LONG)result;c->done=1;
 }
+static BPTR main_streams[3];   /* set by sdk_begin */
 void sdk_proc_streams(uintptr_t *in,uintptr_t *out,uintptr_t *err) {
- *in=(uintptr_t)Input();*out=(uintptr_t)Output();*err=(uintptr_t)ErrorOutput();
+ *in=(uintptr_t)main_streams[0];*out=(uintptr_t)main_streams[1];*err=(uintptr_t)main_streams[2];
 }
+/* A second handle structure for the file that fh has open, with a buffer of its own. It is freed with
+   proc_alias_free and never closed: the file belongs to fh. */
+static BPTR proc_alias(BPTR fh) {
+ struct FileHandle *from=(struct FileHandle *)BADDR(fh);
+ struct FileHandle *to=(struct FileHandle *)AllocDosObject(DOS_FILEHANDLE,NULL);
+ if(!to)return BNULL;
+ to->fh_Interactive=from->fh_Interactive;to->fh_Type=from->fh_Type;
+ to->fh_Func3=from->fh_Func3;to->fh_Args=from->fh_Args;to->fh_Arg2=from->fh_Arg2;
+ return MKBADDR(to);
+}
+static void proc_alias_free(BPTR fh) {if(fh)FreeDosObject(DOS_FILEHANDLE,BADDR(fh));}
 long sdk_proc_run(const char *program,const char *arguments,const char *in,const char *out,const char *err,
                   uintptr_t in_h,uintptr_t out_h,uintptr_t err_h,int32_t *rc) {
  if(!program || !arguments || !rc)return ERROR_BAD_NUMBER;
@@ -262,15 +319,27 @@ long sdk_proc_run(const char *program,const char *arguments,const char *in,const
   if(err && out && strcmp(err,out)==0)eh=oh;
   else if(err){eh=Open((CONST_STRPTR)err,MODE_NEWFILE);eo=eh!=BNULL;if(!eh)error=IoErr();}
  }
+ BPTR ia=BNULL,oa=BNULL,ea=BNULL;
+ if(!error && !in && ih && !(ia=proc_alias(ih)))error=ERROR_NO_FREE_STORE;
+ if(!error && !out && oh && !(oa=proc_alias(oh)))error=ERROR_NO_FREE_STORE;
+ if(!error && !err && eh && eh!=oh && !(ea=proc_alias(eh)))error=ERROR_NO_FREE_STORE;
  if(!error){
+  /* Output and error on one handle share one buffer too, so that their order stays. */
+  BPTR ci=ia?ia:ih,co=oa?oa:oh,ce=ea?ea:(!err && eh==oh?co:eh);
+  BPTR home=BNULL,file=Lock((CONST_STRPTR)program,SHARED_LOCK);
+  if(file){home=ParentDir(file);UnLock(file);}
   struct proc_child child={0,0};
   struct Process *p=CreateNewProcTags(NP_Seglist,(IPTR)seg,NP_FreeSeglist,TRUE,NP_Name,(IPTR)program,
-   NP_Arguments,(IPTR)arguments,NP_Input,(IPTR)ih,NP_Output,(IPTR)oh,NP_Error,(IPTR)eh,
+   NP_Arguments,(IPTR)arguments,NP_Input,(IPTR)ci,NP_Output,(IPTR)co,NP_Error,(IPTR)ce,
    NP_CloseInput,FALSE,NP_CloseOutput,FALSE,NP_CloseError,FALSE,NP_StackSize,131072,NP_Cli,TRUE,
-   NP_NotifyOnDeath,TRUE,NP_ExitCode,(IPTR)proc_child_exit,NP_ExitData,(IPTR)&child,TAG_DONE);
-  if(!p){error=IoErr();if(!error)error=ERROR_NO_FREE_STORE;UnLoadSeg(seg);seg=BNULL;}
+   NP_NotifyOnDeath,TRUE,NP_ExitCode,(IPTR)proc_child_exit,NP_ExitData,(IPTR)&child,
+   home?NP_HomeDir:TAG_IGNORE,(IPTR)home,TAG_DONE);
+  if(!p){error=IoErr();if(!error)error=ERROR_NO_FREE_STORE;if(home)UnLock(home);UnLoadSeg(seg);seg=BNULL;}
   else{Wait(SIGF_CHILD);*rc=child.done?(int32_t)child.rc:20;seg=BNULL;}
+  if(oa)Flush(oa);
+  if(ea)Flush(ea);
  }
+ proc_alias_free(ia);proc_alias_free(oa);proc_alias_free(ea);
  if(seg)UnLoadSeg(seg);
  if(io)Close(ih);
  if(oo)Close(oh);
@@ -289,7 +358,12 @@ long sdk_proc_run(const char *program,const char *arguments,const char *in,const
    every task of the program gets THREAD_KICK, and the threads end at their next safe point (a wait in
    sdk_futex_wait or sdk_thread_join, or a call of sdk_thread_poll). A thread that never reaches one
    keeps the program waiting. A thread that calls process::exit or panics records its code here and
-   ends; the main task ends the program at its next safe point. */
+   ends; the main task ends the program at its next safe point.
+
+   A thread that ends early (thread_stop) leaves Rust frames behind that others may still use: a scoped
+   thread borrows from the stack of its parent, a channel without a buffer hands a value over on the
+   stack of the receiver. So it stays where it is, with its stack, until no Rust code runs any more: every
+   other thread has ended or stopped too, and the main task is at the end of the program. */
 #include <dos/dostags.h>
 #ifndef AMI_RUST_ABI11
 #include <proto/task.h>
@@ -323,8 +397,8 @@ static struct Task *clib_owner;
 static int clib_depth;
 static struct MinList clib_waiters;
 static int threads_ready;
-static volatile int threads_started,threads_live,exit_requested,main_waiting;
-static volatile int thread_exit_code=-1;
+static volatile int threads_started,threads_live,threads_stopped,exit_requested,main_waiting;
+static volatile int thread_exit_code,thread_exit_code_set;
 
 static void init_min_list(struct MinList *list) {
  list->mlh_Head = (struct MinNode *)&list->mlh_Tail;
@@ -357,9 +431,22 @@ static void threads_kick_all(void) {
 }
 static void threads_request_exit(int code) {
  Forbid();
- if(thread_exit_code<0)thread_exit_code=code;
+ if(!thread_exit_code_set){thread_exit_code=code;thread_exit_code_set=1;}
  exit_requested=1;threads_kick_all();
  Permit();
+}
+static void clib_leave(void);
+/* Under Forbid(): no Rust code runs any more (see above). */
+static int threads_at_rest(void) {return main_waiting && threads_stopped>=threads_live;}
+/* Ends the calling thread early, when the program is ending. Does not return. */
+static _Noreturn void thread_stop(struct sdk_thread *t) {
+ clib_leave();
+ Forbid();
+ threads_stopped++;
+ if(threads_at_rest())threads_kick_all();
+ while(!threads_at_rest())Wait(THREAD_KICK);
+ Permit();
+ longjmp(t->end,1);
 }
 static void net_task_end(void);
 static void thread_trampoline(void) {
@@ -373,6 +460,7 @@ static void thread_trampoline(void) {
  if(t->joiner)Signal(t->joiner,t->joinmask);
  Remove((struct Node *)&t->node);
  threads_live--;
+ if(threads_at_rest())threads_kick_all();
  if(main_waiting && owner)Signal(owner,THREAD_KICK);
  if(--t->refs==0)FreeVec(t);
  /* Returning ends the process; Forbid() lasts until it is gone. */
@@ -382,6 +470,7 @@ static void thread_trampoline(void) {
 void *sdk_thread_spawn(void (*entry)(void *),void *arg,size_t stack,const char *name) {
  struct sdk_thread *t=(struct sdk_thread *)AllocVec(sizeof(*t),MEMF_PUBLIC|MEMF_CLEAR);
  if(!t)return NULL;
+ if(stack>0x7fffffff){FreeVec(t);return NULL;}   /* pr_StackSize is a LONG */
  t->entry=entry;t->arg=arg;t->refs=2;
  Forbid();threads_init();AddTail((struct List *)&thread_list,(struct Node *)&t->node);threads_live++;threads_started=1;Permit();
  if(stack<16384)stack=16384;
@@ -417,13 +506,14 @@ void sdk_thread_detach(void *handle) {
  struct sdk_thread *t=(struct sdk_thread *)handle;
  Forbid();if(--t->refs==0)FreeVec(t);Permit();
 }
-/* A safe point. When the program is ending, a thread ends here (it does not return) and the main
-   task gets the exit code that a thread asked for (or -1). Otherwise -1. */
-int sdk_thread_poll(void) {
- if(!exit_requested)return -1;
- Forbid();struct sdk_thread *t=thread_self();int code=thread_exit_code;Permit();
- if(t)longjmp(t->end,1);
- return code;
+/* A safe point. When the program is ending, a thread ends here (it does not return), and in the main task
+   the result is 1 and *code the exit code, if a thread asked for one. Otherwise 0. A task that holds the
+   lock of the C library is in the middle of something, such as a rename in several steps, and goes on. */
+int sdk_thread_poll(int *code) {
+ if(!exit_requested || clib_owner==FindTask(NULL))return 0;
+ Forbid();struct sdk_thread *t=thread_self();int set=thread_exit_code_set;*code=thread_exit_code;Permit();
+ if(t)thread_stop(t);
+ return set;
 }
 /* process::exit from a thread: records the code and ends the thread. Returns 0 in the main task
    (and in a task that std did not start), which then ends the program itself. */
@@ -431,14 +521,15 @@ int sdk_thread_exit(int code) {
  Forbid();struct sdk_thread *t=thread_self();Permit();
  if(!t)return 0;
  threads_request_exit(code);
- longjmp(t->end,1);
+ thread_stop(t);
 }
 /* Ends every thread (at its next safe point) and waits for them; the main task, at its end. */
 static void threads_end_all(void) {
  if(!threads_started)return;
+ clib_leave();
  Forbid();
- exit_requested=1;threads_kick_all();
- while(threads_live>0){main_waiting=1;Wait(THREAD_KICK);}
+ exit_requested=1;main_waiting=1;threads_kick_all();
+ while(threads_live>0)Wait(THREAD_KICK);
  main_waiting=0;
  Permit();
  SetSignal(0,THREAD_KICK);
@@ -649,19 +740,32 @@ AROS_UFH3(static void,net_error_entry,AROS_UFHA(struct Hook *,hook,A0),AROS_UFHA
  if(msg->action==1){Forbid();struct net_task *t=net_task_self();if(t)t->error=msg->code;Permit();}
  AROS_USERFUNC_EXIT
 }
+/* The signals that end a wait of the stack. */
+#define NET_BREAK (SIGBREAKF_CTRL_C|THREAD_KICK)
+/* A wait that a signal ended leaves the signal set, and then every later wait would end at once. So one
+   break interrupts one call: it is taken back here, unless the program is ending. Returns whether there
+   was one. */
+static int net_take_break(void) {
+ Forbid();
+ int taken=!exit_requested && (SetSignal(0,0)&NET_BREAK)!=0;
+ if(taken)SetSignal(0,NET_BREAK);
+ Permit();
+ return taken;
+}
 /* The error of the calling task's last call, which failed. */
 static int net_errno(struct Library *b) {
  LONG code;
  Forbid();
  if(b==net_shared.base){struct net_task *t=net_task_self();code=t?t->error:0;if(t)t->error=0;Permit();}
  else{Permit();code=bs_errno(b);}
+ if(code==NET_EINTR)(void)net_take_break();
  return code>0?(int)code:NET_EIO;
 }
 /* A new base, whose waits end with THREAD_KICK too, so that a thread that waits for the network does not
    hold up the end of the program. */
 static struct Library *net_open(void) {
  struct Library *b=OpenLibrary((CONST_STRPTR)"bsdsocket.library",3);
- if(b){struct TagItem tags[]={{NET_TAG_SET(NET_BREAKMASK),SIGBREAKF_CTRL_C|THREAD_KICK},{TAG_DONE,0}};(void)bs_tags(b,tags);}
+ if(b){struct TagItem tags[]={{NET_TAG_SET(NET_BREAKMASK),NET_BREAK},{TAG_DONE,0}};(void)bs_tags(b,tags);}
  return b;
 }
 /* The base for the calling task, opened on first use. *err is 0, NET_EINTR when the program is ending, or
@@ -751,30 +855,45 @@ static struct net_sock *net_sock_find(int64_t h,int *err) {
  Forbid();
  if(net_ready)for(struct MinNode *n=net_socks.mlh_Head;n->mln_Succ;n=n->mln_Succ)
   if(((struct net_sock *)n)->handle==h){found=(struct net_sock *)n;break;}
+ /* The task that owns a socket frees its record: it can be gone after Permit(). */
+ *err=!found||found->closing?NET_EBADF:found->task&&found->task!=me?NET_FOREIGN:0;
  Permit();
- if(!found||found->closing){*err=NET_EBADF;return NULL;}
- if(found->task&&found->task!=me){*err=NET_FOREIGN;return NULL;}
- *err=0;return found;
+ return *err?NULL:found;
 }
 /* Waits until the socket can be read or written. Returns 1 when ready, 0 on timeout, a negative errno on
-   failure. A negative timeout waits without end. */
+   failure. A negative timeout waits without end. The stack refuses a time of more than 100000000 seconds, so a
+   long one is waited for in parts. */
+#define NET_WAIT_SECONDS 1000000
 static int net_wait(struct Library *b,int fd,int for_write,int64_t timeout_ms) {
  if(fd<0||fd>=NET_MAX_FD)return -NET_EMFILE;
- net_fdset set;for(int i=0;i<NET_MAX_FD/32;i++)set.bits[i]=0;
- set.bits[fd>>5]|=1UL<<(fd&31);
- struct net_timeval tv;struct net_timeval *tp=NULL;
- if(timeout_ms>=0){tv.sec=(int32_t)(timeout_ms/1000);tv.usec=(int32_t)((timeout_ms%1000)*1000);tp=&tv;}
- int r=bs_select(b,fd+1,for_write?NULL:&set,for_write?&set:NULL,NULL,tp,NULL);
- if(r<0)return -net_errno(b);
- return r>0?1:0;
+ for(;;){
+  net_fdset set;for(int i=0;i<NET_MAX_FD/32;i++)set.bits[i]=0;
+  set.bits[fd>>5]|=1UL<<(fd&31);
+  struct net_timeval tv;struct net_timeval *tp=NULL;
+  int64_t part=timeout_ms>(int64_t)NET_WAIT_SECONDS*1000?(int64_t)NET_WAIT_SECONDS*1000:timeout_ms;
+  if(timeout_ms>=0){tv.sec=(int32_t)(part/1000);tv.usec=(int32_t)((part%1000)*1000);tp=&tv;}
+  int r=bs_select(b,fd+1,for_write?NULL:&set,for_write?&set:NULL,NULL,tp,NULL);
+  if(r<0)return -net_errno(b);
+  if(r>0)return 1;
+  timeout_ms-=part;
+  if(timeout_ms<=0)return 0;
+ }
 }
 #define NET_ENTER(h,s,b) int e_=0;struct net_sock *s=net_sock_find((h),&e_);if(!s)return -e_;\
 struct net_table *t_=net_base(&e_);if(!t_)return -e_;\
  struct Library *b=t_->base;
 /* A wait before a call shows only that the call would not have waited: on the shared base another thread can
-   be faster. So the call itself must not wait after it, and NET_TAKEN asks the caller to start again. */
+   be faster, and there can be room for a part of the data only. So the call itself must not wait after it, and
+   NET_TAKEN asks the caller to start again. A stack that does not share its bases does not know MSG_DONTWAIT
+   for sending (ABI-v11); there only this task uses the socket, so it is switched to not blocking for the call. A
+   timeout is only given for a socket that blocks (std passes none for one that does not). */
 #define NET_AFTER_WAIT(flags) (timeout_ms>=0&&t_==&net_shared?(flags)|NET_MSG_DONTWAIT:(flags))
-#define NET_COUNT(r) do{if((r)>=0)return (r);int c_=net_errno(b);return -(int64_t)(c_==NET_EAGAIN&&NET_AFTER_WAIT(0)?NET_TAKEN:c_);}while(0)
+#define NET_COUNT(r) do{if((r)>=0)return (r);int c_=net_errno(b);return -(int64_t)(c_==NET_EAGAIN&&timeout_ms>=0?NET_TAKEN:c_);}while(0)
+#define NET_SEND(r,call) do{long on_=1,off_=0;int own_=timeout_ms>=0&&t_!=&net_shared,e_=0;\
+ if(own_)bs_ioctl(b,s->fd,NET_FIONBIO,&on_);\
+ (r)=(call);if((r)<0)e_=net_errno(b);\
+ if(own_)bs_ioctl(b,s->fd,NET_FIONBIO,&off_);\
+ if((r)<0)return -(int64_t)(e_==NET_EAGAIN&&timeout_ms>=0?NET_TAKEN:e_);}while(0)
 /* 0 when sockets can be used (a stack is running), else NET_NO_STACK. */
 int sdk_net_probe(void) {int e=0;return net_base(&e)?0:e;}
 /* A new socket: its handle (greater than 0), or a negative errno. */
@@ -831,8 +950,8 @@ int sdk_net_connect(int64_t h,const void *addr,int len,int64_t timeout_ms) {
 int64_t sdk_net_send(int64_t h,const void *data,size_t n,int flags,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,1,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int r=bs_send(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags));
- NET_COUNT(r);
+ int r;NET_SEND(r,bs_send(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags)));
+ return r;
 }
 int64_t sdk_net_recv(int64_t h,void *data,size_t n,int flags,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
@@ -843,8 +962,8 @@ int64_t sdk_net_recv(int64_t h,void *data,size_t n,int flags,int64_t timeout_ms)
 int64_t sdk_net_sendto(int64_t h,const void *data,size_t n,int flags,const void *addr,int len,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
  if(timeout_ms>=0){int w=net_wait(b,s->fd,1,timeout_ms);if(w<0)return w;if(w==0)return -NET_EAGAIN;}
- int r=bs_sendto(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags),addr,len);
- NET_COUNT(r);
+ int r;NET_SEND(r,bs_sendto(b,s->fd,data,(int)(n>0x7fffffffu?0x7fffffff:n),NET_AFTER_WAIT(flags),addr,len));
+ return r;
 }
 int64_t sdk_net_recvfrom(int64_t h,void *data,size_t n,int flags,void *addr,int *len,int64_t timeout_ms) {
  NET_ENTER(h,s,b)
@@ -883,7 +1002,7 @@ int sdk_net_resolve(const char *name,uint8_t *out,int max) {
   for(char **a=h->addrs;*a&&n<max;a++,n++){for(int i=0;i<4;i++)out[n*4+i]=(uint8_t)(*a)[i];}
  if(locked)ReleaseSemaphore(&lock);
  if(reserved)net_unreserve(t);else CloseLibrary(b);
- return n==0&&exit_requested?-NET_EINTR:n;
+ return n==0&&(exit_requested||net_take_break())?-NET_EINTR:n;
 }
 
 /* The C library keeps one errno for all tasks of a program, and a call can set it and then wait
@@ -924,9 +1043,17 @@ void sdk_clib_unlock(int token) {
  Permit();
 }
 
+/* Gives the lock back however often the calling task holds it: it will not return to the code that would. */
+static void clib_leave(void) {
+ if(clib_owner!=FindTask(NULL))return;
+ clib_depth=1;sdk_clib_unlock(1);
+}
+
 /* A futex on Exec signals: wait while *address == expected, until sdk_futex_wake, the timeout
    (microseconds; negative is none) or a THREAD_KICK. Returns 1 for a timeout, 0 otherwise; a return
-   can be spurious, as a futex's can. */
+   can be spurious, as a futex's can. timer.device adds the time since the start to the timeout in 32 bits
+   of seconds, so a longer one than FUTEX_SECONDS (34 years) is cut and its end is a spurious return. */
+#define FUTEX_SECONDS (1ULL<<30)
 int sdk_futex_wait(volatile uint32_t *address,uint32_t expected,int64_t timeout_us) {
  BYTE signal=AllocSignal(-1);
  if(signal<0){Delay(1);return 0;}
@@ -937,21 +1064,21 @@ int sdk_futex_wait(volatile uint32_t *address,uint32_t expected,int64_t timeout_
   if(timer && !OpenDevice((CONST_STRPTR)TIMERNAME,UNIT_MICROHZ,(struct IORequest *)timer,0))timer_open=1;
  }
  struct futex_waiter w;w.address=address;w.task=FindTask(NULL);w.mask=1UL<<signal;w.woken=0;
- int timed_out=0;
+ int timed_out=0,cut=0;
  Forbid();threads_init();
  if(*address==expected && !exit_requested && (timeout_us<0 || timer_open)){
   AddTail((struct List *)&futex_list,(struct Node *)&w.node);
   ULONG wait=w.mask|THREAD_KICK;
   if(timer_open){
    uint64_t us=(uint64_t)timeout_us;
-   if(us>(uint64_t)0xffffffffULL*1000000ULL)us=(uint64_t)0xffffffffULL*1000000ULL;
+   if(us>FUTEX_SECONDS*1000000ULL){us=FUTEX_SECONDS*1000000ULL;cut=1;}
    timer->tr_node.io_Command=TR_ADDREQUEST;timer->tr_time.tv_secs=(ULONG)(us/1000000);timer->tr_time.tv_micro=(ULONG)(us%1000000);
    SendIO((struct IORequest *)timer);wait|=1UL<<port->mp_SigBit;
   }
   for(;;){
    ULONG got=Wait(wait);
    if(w.woken || (got&THREAD_KICK))break;
-   if(timer_open && CheckIO((struct IORequest *)timer)){timed_out=1;break;}
+   if(timer_open && CheckIO((struct IORequest *)timer)){timed_out=!cut;break;}
   }
   if(!w.woken)Remove((struct Node *)&w.node);
  }
@@ -1005,18 +1132,20 @@ static long *tls_slots;
 static int tls_count,tls_capacity;
 long sdk_tls_alloc(void) {
  if(!task_storage_ready())return 0;
+ long slot=TS_ALLOC();
+ if(slot<=0)return slot;
+ /* Several threads can get here at once, so the place is taken in the same Forbid() that finds it. */
+ Forbid();
  if(tls_count==tls_capacity){
   int capacity=tls_capacity?tls_capacity*2:32;
   long *bigger=(long *)AllocVec(capacity*sizeof(long),MEMF_ANY);
-  if(!bigger)return 0;
-  Forbid();
+  if(!bigger){Permit();TS_FREE(slot);return 0;}
   for(int i=0;i<tls_count;i++)bigger[i]=tls_slots[i];
-  long *old=tls_slots;tls_slots=bigger;tls_capacity=capacity;
-  Permit();
-  if(old)FreeVec(old);
+  if(tls_slots)FreeVec(tls_slots);
+  tls_slots=bigger;tls_capacity=capacity;
  }
- long slot=TS_ALLOC();
- if(slot>0){Forbid();tls_slots[tls_count++]=slot;Permit();}
+ tls_slots[tls_count++]=slot;
+ Permit();
  return slot;
 }
 void sdk_tls_free(long slot) {
@@ -1113,6 +1242,7 @@ int sdk_begin(int argc,char **argv) {
  if(!context_key){CloseLibrary(mandatory_dos);mandatory_dos=NULL;owner=NULL;return 20;}
  registry_pool=CreatePool(MEMF_ANY,8192,2048);
  if(!registry_pool){CloseLibrary(mandatory_dos);mandatory_dos=NULL;owner=NULL;context_key=0;return 20;}
+ main_streams[0]=Input();main_streams[1]=Output();main_streams[2]=ErrorOutput();
  claimed=0;active=1;return 0;
 }
 uint64_t sdk_context(void) {return active && !closing && owner_is_current()?context_key:0;}
@@ -3046,7 +3176,7 @@ _Noreturn void sdk_fatal(uint64_t reason) {
   if(t){
    static const uint8_t text[]="ami-rust fatal in a thread\n";
    for(size_t i=0;i<sizeof(text)-1;i++)RawPutChar(text[i]);
-   (void)reason;threads_request_exit(20);longjmp(t->end,1);
+   (void)reason;threads_request_exit(20);thread_stop(t);
   }
  }
  if(closing){
@@ -3150,6 +3280,6 @@ int main(int argc,char **argv) {
  if(closed || fatal_started)return 20;
  /* A thread that asked to end the program (process::exit, or a panic: 20) gives the code when the
     main task itself ended normally. */
- if(result==0 && thread_exit_code>=0)return thread_exit_code;
+ if(result==0 && thread_exit_code_set)return thread_exit_code;
  return result==0||result==10||result==20?result:20;
 }

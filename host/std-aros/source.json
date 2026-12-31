@@ -13,7 +13,7 @@
   },
   "patch": {
     "repository_path": "host/std-aros/std-aros.patch",
-    "sha256": "1502073835c586361b70a108a9aa91a4c0ca3c184d1f8b71ff378e18b34c56c7",
+    "sha256": "dff6793dd9cbea9b4ece32190f1a65b0ad7d6aa903590908d0cd35256cde905b",
     "strip": 1,
     "apply_in": "lib/rustlib/src/rust"
   },
@@ -46,7 +46,7 @@
     {
       "path": "library/std/src/sys/alloc/aros.rs",
       "before_sha256": null,
-      "after_sha256": "9a44b4d992874c380bbbf3d300c77485f6f21991544263c787895e9e95ea84e1"
+      "after_sha256": "67971acab3e046c5835e2a3a0f1b23669b720f722e588cd95868e6ce72d6e34a"
     },
     {
       "path": "library/std/src/sys/alloc/mod.rs",
@@ -81,7 +81,7 @@
     {
       "path": "library/std/src/sys/fs/aros.rs",
       "before_sha256": null,
-      "after_sha256": "a9c04810be66574f18adcadd8f4b36b317d106952324d9f48d7ed81ef85854ee"
+      "after_sha256": "8dfdc0160668b03adfc3b5005a1cffdccfc9ac50c50a9eee108f5ba784fa0fd3"
     },
     {
       "path": "library/std/src/sys/fs/mod.rs",
@@ -91,7 +91,7 @@
     {
       "path": "library/std/src/sys/io/error/aros.rs",
       "before_sha256": null,
-      "after_sha256": "0115ff8d4c229fe135e644f3d79adeefd36ad5f77b1d8fdb53c9f5a0e76ae309"
+      "after_sha256": "72261bda5e33345bd118cc5ae294f8e5b7dba248616e946a1c8b6f325f6685b1"
     },
     {
       "path": "library/std/src/sys/io/error/mod.rs",
@@ -106,7 +106,7 @@
     {
       "path": "library/std/src/sys/net/connection/aros.rs",
       "before_sha256": null,
-      "after_sha256": "c6881d8c3292da34671401ce7245d563b5220f41779bff5157f3c85e6e187880"
+      "after_sha256": "0ab89fd7e3a31d1a53d232aa72332be3b96a34ece55bf6923d28ddce6b829d96"
     },
     {
       "path": "library/std/src/sys/net/connection/mod.rs",
@@ -116,7 +116,7 @@
     {
       "path": "library/std/src/sys/pal/aros/mod.rs",
       "before_sha256": null,
-      "after_sha256": "de0aad2a7474e197270eec028eaac4be03773a29c4f7d9be53653b090a4a5dea"
+      "after_sha256": "3f96dc9c622b0fb02e0deb5f7d434804f0691dc13209da8073ac687c63dc6f60"
     },
     {
       "path": "library/std/src/sys/pal/mod.rs",
@@ -126,7 +126,7 @@
     {
       "path": "library/std/src/sys/path/aros.rs",
       "before_sha256": null,
-      "after_sha256": "4b6ca9ee6672728bcc0a44dd702caf80c77119da4e1c3053aff0580a9b5e6d22"
+      "after_sha256": "6a456ddc8f23ed3dd27b07ebc25d15a907b5cf10626f462253481e863803b7a4"
     },
     {
       "path": "library/std/src/sys/path/mod.rs",
@@ -146,7 +146,7 @@
     {
       "path": "library/std/src/sys/process/aros.rs",
       "before_sha256": null,
-      "after_sha256": "4fbbe1e2b64b6a44eaaa55403a10bdfe68776979f3b4775dfcaf32e50e044ac0"
+      "after_sha256": "804ab533e517d384e860635add3c5b3d9ed6a05046bc2e4fcc9de6cccbcbb302"
     },
     {
       "path": "library/std/src/sys/process/mod.rs",
@@ -211,7 +211,7 @@
     {
       "path": "library/std/src/sys/thread/aros.rs",
       "before_sha256": null,
-      "after_sha256": "571667d992e974bdb254de62b2bfcd2ef7f38fab3c1c8a3d2621af022c07fb30"
+      "after_sha256": "808d89401f2b15a0116650da14a32e48a03c6ca3969e11435b4507e807dc3815"
     },
     {
       "path": "library/std/src/sys/thread/mod.rs",

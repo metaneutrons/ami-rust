@@ -22,9 +22,9 @@ the patched `std` supplies `rust_sdk_main`, which calls it with the `argc` and
 itself.
 
 - **Exit status.** `Ok` is 0. An error returned from `main` is 10. A panic, an
-  abort and a failed infallible allocation are 20. `process::exit(n)` and
-  `ExitCode::from(n)` give `n` as it is, except that 1 (what an error returned
-  from `main` gives, and what `ExitCode::FAILURE` is) is reported as 10.
+  abort and a failed infallible allocation are 20. `process::exit(n)`
+  gives `n` as it is, and so does `ExitCode::from(n)`, except that 1 (what an error
+  returned from `main` gives, and what `ExitCode::FAILURE` is) is reported as 10.
 - **The `aros` crate.** `aros::dispatch` can be called once from `fn main` and
   gives the program its `aros::Context`; the `context` mode does that. A crate that
   uses `aros::entry!` is not a `std` program: `entry!` and `std` both define the

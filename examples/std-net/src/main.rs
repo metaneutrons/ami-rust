@@ -461,6 +461,79 @@ fn shared(t: &mut T) {
     t.check("closed-by-another-thread", again, String::new());
 }
 
+/// Timeouts at the edges, and with a socket that does not block.
+fn bounds(t: &mut T) {
+    let listener = TcpListener::bind(loopback(0)).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let client = TcpStream::connect(addr).unwrap();
+    let (mut server, _) = listener.accept().unwrap();
+    t.is("read-timeout-zero", kind(&client.set_read_timeout(Some(Duration::ZERO))), "InvalidInput".to_string());
+    t.is("write-timeout-zero", kind(&client.set_write_timeout(Some(Duration::ZERO))), "InvalidInput".to_string());
+    t.is("connect-timeout-zero", kind(&TcpStream::connect_timeout(&addr, Duration::ZERO)), "InvalidInput".to_string());
+    // a socket that does not block does not wait for its timeout
+    client.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    client.set_nonblocking(true).unwrap();
+    let start = Instant::now();
+    let r = (&client).read(&mut [0u8; 4]);
+    t.check("nonblocking-with-timeout", kind(&r) == "WouldBlock" && start.elapsed() < Duration::from_secs(1), format!("{} after {:?}", kind(&r), start.elapsed()));
+    client.set_nonblocking(false).unwrap();
+    let udp = UdpSocket::bind(loopback(0)).unwrap();
+    udp.set_nonblocking(true).unwrap();
+    udp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    let start = Instant::now();
+    let r = udp.recv(&mut [0u8; 4]);
+    t.check("udp-nonblocking-with-timeout", kind(&r) == "WouldBlock" && start.elapsed() < Duration::from_secs(1), format!("{} after {:?}", kind(&r), start.elapsed()));
+    // very long timeouts
+    for long in [Duration::from_secs(100_000_001), Duration::from_secs(1 << 32), Duration::MAX] {
+        client.set_read_timeout(Some(long)).unwrap();
+        server.write_all(b"data").unwrap();
+        let mut got = [0u8; 4];
+        let r = (&client).read_exact(&mut got);
+        t.check(&format!("read-timeout-{}s", long.as_secs()), r.is_ok() && &got == b"data", format!("{r:?}"));
+    }
+    udp.set_nonblocking(false).unwrap();
+    udp.set_read_timeout(Some(Duration::from_secs(1 << 32))).unwrap();
+    let (me, stop) = (udp.local_addr().unwrap(), Instant::now());
+    let other = thread::spawn(move || { thread::sleep(Duration::from_millis(400)); UdpSocket::bind(loopback(0)).unwrap().send_to(b"late", me).unwrap(); });
+    let r = udp.recv(&mut [0u8; 8]);
+    t.check("a-long-timeout-waits", r.is_ok(), format!("{r:?} after {:?}", stop.elapsed()));
+    other.join().unwrap();
+    // a write that the other side does not take ends with its timeout
+    thread::spawn(|| { thread::sleep(Duration::from_secs(25)); println!("RESULT net write-timeout FAIL (still waiting)"); std::process::exit(10); });
+    client.set_write_timeout(Some(Duration::from_millis(500))).unwrap();
+    let block = vec![7u8; 4 << 20];
+    let start = Instant::now();
+    let r = loop { match (&client).write(&block) { Ok(_) => {} r => break r } };
+    t.check("write-timeout", matches!(kind(&r).as_str(), "WouldBlock" | "TimedOut") && start.elapsed() < Duration::from_secs(20), format!("{} after {:?}", kind(&r), start.elapsed()));
+}
+
+/// Ctrl-C interrupts one call; the ones after it wait again.
+fn break_(t: &mut T) {
+    let socket = UdpSocket::bind(loopback(0)).unwrap();
+    let me = socket.local_addr().unwrap();
+    let sender = thread::spawn(move || {
+        let status = std::process::Command::new("C:Status").output().unwrap();
+        let text = String::from_utf8_lossy(&status.stdout).into_owned();
+        println!("INFO Status: {text:?}");
+        let number: String = text.lines().find(|l| l.contains("prog")).map(|l| l.chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit()).collect()).unwrap_or_default();
+        thread::sleep(Duration::from_millis(300));
+        let r = std::process::Command::new("C:Break").args([number.as_str(), "C"]).status();
+        println!("INFO Break {number}: {r:?}");
+        thread::sleep(Duration::from_millis(500));
+        UdpSocket::bind(loopback(0)).unwrap().send_to(b"x", me).unwrap();
+    });
+    let mut interrupted = 0u32;
+    let mut b = [0u8; 4];
+    let got = loop {
+        match socket.recv(&mut b) {
+            Err(e) if e.kind() == ErrorKind::Interrupted => { interrupted += 1; if interrupted > 100_000 { break None; } }
+            r => break Some(r.map_err(|e| e.kind())),
+        }
+    };
+    t.is("one-break-one-interruption", (got, interrupted), (Some(Ok(1)), 1));
+    let _ = sender.join();
+}
+
 /// The program ends although two threads wait on sockets.
 fn exit(t: &mut T) {
     let (tx, rx) = mpsc::channel();
@@ -503,6 +576,8 @@ fn main() -> ExitCode {
         "limit" => limit(&mut t),
         "clones" => clones(&mut t),
         "shared" => shared(&mut t),
+        "bounds" => bounds(&mut t),
+        "break" => break_(&mut t),
         "exit" => exit(&mut t),
         _ => {
             eprintln!("usage: std-net nostack|tcp|udp|lookup|threads|many|limit|clones|shared|exit");

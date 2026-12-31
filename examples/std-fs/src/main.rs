@@ -726,7 +726,135 @@ fn main() -> ExitCode {
             println!("INFO a DOS variable as a file (ENV:): {:?}", env.map_err(|e| e.kind()));
             clean(&["with space", "two.dots.txt"]);
         }
-        _ => println!("modes: rw large seek open trunc dup unlink sync unsupported paths errors requesters seekprobe seekro seekwrite requesterson meta times dirs readdir perm copy removeall rename canon settimes"),
+        "offsets" => {
+            // A size or a position that the file system cannot reach is an error and leaves the file alone.
+            clean(&["o"]);
+            for big in [1u64 << 31, 1 << 32, (1 << 32) + 5] {
+                fs::write(p("o"), b"content").unwrap();
+                let r = OpenOptions::new().write(true).open(p("o")).and_then(|f| f.set_len(big));
+                let size = fs::metadata(p("o")).unwrap().len();
+                t.check(&format!("set_len({big})"), if r.is_ok() { size == big } else { fs::read(p("o")).unwrap() == b"content" }, format!("{:?}, size {size}", r.map_err(|e| e.raw_os_error())));
+                fs::write(p("o"), b"content").unwrap();
+                let mut f = OpenOptions::new().write(true).open(p("o")).unwrap();
+                let r = f.seek(SeekFrom::Start(big)).and_then(|_| f.write(b"x"));
+                drop(f);
+                let size = fs::metadata(p("o")).unwrap().len();
+                t.check(&format!("a write at {big}"), if r.is_ok() { size == big + 1 } else { fs::read(p("o")).unwrap() == b"content" }, format!("{:?}, size {size}", r.map_err(|e| e.raw_os_error())));
+            }
+            clean(&["o"]);
+        }
+        "handles" => {
+            // With every descriptor in use, opening a file or a directory is an error, and all works again afterwards.
+            clean(&["h"]);
+            fs::write(p("h"), b"h").unwrap();
+            let mut files = Vec::new();
+            let error = loop {
+                match File::open(p("h")) { Ok(f) => files.push(f), Err(e) => break Some(e) }
+                if files.len() == 1000 { break None; }
+            };
+            let held = files.len();
+            println!("INFO {held} files open at once, then {error:?}");
+            if let Some(e) = error {
+                t.check("the file is not reported as missing", e.kind() != ErrorKind::NotFound && e.raw_os_error().is_some(), format!("{e:?}"));
+                let r = fs::read_dir(BASE).map(|d| d.count());
+                t.check("read_dir is an error too", r.is_err(), format!("{r:?}"));
+            }
+            drop(files);
+            let blocks: Vec<Vec<u8>> = (1..200).map(|n| vec![n as u8; n * 40]).collect();
+            t.check("the memory is sound", blocks.iter().enumerate().all(|(i, b)| b.iter().all(|&x| x == (i + 1) as u8)), String::new());
+            t.check("read_dir works again", fs::read_dir(BASE).map(|d| d.count()).unwrap_or(0) >= 1, String::new());
+            clean(&["h"]);
+        }
+        "appends" => {
+            // Each write of a handle opened for appending goes to the end, also when several handles write.
+            clean(&["log"]);
+            const LINES: usize = 200;
+            let hs: Vec<_> = (0..3).map(|n| std::thread::spawn(move || {
+                let mut f = OpenOptions::new().append(true).create(true).open(p("log")).unwrap();
+                for i in 0..LINES { f.write_all(format!("{n}:{i:04}\n").as_bytes()).unwrap(); }
+            })).collect();
+            for h in hs { h.join().unwrap(); }
+            let text = fs::read_to_string(p("log")).unwrap();
+            let complete = (0..3).map(|n| (0..LINES).filter(|i| text.contains(&format!("{n}:{i:04}\n"))).count()).sum::<usize>();
+            t.is_eq("no line is lost", (complete, text.len()), (3 * LINES, 3 * LINES * 7));
+            clean(&["log"]);
+        }
+        "values" => {
+            for code in [-1, i32::MIN, 0, 99, 100_000] {
+                let e = io::Error::from_raw_os_error(code);
+                t.check(&format!("the text of error {code}"), !format!("{e}").is_empty() && !format!("{e:?}").is_empty(), format!("{e}").chars().take(60).collect());
+            }
+            clean(&["v"]);
+            fs::write(p("v"), pattern(50, 1)).unwrap();
+            let mut f = OpenOptions::new().read(true).write(true).open(p("v")).unwrap();
+            f.seek(SeekFrom::Start(100)).unwrap();
+            f.set_len(200).unwrap();
+            let mut b = [1u8; 10];
+            t.is_eq("a read where set_len made the file longer", (f.read(&mut b).ok(), b), (Some(10), [0; 10]));
+            t.is_eq("the position after it", f.stream_position().ok(), Some(110));
+            f.set_len(0).unwrap();
+            t.is_eq("set_len leaves the position", f.stream_position().ok(), Some(110));
+            f.write_all(b"x").unwrap();
+            drop(f);
+            t.is_eq("a write there", fs::read(p("v")).map(|v| (v.len(), v.last().copied())).ok(), Some((111, Some(b'x'))));
+            let r = File::open(p("v")).unwrap().sync_all();
+            t.check("sync_all of a handle that reads", r.is_ok(), format!("{r:?}"));
+            clean(&["v"]);
+            // A path that starts with a colon is at the root of the current volume.
+            fs::create_dir_all("RAM:ami-c/d").unwrap();
+            fs::write("RAM:ami-f", b"root").unwrap();
+            fs::write("ami-f", b"here").unwrap();
+            t.is_eq("a file at the root", fs::read(":ami-f").ok(), Some(b"root".to_vec()));
+            t.is_eq(":a/../b", fs::read(":ami-c/../ami-f").ok(), Some(b"root".to_vec()));
+            t.is_eq(":a/./b", fs::metadata(":ami-c/./d").map(|m| m.is_dir()).ok(), Some(true));
+            let found = fs::read_dir(":").map(|d| d.filter_map(|e| e.ok()).filter(|e| e.file_name() == "ami-f").map(|e| fs::read(e.path()).ok()).collect::<Vec<_>>());
+            t.is_eq("an entry of read_dir(\":\")", found.ok(), Some(vec![Some(b"root".to_vec())]));
+            let _ = fs::remove_dir_all("RAM:ami-c");
+            let _ = fs::remove_file("RAM:ami-f");
+            let _ = fs::remove_file("ami-f");
+        }
+        "softlink" => {
+            // A soft link is not followed when a tree is removed.
+            rm_all("target"); let _ = fs::remove_file(p("link"));
+            fs::create_dir_all(p("target")).unwrap();
+            fs::write(p("target/keep"), b"k").unwrap();
+            let made = std::process::Command::new("C:MakeLink").args(["FROM", &p("link"), "TO", &p("target"), "FORCE"]).status();
+            println!("INFO MakeLink {made:?}, reads through it: {:?}", fs::read(p("link/keep")).map_err(|e| e.kind()));
+            let linked = fs::read(p("link/keep")).is_ok();
+            t.is_eq("a soft link is one for symlink_metadata", fs::symlink_metadata(p("link")).map(|m| m.file_type().is_symlink()).ok(), linked.then_some(true));
+            let r = fs::remove_dir_all(p("link"));
+            t.check("remove_dir_all of the link leaves the target", fs::read(p("target/keep")).is_ok(), format!("{r:?}"));
+            if fs::symlink_metadata(p("link")).is_ok() {
+                let r = fs::remove_file(p("link"));
+                t.check("remove_file removes the link", r.is_ok() && fs::read(p("target/keep")).is_ok(), format!("{r:?}"));
+            }
+            // a link to nothing
+            let made = std::process::Command::new("C:MakeLink").args(["FROM", &p("link"), "TO", &p("target"), "FORCE"]).status();
+            rm_all("target");
+            let m = fs::symlink_metadata(p("link")).map(|m| m.file_type().is_symlink());
+            let r = fs::remove_file(p("link"));
+            t.check("a link to nothing can be examined and removed", matches!(m, Ok(true)) && r.is_ok(), format!("{made:?} {m:?} {r:?}"));
+            rm_all("target");
+        }
+        "renamedate" => {
+            // A date that was set on an open file stays with the file when it is renamed.
+            use std::time::{Duration, UNIX_EPOCH};
+            let at = UNIX_EPOCH + Duration::from_secs(1_300_000_000);
+            clean(&["tmp", "final"]);
+            let mut f = File::create(p("tmp")).unwrap();
+            f.write_all(b"1").unwrap();
+            f.set_modified(at).unwrap();
+            let renamed = fs::rename(p("tmp"), p("final"));
+            println!("INFO rename of an open file: {renamed:?}");
+            if renamed.is_ok() {
+                fs::write(p("tmp"), b"another").unwrap();
+                drop(f);
+                t.is_eq("the renamed file has the date", fs::metadata(p("final")).unwrap().modified().ok(), Some(at));
+                t.check("the new file of the old name does not", fs::metadata(p("tmp")).unwrap().modified().ok() != Some(at), String::new());
+            }
+            clean(&["tmp", "final"]);
+        }
+        _ => println!("modes: rw large seek open trunc dup unlink sync unsupported paths errors requesters seekprobe seekro seekwrite requesterson meta times dirs readdir perm copy removeall rename canon settimes offsets handles appends values softlink renamedate"),
     }
     println!("RESULT fs summary {} of {} checks passed", t.total - t.failed, t.total);
     if t.failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(3) }

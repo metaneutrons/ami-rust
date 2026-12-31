@@ -48,7 +48,9 @@ Each was found by this test, and each has a check that fails without the workaro
 2. **Access modes.** The C library accepted a write on a handle opened for reading and a read on
    one opened for writing. `std` refuses both with `EBADF`.
 3. **Append.** A write on a handle opened for append after a `seek` did not go to the end. `std`
-   moves to the end before every write of an append handle.
+   moves to the end before every write of an append handle, and holds the lock of the C library until the
+   data is written, so that threads with handles of their own do not write over each other. DOS has no such
+   lock between two programs.
 4. **Seek past the end.** The C library extends the file at once, on both ABIs, and for a
    handle that can only read as well: a read-only `seek(Start(3000))` on a 1000-byte file made it
    3000 bytes long. On ABI-v11 it also extends by the wrong amount: `Start(n)` and `Current(n)`
@@ -100,6 +102,21 @@ Each was found by this test, and each has a check that fails without the workaro
     is closed; a write after `set_modified` cancels that, because on Unix the write would change the date
     too.
 
+    DOS renames a file that is open, so the name is asked for (`NameFromFH`, bridge function `sdk_fd_name`)
+    just before the close.
+14. **Large positions on ABI-v11.** The C library cuts a position to 32 bits without an error: `set_len` of 4 GiB
+    emptied the file, and a write at 4 GiB went to the start. `std` returns `EFBIG` for a size and for a write
+    at a position above 2 GiB - 1 there.
+15. **All descriptors in use.** ABI-v11 has 128. `open` then fails without an error code, and `opendir` writes
+    before the start of its table and damages memory. `std` checks for a free one before `opendir` and reports
+    `EMFILE` for both.
+16. **Soft links on ABI-v11.** `lstat64` follows a soft link, so a link to a directory was a directory for `std`
+    and neither `remove_file` nor `remove_dir_all` could remove it. `std` asks the file system for the link first (`ReadLink`, bridge function
+    `sdk_path_is_softlink`) and checks the answer: the CD file system names a target for every plain file.
+17. **`ftruncate` moves the position.** `std` puts it back, as POSIX has it. `fsync` of a handle that only reads is
+    an error on ABI-v11 and does nothing in `std`.
+18. **`strerror` of a negative number** reads outside its table and can crash; `std` does not call it for one.
+
 Setting the date: DOS keeps one date per object, so only the modification time can be set, as a whole
 second from 1 January 1978 to 7 February 2106 (outside that, `InvalidInput`). `set_times` with only an
 access time is `Unsupported`. The date is set with `SetFileDate` through the bridge function
@@ -136,7 +153,7 @@ Cancel. A matrix run must treat that mode as an expected timeout.
 
 ## Modes and results
 
-All 25 modes pass on both ABIs, with 278 checks on each (the 26th mode, `requesterson`, waits by design), every boot on the first attempt.
+All modes pass: 310 checks on ABI-v1 (x86-64 and AArch64) and 318 on ABI-v11. The mode `requesterson` waits by design.
 
 | Mode | Checks | What it covers |
 | --- | --- | --- |
@@ -165,6 +182,12 @@ All 25 modes pass on both ABIs, with 278 checks on each (the 26th mode, `request
 | `removeall` | 5 | `remove_dir_all` of a tree of 180 files, a missing directory, a file |
 | `rename` | 31 | a new name, over a file, to itself (also through dots), a change of case and back, file and directory against each other, over an empty and a non-empty directory, into a directory, a directory into itself, a missing source and directory, another volume, an assign, an open destination and an open source, no temporary name left |
 | `canon` | 15 | a file, a directory, a volume, an assign and a file below it, relative, dots, other case, missing file and volume, the empty path, the delivery volume, a file open for writing |
+| `offsets` | 6 | ABI-v11 only: `set_len` and a write at 2 GiB, 4 GiB and just above: done, or an error that leaves the file as it was |
+| `handles` | 2 or 4 | files until none can be opened or 1000 are open (ABI-v1), then a file and a directory more are errors, the memory is sound and all works again |
+| `appends` | 1 | three threads append 200 lines each through handles of their own; no line is lost |
+| `values` | 14 | texts of negative and unknown error numbers, `set_len` and the position, `sync_all` of a handle that reads, paths that start with a colon |
+| `softlink` | 3 | a soft link made with `C:MakeLink` is a link for `symlink_metadata`; `remove_dir_all` and `remove_file` of it leave the target |
+| `renamedate` | 2 | the date set on an open file stays with it when it is renamed |
 | `settimes` | 23 | dates from 1978 to 2106 and past 2038, a fraction of a second, 1977, 1970 and after 2106 refused, both times, none, a directory, a missing file, `File::set_modified` (also after a change of directory, on a written file, with a later write, with a duplicate open, on a clone), now |
 
 Observed facts that the checks do not assert (they print `INFO`):
@@ -195,12 +218,12 @@ Observed facts that the checks do not assert (they print `INFO`):
 ## Not verified
 
 - Volumes other than `RAM:` (FAT, FFS, PFS3), and files above 2 GiB: no suitable volume could be
-  provisioned (AROS-NX#121). The offsets of `std` are 64-bit; on ABI-v11 `Limit` for such offsets
-  was not exercised here.
-- Behaviour with more than one task, and file locking (`Unsupported`).
+  provisioned (AROS-NX#121). The offsets of `std` are 64-bit on ABI-v1 and limited to 2 GiB on
+  ABI-v11.
+- File locking (`Unsupported`).
 - Whether the requesters stay off if a call is interrupted by a break, and what several tasks that change the setting at once see.
 - Reading from a directory that was opened as a file.
-- Symbolic links (no way to create one yet), a file or directory on a volume other than `RAM:` and the
+- Soft links on another volume than `RAM:`, a file or directory on a volume other than `RAM:` and the
   delivery volume, and names with characters above 127 in `read_dir`.
 - Time zones other than UTC. The C library adds the zone's offset to file dates as it does to the clock;
   `std` does not subtract it when it sets a date, so a date set in another zone would read back shifted
