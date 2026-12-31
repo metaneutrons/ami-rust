@@ -105,8 +105,8 @@ aros-native-build = { git = "https://github.com/metaneutrons/ami-rust", tag = "v
 ```
 
 **From the ami-rust registry**, `crates.metaneutrons.cc`, a read-only Cargo
-registry that the release workflow fills with the `aros-*` library crates and
-the build tooling (`aros-native-build`, `aros-elf`) of each release, starting with 0.2.0. Published versions
+registry with the `aros-*` library crates and the build tooling
+(`aros-native-build`, `aros-elf`) of each release, starting with 0.2.0. Published versions
 never change. Add the registry once to `.cargo/config.toml`:
 
 ```toml

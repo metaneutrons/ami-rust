@@ -3,7 +3,7 @@ title: Troubleshooting
 description: Causes and fixes for the build and start-up problems you are most likely to meet with ami-rust.
 ---
 
-Find your symptom by its message. Build problems come first, then problems on the AROS system. Each build message below was reproduced with the 0.6.0 toolchain, except two: `can't find crate for 'std'`, which toolchains without `std` print and which was reproduced with 0.2.0, and `restricted_std`, which only 0.3.0 prints.
+Find your symptom by its message. Build problems come first, then problems on the AROS system. Each build message below was reproduced with the 0.5.0 toolchain, except two: `can't find crate for 'std'`, which toolchains without `std` print and which was reproduced with 0.2.0, and `restricted_std`, which only 0.3.0 prints.
 
 ## Build problems
 
