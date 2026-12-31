@@ -131,16 +131,24 @@ is reported in the `IoOutcome`, not as an `Err`.
 | Item | Use |
 | --- | --- |
 | `Dir::open(context, path)` | Opens a directory; it is an `Iterator` of `Result<Entry, Error>`, or call `next_entry`. |
-| `Entry` | Name (bytes), `is_dir`, `is_file`, `size`, `protection`, `modified`, raw `entry_type`. |
+| `Entry` | Name (bytes), `is_dir`, `is_file`, `size`, `protection`, `comment`, `modified`, raw `entry_type`. |
 | `metadata(context, path)` | The `Entry` of one path. |
 | `create_dir`, `delete`, `rename` | Create a directory, delete a file or empty directory, rename or move within a volume. |
+| `set_protection`, `set_comment`, `set_modified` | Set the protection bits, the comment (at most 79 bytes) and the date of an entry. |
+| `volume_info(context, path)` | A `VolumeInfo`: blocks in total and in use, bytes per block, `free_bytes`, `is_write_protected`. |
+| `flush_volume(context, path)` | Asks the file system to write what it holds in memory. |
 | `current_dir`, `set_current_dir` | Read or change the task's current directory; the change is undone when the program ends. |
 | `var`, `set_var`, `delete_var` with `VarScope` | Local (per process) and global (`ENV:`) variables, `Any` looking at local ones first. |
 | `Template::parse(spec)` and `Template::read(args)` | Match the program's arguments against a `ReadArgs` template; see below. |
 
 Names and values are byte strings. The protection bits follow DOS: the low four
 (delete, execute, write and read) are set when the action is *denied*. The
-`FIBB_HOLD` bit exists only on ABI-v1.
+`FIBB_HOLD` bit exists only on ABI-v1. `set_protection` replaces all of them.
+
+`flush_volume` reports what the file system answers. How much that covers is up
+to the file system, and a drive can have a cache of its own, so it is no
+guarantee against a power failure. A file system that lacks an operation
+reports the native error 209 (`ERROR_ACTION_NOT_KNOWN`).
 
 The bridge releases every lock it takes, even the lock of a `Dir` that you forget,
 and it restores a changed current directory when the program ends. A variable

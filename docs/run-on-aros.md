@@ -7,14 +7,14 @@ description: Get an ami-rust executable onto an AROS system, start it, and read 
 
 ## What the target system must provide
 
-The native start-up code checks its environment before it runs any Rust code. If a check fails the program returns immediately, with return code 20 (or 10 for too many or too long arguments), and prints nothing.
+The native start-up code checks its environment before it runs any Rust code. If a check fails the program returns immediately, with return code 20 (or 10 for too many or too long arguments), and prints nothing, except when the memory for its stack is missing.
 
 | Requirement | Why |
 | --- | --- |
 | The AROS ABI that matches the target you built for | `x86_64-unknown-aros-abi1` needs upstream AROS ABI-v1; `x86_64-unknown-aros-abi11` needs [Deadwood's AROS](https://github.com/deadwood2/AROS) ABI-v11. See [targets and ABIs](/targets-and-abis/). |
 | `exec.library` version 51 | Checked on both ABIs: the version and the size of the library's vector table. |
 | `dos.library` version 50 | The same check, applied to DOS, on both ABIs. |
-| A task stack of exactly 131072 bytes (128 KiB) | On ABI-v1 the start-up code refuses to run with any other stack size. The ABI-v11 release was qualified with a 128 KiB shell stack too, so use 131072 on both. |
+| 128 KiB of free memory for the stack | The program runs on a stack of at least 128 KiB. When the shell or the icon gives it less, the start-up code allocates one; without the memory it prints `Not enough memory for a stack of 128 KiB` and returns 20. |
 
 Check the library versions with the shell's `Version` command (`Version exec.library`, `Version dos.library`).
 
@@ -22,19 +22,17 @@ Check the library versions with the shell's `Version` command (`Version exec.lib
 
 1. **Copy the executable to AROS.** Use a shared folder, a network share, or a disk image to place it on an AROS volume. The example below assumes you saved it as `SYS:Work/hello-aros`.
 2. **Open a Shell** on the AROS system.
-3. **Set the stack size**, which the program inherits from the launching shell:
-
-   ```text
-   Stack 131072
-   ```
-
-4. **Run the program**, passing arguments as you would for any AROS command:
+3. **Run the program**, passing arguments as you would for any AROS command:
 
    ```text
    SYS:Work/hello-aros
    ```
 
-5. **Read the return code.** The shell stores it in `RC`.
+4. **Read the return code.** The shell stores it in `RC`.
+
+You do not have to set a stack size. A program that needs more than 128 KiB in its main task uses the stack of the shell when that is larger, so run `Stack 1000000` first, for example, or do the work in a [thread](/std/) with a stack of its own.
+
+Programs built with 0.5.0 or earlier are different: on ABI-v1 they start only when the stack is exactly 128 KiB, and on ABI-v11 they use the stack of the shell as it is. Run `Stack 131072` before you start one of those.
 
 Arguments reach the program as raw bytes through `Context::args`. The native start-up accepts at most 32 arguments, counting the program name, and at most 4096 argument bytes in total, counting a terminating NUL for each argument. More than that makes the program return code 10 before it runs.
 
@@ -44,7 +42,7 @@ Arguments reach the program as raw bytes through `Context::args`. The native sta
 | --- | --- |
 | 0 | The application function returned `AppStatus::Success`. |
 | 10 | `AppStatus::Error`, or too many or too long arguments (more than 32, or more than 4096 bytes). |
-| 20 | `AppStatus::Fatal`, a panic, or a refused start-up (wrong `exec.library` or `dos.library` version, or on ABI-v1 a stack that is not 128 KiB). |
+| 20 | `AppStatus::Fatal`, a panic, or a refused start-up (wrong `exec.library` or `dos.library` version, or no memory for the stack). |
 
 A panic never unwinds into AROS. The runtime enters its native fatal path and the program ends with `AppStatus::Fatal`. After the application function returns, the runtime releases every tracked resource, including handles whose Rust owners were forgotten.
 

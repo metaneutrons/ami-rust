@@ -111,7 +111,7 @@ const build = ({ toolchain, work }, directory, platform, extra = []) => {
 
 // The AmigaDOS script of one boot. The default set-up is the one of the fixture: no
 // `Stack` on ABI-v1, 1000000 on ABI-v11. A program with a set-up of its own names the
-// stack (ABI-v1 accepts exactly 131072 for a `std` program), the directory it starts in
+// stack, the directory it starts in
 // (`cwd`, made first) and the lines to run.
 export const bootScript = ({ abi, stack, cwd, lines }) => {
   const stackLine = stack !== undefined ? [`Stack ${stack}`] : abi === 'abi11' ? ['Stack 1000000'] : [];
@@ -217,7 +217,7 @@ const runFixture = (context) => {
 };
 
 // The modes of an application with a `run` block: one boot per mode and platform. The set-up
-// (`stack`, `cwd`, `rtc`) is the block's, a mode may name its own `rtc`. A mode passes when
+// (`stack`, `cwd`, `rtc`) is the block's, a mode may name its own `stack` and `rtc`. A mode passes when
 // its return code is `expected_return_code`, its output has every string of `expect`, matches
 // every regular expression of `expect_pattern` and has no RESULT line that says FAIL (unless
 // `allow_fail`). `add` of the block lists extra files for the delivery volume (see `addArguments`). `before` lists shell lines that run first, `{host-seconds}` in `arguments` is the
@@ -229,7 +229,7 @@ export const modeRows = (context, application, platform, binary) => {
   return run.modes.filter((mode) => !mode.abis || mode.abis.includes(abi)).map((mode) => {
     const marker = `MODE-${mode.name}-RC`;
     const result = boot(context, {
-      platform, binary, marker, stack: run.stack, cwd: run.cwd, rtc: mode.rtc ?? run.rtc, add: addArguments(run.add),
+      platform, binary, marker, stack: mode.stack ?? run.stack, cwd: run.cwd, rtc: mode.rtc ?? run.rtc, add: addArguments(run.add),
       timeout: mode.timeout ?? run.timeout,
       lines: [...(mode.before ?? []), `NATIVERUN:prog ${(mode.arguments ?? mode.name).replace('{host-seconds}', () => String(Math.floor(Date.now() / 1000)))} >NRDBG:`, `Echo "${marker}=$RC" >NRDBG:`],
     });

@@ -4,9 +4,10 @@ use alloc::{format, string::String, vec::Vec};
 use core::mem;
 
 use aros::{
-    ArgsError, BytePath, Context, Dir, ErrorKind, File, FileMode, ItemKind, SeekFrom, Template,
-    VarScope, create_dir, current_dir, delete, delete_var, metadata, rename, set_current_dir,
-    set_var, var,
+    ArgsError, BytePath, Context, DateStamp, Dir, ErrorKind, File, FileMode, ItemKind,
+    MAX_COMMENT_BYTES, SeekFrom, Template, VarScope, create_dir, current_dir, delete, delete_var,
+    flush_volume, metadata, rename, set_comment, set_current_dir, set_modified, set_protection,
+    set_var, var, volume_info,
 };
 
 use super::{byte_path, expect_error, report_error, same_resources};
@@ -60,6 +61,181 @@ fn cleanup_tree(context: &Context) {
     if let Some(path) = byte_path(b"RAM:m2many") {
         let _ = delete(context, &path);
     }
+}
+
+/// Protection bits, comment and date of an entry, and size, state and flush of a volume.
+pub fn attribute_cases(context: &Context) -> bool {
+    let baseline = context.statistics();
+    let ok = attribute_body(context);
+    if let Some(path) = byte_path(b"RAM:m2attr") {
+        let _ = delete(context, &path);
+    }
+    ok && same_resources(baseline, context.statistics())
+}
+
+fn attribute_body(context: &Context) -> bool {
+    let (Some(file), Some(missing), Some(ram), Some(cd), Some(program)) = (
+        byte_path(b"RAM:m2attr"),
+        byte_path(b"RAM:m2attr-missing"),
+        byte_path(b"RAM:"),
+        byte_path(b"NATIVERUN:"),
+        byte_path(b"NATIVERUN:prog"),
+    ) else {
+        return false;
+    };
+    if !write_file(context, &file, b"hello") {
+        return false;
+    }
+    let step = |number: u64, ok: bool| {
+        if !ok {
+            context.diagnostic(b"qualification-attribute-failed", number);
+        }
+        ok
+    };
+
+    // All bits are replaced: script and pure set and delete denied, then none.
+    let mut ok = true;
+    for bits in [0x61u32, 0x40, 0] {
+        ok &= step(
+            1,
+            set_protection(context, &file, bits).is_ok()
+                && metadata(context, &file).map(|entry| entry.protection()) == Ok(bits),
+        );
+    }
+
+    // A comment of every admitted length class, one byte too many, a NUL byte, and none.
+    let longest = [b'c'; MAX_COMMENT_BYTES];
+    for comment in [&b"nxpk 1.0"[..], b"\xe4\xff", &longest, b""] {
+        ok &= step(
+            2,
+            set_comment(context, &file, comment).is_ok()
+                && metadata(context, &file).is_ok_and(|entry| entry.comment() == comment),
+        );
+    }
+    ok &= step(
+        3,
+        expect_error(
+            context,
+            set_comment(context, &file, &[b'c'; MAX_COMMENT_BYTES + 1]),
+            ErrorKind::Limit,
+        ) && expect_error(
+            context,
+            set_comment(context, &file, b"a\0b"),
+            ErrorKind::Input,
+        ),
+    );
+
+    // The date comes back as it was set; values DOS cannot store are refused.
+    let date = |days, minutes, ticks| DateStamp {
+        days,
+        minutes,
+        ticks,
+    };
+    for value in [
+        date(0, 0, 0),
+        date(10_000, 754, 1_500),
+        date(17_897, 1_439, 2_950),
+    ] {
+        ok &= step(
+            4,
+            set_modified(context, &file, value).is_ok()
+                && metadata(context, &file).map(|entry| entry.modified()) == Ok(value),
+        );
+    }
+    for value in [
+        date(-1, 0, 0),
+        date(0, -1, 0),
+        date(0, 1_440, 0),
+        date(0, 0, -1),
+        date(0, 0, 3_000),
+    ] {
+        ok &= step(
+            5,
+            expect_error(
+                context,
+                set_modified(context, &file, value),
+                ErrorKind::Input,
+            ),
+        );
+    }
+    // None of this touched the content.
+    ok &= step(
+        6,
+        metadata(context, &file).is_ok_and(|entry| entry.size() == 5 && entry.is_file()),
+    );
+
+    // The DOS error of a missing entry reaches the caller from each function.
+    ok &= step(
+        7,
+        expect_native(
+            context,
+            set_protection(context, &missing, 0),
+            ERROR_OBJECT_NOT_FOUND,
+        ) && expect_native(
+            context,
+            set_comment(context, &missing, b"x"),
+            ERROR_OBJECT_NOT_FOUND,
+        ) && expect_native(
+            context,
+            set_modified(context, &missing, date(1, 1, 1)),
+            ERROR_OBJECT_NOT_FOUND,
+        ) && expect_native(
+            context,
+            volume_info(context, &missing),
+            ERROR_OBJECT_NOT_FOUND,
+        ) && expect_native(
+            context,
+            flush_volume(context, &missing),
+            ERROR_OBJECT_NOT_FOUND,
+        ),
+    );
+    // A CD refuses every change.
+    ok &= step(
+        8,
+        expect_error(
+            context,
+            set_protection(context, &program, 0),
+            ErrorKind::Native,
+        ) && expect_error(
+            context,
+            set_comment(context, &program, b"x"),
+            ErrorKind::Native,
+        ) && expect_error(
+            context,
+            set_modified(context, &program, date(1, 1, 1)),
+            ErrorKind::Native,
+        ),
+    );
+
+    // The delivery volume is write-protected, the RAM disk is not. On x86-64 the former is a CD, which is
+    // full and has blocks of 2 KiB.
+    match (volume_info(context, &cd), volume_info(context, &ram)) {
+        (Ok(cd), Ok(ram)) => {
+            for (name, volume) in [
+                (&b"qualification-volume-cd"[..], cd),
+                (b"qualification-volume-ram", ram),
+            ] {
+                context.diagnostic(name, volume.blocks());
+                context.diagnostic(name, volume.blocks_used());
+                context.diagnostic(name, u64::from(volume.bytes_per_block()));
+                context.diagnostic(name, volume.state() as u64);
+                context.diagnostic(name, u64::from(volume.disk_type() as u32));
+            }
+            ok &= step(
+                9,
+                cd.is_write_protected()
+                    && cd.blocks() > 0
+                    && cd.bytes_per_block() > 0
+                    && (cfg!(target_arch = "aarch64")
+                        || (cd.bytes_per_block() == 2_048 && cd.free_bytes() == 0))
+                    && !ram.is_write_protected()
+                    && ram.bytes_per_block() > 0,
+            );
+        }
+        _ => ok = step(9, false),
+    }
+    ok &= step(10, flush_volume(context, &file).is_ok());
+    ok
 }
 
 /// Directory iteration, entry information, create, delete and rename.

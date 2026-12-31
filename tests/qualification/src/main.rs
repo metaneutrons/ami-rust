@@ -2517,6 +2517,13 @@ fn application(context: &Context) -> AppStatus {
                 fatal(context, 26)
             }
         }
+        Some("attributes") => {
+            if m2::attribute_cases(context) {
+                success(context, b"qualification-attribute-cases", 10)
+            } else {
+                fatal(context, 27)
+            }
+        }
         Some("fs") => {
             if m2::fs_cases(context) {
                 success(context, b"qualification-fs-cases", 8)

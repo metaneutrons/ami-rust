@@ -16,7 +16,9 @@ typedef struct { uint32_t type, class_, num_args; int32_t total_args; int16_t mo
 /* One IDCMP message, decoded and replied to. */
 typedef struct { uint32_t class_; uint16_t code, qualifier; int16_t x, y; uint32_t seconds, micros; } SdkIntuiEvent;
 /* One directory entry; the layout is checked against the Rust declaration. */
-typedef struct { uint64_t size;uint32_t protection,name_length;int32_t entry_type,directory_type,days,minutes,ticks;uint32_t size_exact;uint8_t name[108]; } SdkEntry;
+typedef struct { uint64_t size;uint32_t protection,name_length;int32_t entry_type,directory_type,days,minutes,ticks;uint32_t size_exact,comment_length;uint8_t name[108],comment[80]; } SdkEntry;
+/* What a file system reports about its volume. */
+typedef struct { uint64_t blocks,blocks_used;uint32_t bytes_per_block;int32_t state,disk_type; } SdkVolume;
 
 /* Shared checked layout arithmetic for the native allocator and host tests. */
 #define AMI_SDK_MIN_ALLOCATION_ALIGNMENT ((size_t)8)
@@ -187,6 +189,11 @@ int sdk_entry_info(uint64_t,const uint8_t *,SdkEntry *,SdkError *);
 int sdk_make_dir(uint64_t,const uint8_t *,SdkError *);
 int sdk_delete(uint64_t,const uint8_t *,SdkError *);
 int sdk_rename(uint64_t,const uint8_t *,const uint8_t *,SdkError *);
+int sdk_set_protection(uint64_t,const uint8_t *,uint32_t,SdkError *);
+int sdk_set_comment(uint64_t,const uint8_t *,const uint8_t *,SdkError *);
+int sdk_set_modified(uint64_t,const uint8_t *,int32_t,int32_t,int32_t,SdkError *);
+int sdk_volume_info(uint64_t,const uint8_t *,SdkVolume *,SdkError *);
+int sdk_volume_flush(uint64_t,const uint8_t *,SdkError *);
 uint64_t sdk_watch_new(uint64_t,const uint8_t *,uint32_t *,SdkError *);
 int sdk_watch_changed(uint64_t,uint64_t,SdkError *);
 int sdk_watch_end(uint64_t,uint64_t,SdkError *);

@@ -66,8 +66,8 @@ specifications against its embedded pins.
 
 ## Run
 
-On AROS, once per mode: `Stack 131072`, then `std-runtime MODE`, then `Echo $RC`. ABI-v1
-requires exactly that stack. On ABI-v11 the runs were made with `Stack 1000000`.
+On AROS, once per mode: `std-runtime MODE`, then `Echo $RC`. The stack of the shell does not matter,
+except for the `stack` modes below.
 The program redirects its own standard error to `RAM:ami-rust-m1/err.txt` in the
 modes that write to it, because the AROS shell does not redirect standard error;
 read the file afterwards with `Type`. For `stdin`, start it as `std-runtime stdin <FILE`.
@@ -84,6 +84,8 @@ All of these were observed on the pinned ABI-v1 and ABI-v11 images.
 | `panic` | `panic!("probe panic {}", 42)` | 20 | `thread 'main' (1) panicked at …` and the message on standard error; the native diagnostic `ami-rust fatal 2` |
 | `abort` | `process::abort()` | 20 | `ami-rust fatal 2` |
 | `oom` | `Vec::with_capacity(1 << 33)` and a push | 20 | `memory allocation of 8589934592 bytes failed` on standard error |
+| `stack` | uses 100 KiB of stack in `main`; run it with `Stack 40960`, `Stack 131072` and `Stack 1000000` | 0 | `stack: 25 frames of 4 KiB, sum 25` |
+| `stack-exit`, `stack-panic`, `stack-thread-exit` | the same with `Stack 40960`, then `process::exit(3)`, a panic, and `process::exit(4)` in a thread | 3, 20, 4 | `stack: sum 25` |
 | `reserve` | `try_reserve` of 8 GiB and of 64 KiB | 0 | the first is an error, the second succeeds |
 | `out` | `println!`, `print!`, `write_all`, `eprintln!` | 0 | all lines appear |
 | `stdin` | two `read_line` calls on redirected input | 0 | the first returns the line, the second returns 0 bytes |

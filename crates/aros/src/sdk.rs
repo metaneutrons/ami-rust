@@ -186,6 +186,16 @@ pub enum Operation {
     AssignRemove = 56,
     /// Reading an assign.
     AssignGet = 57,
+    /// Setting the protection bits of an entry.
+    SetProtection = 58,
+    /// Setting the comment of an entry.
+    SetComment = 59,
+    /// Setting the modification time of an entry.
+    SetModified = 60,
+    /// Reading the size and state of a volume.
+    VolumeInfo = 61,
+    /// Making a file system write what it holds in memory.
+    FlushVolume = 62,
 }
 
 /// Allocation-free error returned by a safe SDK operation.

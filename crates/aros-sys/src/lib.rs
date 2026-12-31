@@ -398,7 +398,7 @@ impl Default for SdkAssign {
 }
 
 /// One directory entry as filled in by the native bridge. `name_length` bytes
-/// of `name` are valid and the name is also NUL terminated.
+/// of `name` and `comment_length` bytes of `comment` are valid, and both are also NUL terminated.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SdkEntry {
@@ -422,8 +422,28 @@ pub struct SdkEntry {
     /// One when `size` is exact, zero when it came from a 32-bit field that reached the 2 GiB limit
     /// and may be truncated.
     pub size_exact: u32,
+    /// Number of valid bytes in `comment`, not counting the terminating NUL.
+    pub comment_length: u32,
     /// The name of the entry: `name_length` bytes followed by a NUL, at most 107 bytes.
     pub name: [u8; 108],
+    /// The comment of the entry: `comment_length` bytes followed by a NUL, at most 79 bytes.
+    pub comment: [u8; 80],
+}
+
+/// What a file system reports about its volume, as filled in by [`sdk_volume_info`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SdkVolume {
+    /// Number of blocks of the volume.
+    pub blocks: u64,
+    /// Number of blocks in use.
+    pub blocks_used: u64,
+    /// Size of a block in bytes.
+    pub bytes_per_block: u32,
+    /// State of the volume (`id_DiskState`): 80 write-protected, 81 validating, 82 validated.
+    pub state: i32,
+    /// Type of the file system (`id_DiskType`).
+    pub disk_type: i32,
 }
 
 impl Default for SdkEntry {
@@ -438,7 +458,9 @@ impl Default for SdkEntry {
             minutes: 0,
             ticks: 0,
             size_exact: 0,
+            comment_length: 0,
             name: [0; 108],
+            comment: [0; 80],
         }
     }
 }
@@ -1312,12 +1334,12 @@ pub const ERROR_KIND_ZERO_PROGRESS: i32 = 7;
 /// Node, Library, Message, List, MsgPort, FileInfoBlock, scalar ABI types,
 /// then the selected spinlock_t storage. No native call or allocation occurs.
 #[cfg(not(target_abi = "abi11"))]
-pub const ABI_LAYOUT_VALUE_COUNT: usize = 106;
+pub const ABI_LAYOUT_VALUE_COUNT: usize = 115;
 
 /// ABI-v11 has no `spinlock_t`: the Library and MsgPort tails and the four
 /// spinlock values are not part of its table.
 #[cfg(target_abi = "abi11")]
-pub const ABI_LAYOUT_VALUE_COUNT: usize = 101;
+pub const ABI_LAYOUT_VALUE_COUNT: usize = 110;
 
 const fn layout_value(value: usize) -> u64 {
     value as u64
@@ -1325,7 +1347,7 @@ const fn layout_value(value: usize) -> u64 {
 
 /// The layout of the exec, DOS and bridge records as the Rust declarations here lay them out, in
 /// the order of the native `sdk_layout` table, so that the two can be compared value by value. The
-/// table has [`ABI_LAYOUT_VALUE_COUNT`] entries: 106 on ABI-v1 and 101 on ABI-v11, which has no
+/// table has [`ABI_LAYOUT_VALUE_COUNT`] entries: 115 on ABI-v1 and 110 on ABI-v11, which has no
 /// `spinlock_t`.
 pub const fn layout_values() -> [u64; ABI_LAYOUT_VALUE_COUNT] {
     let mut values = [0u64; ABI_LAYOUT_VALUE_COUNT];
@@ -1449,7 +1471,16 @@ pub const fn layout_values() -> [u64; ABI_LAYOUT_VALUE_COUNT] {
     value!(offset_of!(SdkEntry, minutes));
     value!(offset_of!(SdkEntry, ticks));
     value!(offset_of!(SdkEntry, size_exact));
+    value!(offset_of!(SdkEntry, comment_length));
     value!(offset_of!(SdkEntry, name));
+    value!(offset_of!(SdkEntry, comment));
+    value!(size_of::<SdkVolume>());
+    value!(align_of::<SdkVolume>());
+    value!(offset_of!(SdkVolume, blocks));
+    value!(offset_of!(SdkVolume, blocks_used));
+    value!(offset_of!(SdkVolume, bytes_per_block));
+    value!(offset_of!(SdkVolume, state));
+    value!(offset_of!(SdkVolume, disk_type));
     assert!(next == ABI_LAYOUT_VALUE_COUNT);
     values
 }
@@ -3358,6 +3389,81 @@ unsafe extern "C" {
     /// `from` and `to` must be valid for reads up to their NUL, and `error` must be null or valid for a
     /// write of an `SdkError`.
     pub fn sdk_rename(context: u64, from: *const u8, to: *const u8, error: *mut SdkError) -> c_int;
+    /// Sets the protection bits of `path` (DOS `SetProtection`).
+    ///
+    /// `path` is a NUL-terminated byte string of at most 127 bytes (`ERROR_KIND_INPUT` otherwise). DOS
+    /// failures are `ERROR_KIND_NATIVE` with the `IoErr` code. Returns 0 on success and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be valid for reads up to its NUL, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_set_protection(
+        context: u64,
+        path: *const u8,
+        bits: u32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Sets the comment of `path` (DOS `SetComment`).
+    ///
+    /// Both are NUL-terminated byte strings, `path` of at most 127 bytes (`ERROR_KIND_INPUT` otherwise)
+    /// and `comment` of at most 79 (`ERROR_KIND_LIMIT` otherwise). DOS failures are `ERROR_KIND_NATIVE`
+    /// with the `IoErr` code. Returns 0 on success and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `path` and `comment` must be valid for reads up to their NUL, and `error` must be null or valid
+    /// for a write of an `SdkError`.
+    pub fn sdk_set_comment(
+        context: u64,
+        path: *const u8,
+        comment: *const u8,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Sets the date of the last change of `path` (DOS `SetFileDate`).
+    ///
+    /// `path` is a NUL-terminated byte string of at most 127 bytes. `days` must not be negative,
+    /// `minutes` must be below 1440 and `ticks` below 3000 (`ERROR_KIND_INPUT` otherwise). DOS failures
+    /// are `ERROR_KIND_NATIVE` with the `IoErr` code. Returns 0 on success and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be valid for reads up to its NUL, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_set_modified(
+        context: u64,
+        path: *const u8,
+        days: i32,
+        minutes: i32,
+        ticks: i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Reads the size and the state of the volume that holds `path` (DOS `Info`, or `Info64` of
+    /// `dos64.library` when the system has it).
+    ///
+    /// `path` must exist and be a NUL-terminated byte string of at most 127 bytes. DOS failures are
+    /// `ERROR_KIND_NATIVE` with the `IoErr` code. Returns 0 on success and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be valid for reads up to its NUL, `out` for a write of an `SdkVolume`, and `error`
+    /// must be null or valid for a write of an `SdkError`.
+    pub fn sdk_volume_info(
+        context: u64,
+        path: *const u8,
+        out: *mut SdkVolume,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Asks the file system of `path` to write what it still holds in memory (`ACTION_FLUSH`).
+    ///
+    /// `path` must exist and be a NUL-terminated byte string of at most 127 bytes. DOS failures are
+    /// `ERROR_KIND_NATIVE` with the `IoErr` code. Returns 0 on success and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be valid for reads up to its NUL, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_volume_flush(context: u64, path: *const u8, error: *mut SdkError) -> c_int;
     /// Starts file notification for a path and returns a handle, or 0. `mask` receives the signal that a
     /// change sets on the owner task.
     ///
@@ -3534,7 +3640,7 @@ unsafe extern "C" {
     /// `List`, `MsgPort` and `FileInfoBlock`, the size and alignment of `IPTR`, `BPTR`, `LONG` and `ULONG`,
     /// `spinlock_t`, and the bridge records `SdkError`, `SdkStats` and `SdkEntry`. ABI difference: the
     /// `spinlock_t` values and the `Library` and `MsgPort` tail fields are present on ABI-v1 only, so the
-    /// count is 106 on ABI-v1 and 101 on ABI-v11 (`ABI_LAYOUT_VALUE_COUNT`). `layout_values` holds the
+    /// count is 115 on ABI-v1 and 110 on ABI-v11 (`ABI_LAYOUT_VALUE_COUNT`). `layout_values` holds the
     /// Rust side to compare with.
     ///
     /// # Safety

@@ -36,6 +36,19 @@ fn with_context(context: &Context) -> AppStatus {
     AppStatus::Success
 }
 
+// 100 KiB: more than the 40 KiB of a default shell, less than the 128 KiB that every program gets.
+const STACK_FRAMES: usize = 25;
+
+/// Writes `frames` frames of 4 KiB on the stack of the main task and reads them back.
+#[inline(never)]
+fn use_stack(frames: usize) -> usize {
+    let mut page = [0u8; 4096];
+    for (i, byte) in page.iter_mut().enumerate() { *byte = (i + frames) as u8 }
+    let below = if frames > 1 { use_stack(std::hint::black_box(frames - 1)) } else { 0 };
+    let intact = std::hint::black_box(&page).iter().enumerate().all(|(i, byte)| *byte == (i + frames) as u8);
+    below + usize::from(intact)
+}
+
 fn main() -> Result<ExitCode, String> {
     let mode = std::env::args().nth(1).unwrap_or_default();
     let err = c"RAM:ami-rust-m1/err.txt";
@@ -62,6 +75,21 @@ fn main() -> Result<ExitCode, String> {
             v.push(1);
             std::hint::black_box(&v);
             println!("unexpected: allocated {}", v.capacity());
+        }
+        "stack" => println!("stack: {} frames of 4 KiB, sum {}", STACK_FRAMES, use_stack(STACK_FRAMES)),
+        "stack-exit" => {
+            println!("stack: sum {}", use_stack(STACK_FRAMES));
+            std::process::exit(3)
+        }
+        "stack-panic" => {
+            redirect_stderr(err);
+            println!("stack: sum {}", use_stack(STACK_FRAMES));
+            panic!("on the stack of the program")
+        }
+        "stack-thread-exit" => {
+            println!("stack: sum {}", use_stack(STACK_FRAMES));
+            std::thread::spawn(|| std::process::exit(4)).join().ok();
+            loop { std::thread::sleep(std::time::Duration::from_millis(10)) }
         }
         "reserve" => {
             let mut v: Vec<u8> = Vec::new();
