@@ -18,16 +18,16 @@
 // `tools/check-orphans.mjs --evidence` refuses a release whose file does not cover
 // everything in the manifest.
 //
-// The programs run on AROS inside an emulator. The runner is not part of this
-// repository: AMI_RUST_NATIVE_RUNNER (or --runner) names an executable with the
-// interface `run-on-aros [--timeout SECONDS] [--rtc SPEC] [--add FILE=NAME] --script FILE
-// PLATFORM BINARY`, which prints `OUT=DIRECTORY` and `IMAGE_SHA256=DIGEST`. The directory has
-// `serial.log` and `screen.png`. The digest is the one of the AROS image the runner booted; a
-// run on another image than the one the manifest pins for the platform is refused. A boot that dies in the kernel before the script finishes is
+// The programs run on AROS in QEMU. `ami-rust-xtask native-run` starts them: it takes the
+// pinned AROS images from its cache, or downloads them and checks their digest
+// (`image` in tests/programs.json). Build it with tools/build-maintainer-task.sh and name it with
+// --maintainer-task. It prints `IMAGE_SHA256=DIGEST` and writes `serial.log` and `screen.png`.
+// A run on another image than the one the manifest pins for the platform is refused. A boot that
+// dies in the kernel before the script finishes is
 // repeated up to three times and the attempts are recorded.
 //
-// usage: native-matrix.mjs --toolchain NAME [--runner PATH] [--output FILE]
-//          [--work DIR] [--only fixture,applications,compile-fail,host-checks]
+// usage: native-matrix.mjs --toolchain NAME [--maintainer-task PATH] [--image-cache DIR]
+//          [--output FILE] [--work DIR] [--only fixture,applications,compile-fail,host-checks]
 //          [--application PATH,...] [--platform NAME,...] [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
 //
 // With --only the other groups of an existing output file are kept, and with --platform the
@@ -80,15 +80,15 @@ const options = () => {
   const strangers = names.filter((name) => !known.some((platform) => platform.name === name));
   const unknown = only.filter((group) => !GROUPS.includes(group));
   const toolchain = value('--toolchain');
-  const runner = value('--runner') ?? process.env.AMI_RUST_NATIVE_RUNNER;
-  if (!toolchain || unknown.length || strangers.length || (only.some((g) => g === 'fixture' || g === 'applications') && !runner)) {
-    console.error(`usage: native-matrix.mjs --toolchain NAME [--runner PATH] [--output FILE] [--work DIR] [--only ${GROUPS.join(',')}] [--platform ${known.map((platform) => platform.name).join(',')}]
+  const maintainerTask = value('--maintainer-task');
+  if (!toolchain || unknown.length || strangers.length || (only.some((g) => g === 'fixture' || g === 'applications') && !maintainerTask)) {
+    console.error(`usage: native-matrix.mjs --toolchain NAME [--maintainer-task PATH] [--image-cache DIR] [--output FILE] [--work DIR] [--only ${GROUPS.join(',')}] [--platform ${known.map((platform) => platform.name).join(',')}]
           [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
-The native groups need a runner: --runner or AMI_RUST_NATIVE_RUNNER.`);
+The native groups need --maintainer-task: the ami-rust-xtask that tools/build-maintainer-task.sh builds.`);
     process.exit(2);
   }
   return {
-    version, toolchain, runner, only, applications, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
+    version, toolchain, maintainerTask, imageCache: value('--image-cache'), boots: 0, clockPrograms: {}, only, applications, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
     output: path.resolve(value('--output') ?? path.join(repository, `docs/evidence/native-${version}.json`)),
     work: path.resolve(value('--work') ?? mkdtempSync(path.join(tmpdir(), 'ami-rust-native-matrix-'))),
     mui: { abi1Source: value('--abi1-source'), abi11Source: value('--abi11-source'), abi11Sdk: value('--abi11-sdk') },
@@ -158,8 +158,16 @@ export const outputProblems = (output, { expect = [], pattern = [], allowFail = 
   return problems;
 };
 
+// The program that sets the clock on a machine whose clock QEMU cannot set, built once.
+const clockProgram = (context, platform) => {
+  if (!platform.target.startsWith('aarch64-')) return [];
+  context.clockPrograms[platform.name] ??= build(context, 'tests/set-clock', platform);
+  return ['--clock-program', context.clockPrograms[platform.name]];
+};
+
 // One boot. Returns the return code printed by `marker`, or null when none was.
-const boot = ({ runner, work, images }, { platform, binary, lines, marker, add = [], stack, cwd, rtc, timeout = 150 }) => {
+const boot = (context, { platform, binary, lines, marker, add = [], stack, cwd, rtc, timeout = 150 }) => {
+  const { work, images } = context;
   let attempts = 0;
   let outDirectory;
   let returnCode = null;
@@ -169,11 +177,19 @@ const boot = ({ runner, work, images }, { platform, binary, lines, marker, add =
     attempts += 1;
     const script = path.join(work, 'boot.script');
     writeFileSync(script, bootScript({ abi: platform.abi, stack, cwd, lines }));
-    const run = spawnSync(runner, ['--timeout', String(timeout), ...(rtc ? ['--rtc', rtc] : []), ...add.flatMap((entry) => ['--add', entry]), '--script', script, platform.name, binary], { encoding: 'utf8' });
+    context.boots += 1;
+    outDirectory = path.join(work, `boot-${context.boots}`);
+    const run = spawnSync(context.maintainerTask, [
+      'native-run', '--repository', repository, '--platform', platform.name, '--output', outDirectory, '--timeout', String(timeout),
+      ...(context.imageCache ? ['--cache', context.imageCache] : []), ...(rtc ? ['--rtc', rtc, ...clockProgram(context, platform)] : []),
+      ...add.flatMap((entry) => ['--add', entry]), '--script', script, binary,
+    ], { encoding: 'utf8' });
+    if (run.error) throw run.error;
+    // 124 is a timeout and 126 a fault of the guest. Anything else went wrong on the host.
+    if (![0, 124, 126].includes(run.status)) console.error(run.stderr.trim());
     images[platform.name] = checkedImage(platform, `${run.stdout}${run.stderr}`);
     timedOut = run.status === 124;
-    outDirectory = /^OUT=(.*)$/m.exec(`${run.stdout}${run.stderr}`)?.[1];
-    const serial = outDirectory && existsSync(path.join(outDirectory, 'serial.log')) ? readFileSync(path.join(outDirectory, 'serial.log'), 'latin1') : '';
+    const serial = existsSync(path.join(outDirectory, 'serial.log')) ? readFileSync(path.join(outDirectory, 'serial.log'), 'latin1') : '';
     output = guestOutput(serial);
     const code = new RegExp(`${marker}=(-?\\d+)`, 'g');
     const hits = [...serial.matchAll(code)];

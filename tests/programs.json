@@ -8,7 +8,9 @@
       "target": "x86_64-unknown-aros-abi1",
       "machine": "QEMU pc-i440fx",
       "image": {
-        "source": "https://downloads.sourceforge.net/project/aros/nightly2/20261211/Binaries/AROS-20261211-pc-x86_64-boot-iso.zip",
+        "sources": [
+          "https://downloads.sourceforge.net/project/aros/nightly2/20261211/Binaries/AROS-20261211-pc-x86_64-boot-iso.zip"
+        ],
         "file": "aros-pc-x86_64.iso",
         "sha256": "0dadb8fb9030cb68570bbb6f4cc350ed0f0eae146afd0117ecf8b2631c8ae33e"
       }
@@ -19,7 +21,9 @@
       "target": "x86_64-unknown-aros-abi11",
       "machine": "QEMU pc-i440fx",
       "image": {
-        "source": "https://github.com/deadwood2/AROS/releases/tag/ABIv11_2026.09 (AROS-202609-pc-x86_64-boot-iso.zip)",
+        "sources": [
+          "https://github.com/deadwood2/AROS/releases/download/ABIv11_2026.09/AROS-202609-pc-x86_64-boot-iso.zip"
+        ],
         "file": "aros-pc-x86_64.iso",
         "sha256": "2228f09c73f8c7650372543e9a97f93020a1fab7ebbf4865b194c5aa9cc8ccd7"
       }
@@ -30,7 +34,9 @@
       "target": "aarch64-unknown-aros-abi1",
       "machine": "QEMU raspi4b",
       "image": {
-        "source": "https://downloads.sourceforge.net/project/aros/nightly2/20261229/Binaries/AROS-20261229-raspi-aarch64-system.tar.bz2",
+        "sources": [
+          "https://downloads.sourceforge.net/project/aros/nightly2/20261229/Binaries/AROS-20261229-raspi-aarch64-system.tar.bz2"
+        ],
         "file": "AROS-20261229-raspi-aarch64-system.tar.bz2",
         "sha256": "da0266686b5a5001879c066824bd0737a107ebce8794520a3eea0ec91e68e62b"
       },
@@ -229,6 +235,21 @@
       "path": "examples/mui-hello",
       "expected_return_code": null,
       "note": "A window that stays open until it is closed; the result is the rendered window, recorded as the SHA-256 of the screendump."
+    },
+    {
+      "path": "tests/set-clock",
+      "run": {
+        "modes": [
+          {
+            "name": "set",
+            "arguments": "1956528000",
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT clock set"
+            ]
+          }
+        ]
+      }
     },
     {
       "path": "tests/m1-runtime",

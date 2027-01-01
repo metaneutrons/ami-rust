@@ -19,7 +19,7 @@ const put = (file, text) => {
   writeFileSync(path.join(repository, file), text);
 };
 
-const image = (byte) => ({ source: 'https://example.org/aros.iso', file: 'aros.iso', sha256: byte.repeat(32) });
+const image = (byte) => ({ sources: ['https://example.org/aros.iso'], file: 'aros.iso', sha256: byte.repeat(32) });
 
 const manifest = () => ({
   platforms: [
@@ -310,11 +310,13 @@ describe('release evidence', () => {
   it('counter-probe: a platform without a pinned image, with a target of the other ABI or listed twice is refused', () => {
     const list = manifest();
     delete list.platforms[0].image.sha256;
+    list.platforms[0].image.sources = ['http://example.org/aros.iso'];
     list.platforms[1].target = 'x86_64-unknown-aros-abi1';
     list.platforms.push({ ...list.platforms[1] });
     put('tests/programs.json', JSON.stringify(list));
     const found = problems().join('\n');
     assert.match(found, /platform "abi1" does not pin its AROS image/);
+    assert.match(found, /platform "abi1" does not say where its AROS image can be downloaded/);
     assert.match(found, /platform "abi11" names the target x86_64-unknown-aros-abi1, which is not one of abi11/);
     assert.match(found, /platform "abi11" is listed twice/);
     put('tests/programs.json', JSON.stringify({ ...manifest(), platforms: [] }));
