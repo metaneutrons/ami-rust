@@ -58,6 +58,7 @@
 #define KIND_BROKER 21UL
 #define KIND_AUDIO 22UL
 #define KIND_WATCH 23UL
+#define KIND_MATCH 24UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -71,6 +72,7 @@
 #define IO_MAX_DATA 65536
 #define OUTPUT_TOKEN UINT64_C(0xff00000000000001)
 #define ERROR_OUTPUT_TOKEN UINT64_C(0xff00000000000002)
+#define INPUT_TOKEN UINT64_C(0xff00000000000003)
 struct Block { struct Block *next,*prev;void *user;size_t size,align,total,charge; };
 /* Every registry record starts with its token so lookups can validate it. */
 struct FileSlot { uint64_t token;BPTR handle; };
@@ -133,12 +135,14 @@ struct WbObjectSlot { uint64_t token;int kind;void *base;void *handle;struct Msg
 /* A locked public screen, unlocked at exit if the program forgets it. */
 struct ScreenSlot { uint64_t token;void *base;void *screen; };
 struct DirSlot { uint64_t token;BPTR lock;void *fib;int wide; };
+/* A search with MatchFirst() and MatchNext(); the full name follows the record of DOS. */
+struct MatchSlot { uint64_t token;struct AnchorPath *anchor;int started;char pattern[128]; };
 struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint8_t *buffer;size_t capacity;int kind,state; };
 #define SLOT_BITS 20U
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -242,6 +246,152 @@ int sdk_path_is_softlink(const char *path) {
  }
  if(dir)UnLock(dir);
  return link || got==-2;
+}
+/* Writes what the soft link at path points to, as the handler gives it. Returns 0, or a DOS error code:
+   ERROR_OBJECT_WRONG_TYPE for anything but a soft link, ERROR_LINE_TOO_LONG when buf is too small. The C
+   library reports any object as a link where the handler answers for any object (CDVDFS). Used by std. */
+long sdk_path_read_link(const char *path,char *buf,size_t size) {
+ if(!path || !buf || size<2 || size>0x7fffffff)return ERROR_BAD_NUMBER;
+ BPTR there=Lock((CONST_STRPTR)path,SHARED_LOCK);SIPTR missing=there?0:IoErr();if(there)UnLock(there);
+ const char *name=(const char *)FilePart((CONST_STRPTR)path);size_t before=(size_t)(name-path);
+ char *parent=(char *)AllocVec(before+1,MEMF_ANY);if(!parent)return ERROR_NO_FREE_STORE;
+ CopyMem((APTR)path,parent,before);parent[before]=0;
+ if(before>1 && parent[before-1]=='/' && parent[before-2]!='/' && parent[before-2]!=':')parent[before-1]=0;
+ BPTR dir=Lock((CONST_STRPTR)parent,SHARED_LOCK);long error=0;FreeVec(parent);
+ if(!dir){SIPTR e=IoErr();return e?e:ERROR_OBJECT_NOT_FOUND;}
+ if(!sdk_path_is_softlink(path))error=missing?missing:ERROR_OBJECT_WRONG_TYPE;
+ else{
+  LONG got=ReadLink(((struct FileLock *)BADDR(dir))->fl_Task,dir,(CONST_STRPTR)name,(STRPTR)buf,(ULONG)(size-1));
+  if(got==-2 || got>=(LONG)size)error=ERROR_LINE_TOO_LONG;
+  else if(got<=0){error=IoErr();if(!error)error=ERROR_OBJECT_WRONG_TYPE;}
+  else buf[got]=0;
+ }
+ UnLock(dir);return error;
+}
+/* Makes path a link: a soft link to the text target, or a hard link to the file target. Returns 0, or a
+   DOS error code. A handler takes the lock of a hard link for one of its own, so a target on another
+   volume is refused here. Used by std. */
+long sdk_path_make_link(const char *target,const char *path,int soft) {
+ if(!target || !path)return ERROR_BAD_NUMBER;
+ long error=0;
+ if(soft){
+  if(MakeLink((CONST_STRPTR)path,(SIPTR)target,TRUE))return 0;
+  error=IoErr();return error?error:ERROR_ACTION_NOT_KNOWN;
+ }
+ BPTR lock=Lock((CONST_STRPTR)target,SHARED_LOCK);
+ if(!lock){error=IoErr();return error?error:ERROR_OBJECT_NOT_FOUND;}
+ struct FileInfoBlock *fib=(struct FileInfoBlock *)AllocDosObject(DOS_FIB,NULL);
+ struct DevProc *to=GetDeviceProc((CONST_STRPTR)path,NULL);
+ if(!fib)error=ERROR_NO_FREE_STORE;
+ else if(!to){error=IoErr();if(!error)error=ERROR_OBJECT_NOT_FOUND;}
+ else if(to->dvp_Port!=((struct FileLock *)BADDR(lock))->fl_Task)error=ERROR_RENAME_ACROSS_DEVICES;
+ else if(!Examine(lock,fib)){error=IoErr();if(!error)error=ERROR_OBJECT_NOT_FOUND;}
+ else if(fib->fib_DirEntryType>0)error=ERROR_OBJECT_WRONG_TYPE;
+ else if(!MakeLink((CONST_STRPTR)path,(SIPTR)lock,FALSE)){error=IoErr();if(!error)error=ERROR_ACTION_NOT_KNOWN;}
+ if(to)FreeDeviceProc(to);
+ if(fib)FreeDosObject(DOS_FIB,fib);
+ UnLock(lock);return error;
+}
+
+/* ---- File locks for std::fs::File::lock ----
+   DOS has record locks (LockRecord), but no file system of AROS for local disks knows them: SFS, PFS3, FAT,
+   AFS and the RAM disk all refuse the packet. So the locks are kept in one table for the whole system, a
+   public semaphore with a list. They are advisory, as flock() is on Unix: they hold between the programs
+   that ask for them, and nothing stops another program from writing.
+
+   A file is known by its full name, without regard to case. An owner is an address that is unique in the
+   single address space of the system for as long as the file is open. What a program still holds when it
+   ends is given back (file_locks_end). The table stays when it is empty: another program may be about to
+   use it. Its layout belongs to the name of the semaphore; change both together. */
+struct file_lock {struct MinNode node;const void *owner,*program;ULONG exclusive,size;char name[];};
+struct file_lock_table {struct SignalSemaphore semaphore;struct MinList locks;char name[32];};
+static const char file_lock_program=0;   /* its address stands for this program */
+static int file_locks_used;
+static struct file_lock_table *file_lock_table(int make) {
+ static const char name[]="ami-rust file locks 1";
+ struct file_lock_table *fresh=make?(struct file_lock_table *)AllocMem(sizeof(*fresh),MEMF_PUBLIC|MEMF_CLEAR):NULL;
+ if(fresh){
+  CopyMem((APTR)name,fresh->name,sizeof(name));NEWLIST((struct List *)&fresh->locks);
+  fresh->semaphore.ss_Link.ln_Name=fresh->name;
+ }
+ Forbid();
+ struct file_lock_table *table=(struct file_lock_table *)FindSemaphore((CONST_STRPTR)name);
+ if(!table && fresh){AddSemaphore(&fresh->semaphore);table=fresh;fresh=NULL;}
+ Permit();
+ if(fresh)FreeMem(fresh,sizeof(*fresh));
+ return table;
+}
+static int file_lock_upper(unsigned char c) {
+ return (c>='a' && c<='z') || (c>=0xe0 && c<=0xfe && c!=0xf7)?c-32:c;
+}
+static int file_lock_same(const char *a,const char *b) {
+ while(*a && file_lock_upper((unsigned char)*a)==file_lock_upper((unsigned char)*b)){++a;++b;}
+ return !*a && !*b;
+}
+static void file_lock_remove(struct file_lock *l) {Remove((struct Node *)&l->node);FreeMem(l,l->size);}
+/* Tries to lock the file. A lock that the owner has already is replaced; when that is not possible it stays,
+   or with give_up is given back, so that two owners who both wait for more do not wait for each other.
+   Returns 0, 1 when another owner is in the way, or -1 when there is no memory. */
+int sdk_file_lock(const char *name,const void *owner_key,int exclusive,int give_up) {
+ if(!name || !owner_key)return -1;
+ size_t size=sizeof(struct file_lock)+strlen(name)+1;
+ struct file_lock *entry=(struct file_lock *)AllocMem(size,MEMF_PUBLIC);
+ struct file_lock_table *table=file_lock_table(1);
+ if(!entry || !table){if(entry)FreeMem(entry,size);return -1;}
+ entry->owner=owner_key;entry->program=&file_lock_program;entry->exclusive=exclusive!=0;entry->size=(ULONG)size;
+ strcpy(entry->name,name);
+ int busy=0;struct file_lock *mine=NULL;
+ ObtainSemaphore(&table->semaphore);
+ for(struct MinNode *n=table->locks.mlh_Head;n->mln_Succ;n=n->mln_Succ){
+  struct file_lock *l=(struct file_lock *)n;
+  if(l->owner==owner_key)mine=l;
+  else if((exclusive || l->exclusive) && file_lock_same(l->name,name))busy=1;
+ }
+ if(mine && (!busy || give_up))file_lock_remove(mine);
+ if(!busy){AddTail((struct List *)&table->locks,(struct Node *)&entry->node);file_locks_used=1;}
+ ReleaseSemaphore(&table->semaphore);
+ if(busy)FreeMem(entry,size);
+ return busy;
+}
+static void file_locks_remove(const void *owner_key) {
+ struct file_lock_table *table=file_lock_table(0);if(!table)return;
+ ObtainSemaphore(&table->semaphore);
+ for(struct MinNode *n=table->locks.mlh_Head,*next;(next=n->mln_Succ);n=next){
+  struct file_lock *l=(struct file_lock *)n;
+  if(owner_key?l->owner==owner_key:l->program==&file_lock_program)file_lock_remove(l);
+ }
+ ReleaseSemaphore(&table->semaphore);
+}
+void sdk_file_unlock(const void *owner_key) {if(owner_key)file_locks_remove(owner_key);}
+static void file_locks_end(void) {if(file_locks_used){file_locks_used=0;file_locks_remove(NULL);}}
+
+/* Writes the full name of the file that this program was loaded from. A Shell keeps the name of the command
+   and Workbench sends the name of the icon; both are names in the directory that DOS gives the process as
+   PROGDIR:. A name there is only believed if the file exists. Returns 0, or a DOS error code;
+   ERROR_OBJECT_NOT_FOUND for a resident command, which has no file. Used by std's current_exe. */
+static BPTR program_directory;   /* set by sdk_begin, as the name; the directory of the main task */
+static char program_name[256];
+static void program_file_remember(void) {
+ struct Process *me=(struct Process *)current_task();
+ if(!me || me->pr_Task.tc_Node.ln_Type!=NT_PROCESS)return;
+ program_directory=me->pr_HomeDir;
+ if(me->pr_CLI && !GetProgramName((STRPTR)program_name,sizeof(program_name)))program_name[0]=0;
+ if(!program_name[0] && me->pr_Task.tc_Node.ln_Name){
+  /* Workbench names the process after the program, and so does sdk_proc_run. */
+  const char *name=me->pr_Task.tc_Node.ln_Name;
+  if(strlen(name)<sizeof(program_name))strcpy(program_name,name);
+ }
+}
+long sdk_program_path(char *buf,size_t size) {
+ if(!buf || size==0 || size>0x7fffffff)return ERROR_BAD_NUMBER;
+ if(!program_directory || !program_name[0])return ERROR_OBJECT_NOT_FOUND;
+ BPTR here=CurrentDir(program_directory);
+ BPTR file=Lock(FilePart((CONST_STRPTR)program_name),SHARED_LOCK);
+ long error=file?0:IoErr();
+ CurrentDir(here);
+ if(!file)return error?error:ERROR_OBJECT_NOT_FOUND;
+ if(!NameFromLock(file,(STRPTR)buf,(LONG)size)){error=IoErr();if(!error)error=ERROR_LINE_TOO_LONG;}
+ UnLock(file);return error;
 }
 /* Gives the object at path the date that is seconds after 1978-01-01 00:00. Returns 0, or the DOS error
    code. std keeps the date of a file that is still open itself. utimes() of newer C libraries keeps it
@@ -1242,6 +1392,7 @@ int sdk_begin(int argc,char **argv) {
  if(!context_key){CloseLibrary(mandatory_dos);mandatory_dos=NULL;owner=NULL;return 20;}
  registry_pool=CreatePool(MEMF_ANY,8192,2048);
  if(!registry_pool){CloseLibrary(mandatory_dos);mandatory_dos=NULL;owner=NULL;context_key=0;return 20;}
+ program_file_remember();
  main_streams[0]=Input();main_streams[1]=Output();main_streams[2]=ErrorOutput();
  claimed=0;active=1;return 0;
 }
@@ -1337,6 +1488,12 @@ int sdk_file_close(uint64_t key,uint64_t token,SdkError *e) {
  BOOL ok=Close(f);if(!ok){SIPTR error=IoErr();return refuse(e,1,error);}return 0;
 }
 uint64_t sdk_stdout(uint64_t key) {return own(key,NULL)==0?OUTPUT_TOKEN:0;}
+uint64_t sdk_stdin(uint64_t key) {return own(key,NULL)==0?INPUT_TOKEN:0;}
+/* Whether the standard input is a console and not a file or a pipe: 1 or 0. */
+int sdk_stdin_interactive(uint64_t key) {
+ if(own(key,NULL))return 0;
+ BPTR f=Input();return f && IsInteractive(f);
+}
 uint64_t sdk_stderr(uint64_t key) {
  /* Only a DOS Process has pr_CES/pr_COS. Never cast an arbitrary Exec task. */
  return own(key,NULL)==0 && owner->tc_Node.ln_Type==NT_PROCESS?ERROR_OUTPUT_TOKEN:0;
@@ -1346,6 +1503,7 @@ int64_t sdk_file_io(uint64_t key,uint64_t token,uint8_t *buffer,size_t n,int32_t
  if(n>65536 || (n && !buffer) || (writing!=0 && writing!=1))return refuse(e,2,0);
  BPTR f;
  if(token==OUTPUT_TOKEN){if(!writing)return refuse(e,5,0);f=Output();if(!f)return refuse(e,1,0);}
+ else if(token==INPUT_TOKEN){if(writing)return refuse(e,5,0);f=Input();if(!f)return refuse(e,1,0);}
  else if(token==ERROR_OUTPUT_TOKEN){
   if(!writing || owner->tc_Node.ln_Type!=NT_PROCESS)return refuse(e,5,0);
   /* Process-owned borrowed streams: resolve on each write and never close. */
@@ -1773,6 +1931,71 @@ int sdk_dir_close(uint64_t key,uint64_t token,SdkError *e) {
  struct DirSlot *slot=(struct DirSlot *)record_find(&directories,token,KIND_DIRECTORY);
  if(!slot)return refuse(e,5,0);
  dir_release(slot);return 0;
+}
+/* Patterns of DOS. A parsed pattern needs up to twice the bytes of its text and two more. */
+int sdk_pattern_parse(uint64_t key,const uint8_t *text,uint8_t *out,size_t size,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!text || !out || !size || size>65536)return refuse(e,2,0);
+ LONG wild=ParsePatternNoCase((CONST_STRPTR)text,(STRPTR)out,(LONG)size);
+ if(wild<0){SIPTR error=IoErr();return refuse(e,1,error?error:ERROR_BAD_TEMPLATE);}
+ return wild!=0;
+}
+int sdk_pattern_match(uint64_t key,const uint8_t *pattern,const uint8_t *name,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!pattern || !name)return refuse(e,2,0);
+ SetIoErr(0);
+ if(MatchPatternNoCase((CONST_STRPTR)pattern,(CONST_STRPTR)name))return 1;
+ SIPTR error=IoErr();return error?refuse(e,1,error):0;
+}
+#define MATCH_NAME_MAX 1024
+uint64_t sdk_match_open(uint64_t key,const uint8_t *pattern,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!byte_name(pattern)){refuse(e,2,0);return 0;}
+ struct MatchSlot *slot=(struct MatchSlot *)record_new(&matches,KIND_MATCH,sizeof(*slot),e);if(!slot)return 0;
+ slot->anchor=(struct AnchorPath *)AllocVec(sizeof(struct AnchorPath)+MATCH_NAME_MAX,MEMF_CLEAR);
+ if(!slot->anchor){record_release(&matches,slot,sizeof(*slot));refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ slot->anchor->ap_Strlen=MATCH_NAME_MAX;
+ strcpy(slot->pattern,(const char *)pattern);return slot->token;
+}
+/* The next entry: 1, 0 when there is none left. The name with its directory goes to path. A
+   directory is entered when sdk_match_enter() was called for it; DOS reports it a second time when
+   it leaves it, which is not passed on. */
+int sdk_match_next(uint64_t key,uint64_t token,SdkEntry *out,uint8_t *path,size_t size,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MatchSlot *slot=(struct MatchSlot *)record_find(&matches,token,KIND_MATCH);
+ if(!slot)return refuse(e,5,0);
+ if(!out || !path || !size)return refuse(e,2,0);
+ struct AnchorPath *anchor=slot->anchor;
+ if(slot->started<0)return 0;
+ for(;;){
+  LONG error=slot->started?MatchNext(anchor):MatchFirst((CONST_STRPTR)slot->pattern,anchor);
+  slot->started=1;anchor->ap_Flags&=~APF_DODIR;
+  if(error){slot->started=-1;MatchEnd(anchor);return error==ERROR_NO_MORE_ENTRIES?0:refuse(e,1,error);}
+  if(!(anchor->ap_Flags&APF_DIDDIR))break;
+  anchor->ap_Flags&=~APF_DIDDIR;
+ }
+ size_t n=strlen((const char *)anchor->ap_Buf);
+ if(n>=size)return refuse(e,3,(int64_t)size);
+ memcpy(path,anchor->ap_Buf,n+1);entry_fill(out,&anchor->ap_Info,0);return 1;
+}
+/* Makes the next step go into the directory that was returned last. */
+int sdk_match_enter(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MatchSlot *slot=(struct MatchSlot *)record_find(&matches,token,KIND_MATCH);
+ if(!slot || slot->started!=1 || slot->anchor->ap_Info.fib_DirEntryType<0)return refuse(e,5,0);
+ slot->anchor->ap_Flags|=APF_DODIR;return 0;
+}
+static void match_release(struct MatchSlot *slot) {
+ struct AnchorPath *anchor=slot->anchor;int open=slot->started>0;
+ record_release(&matches,slot,sizeof(*slot));
+ if(open)MatchEnd(anchor);
+ FreeVec(anchor);
+}
+int sdk_match_close(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MatchSlot *slot=(struct MatchSlot *)record_find(&matches,token,KIND_MATCH);
+ if(!slot)return refuse(e,5,0);
+ match_release(slot);return 0;
 }
 int sdk_entry_info(uint64_t key,const uint8_t *path,SdkEntry *out,SdkError *e) {
  if(own(key,e))return -1;
@@ -3196,6 +3419,7 @@ static int test_report_ledgers(void) {
 }
 #endif
 static int cleanup_remaining(void) {
+ file_locks_end();
 #ifdef AMI_SDK_TESTING
  test_stderr_restore();
  ami_test_phase(4);
@@ -3206,6 +3430,7 @@ static int cleanup_remaining(void) {
     recursive teardown retry. Locals are recreated after the setjmp return. */
  if(setjmp(cleanup_resume)){cleanup_error=20;ami_sdk_diagnostic_depth=0;}
  for(size_t i=0;i<directories.capacity;i++){struct DirSlot *slot=(struct DirSlot *)directories.items[i];if(slot)dir_release(slot);}
+ for(size_t i=0;i<matches.capacity;i++){struct MatchSlot *slot=(struct MatchSlot *)matches.items[i];if(slot)match_release(slot);}
  cwd_restore();
  for(size_t i=0;i<watches.capacity;i++){struct WatchSlot *slot=(struct WatchSlot *)watches.items[i];if(slot)watch_release(slot);}
  for(size_t i=0;i<audios.capacity;i++){struct AudioSlot *slot=(struct AudioSlot *)audios.items[i];if(slot)audio_release(slot);}
@@ -3235,7 +3460,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING

@@ -12,14 +12,16 @@ index 98856b58d..01ee6a63d 100644
          || env::var("RUSTC_BOOTSTRAP_SYNTHETIC_TARGET").is_ok()
 diff --git a/library/std/src/os/aros/fs.rs b/library/std/src/os/aros/fs.rs
 new file mode 100644
-index 000000000..1bab84d02
+index 000000000..97f58ee7d
 --- /dev/null
 +++ b/library/std/src/os/aros/fs.rs
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,68 @@
 +//! AROS-specific behaviour of `std::fs`.
 +
 +#![unstable(feature = "aros_ext", issue = "none")]
 +
++use crate::io;
++use crate::path::Path;
 +use crate::sys;
 +
 +/// Whether `std::fs` leaves DOS requesters on.
@@ -71,6 +73,16 @@ index 000000000..1bab84d02
 +    }
 +    let _restore = Restore(sys::set_requesters_enabled(true));
 +    f()
++}
++
++/// Makes `link` a soft link to `original`, as `std::fs::soft_link` does.
++///
++/// DOS has one kind of soft link for files and directories. The target is stored as it is given, in DOS
++/// form (`../a` is `/a`), and is read from the directory of the link when it has no volume. It does not
++/// have to exist.
++#[unstable(feature = "aros_ext", issue = "none")]
++pub fn symlink<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> io::Result<()> {
++    crate::sys::fs::symlink(original.as_ref(), link.as_ref())
 +}
 diff --git a/library/std/src/os/aros/mod.rs b/library/std/src/os/aros/mod.rs
 new file mode 100644
@@ -430,10 +442,10 @@ index b9ebe2d97..072ed55b9 100644
          _ => {
 diff --git a/library/std/src/sys/fs/aros.rs b/library/std/src/sys/fs/aros.rs
 new file mode 100644
-index 000000000..77b7d837c
+index 000000000..e8f3d6368
 --- /dev/null
 +++ b/library/std/src/sys/fs/aros.rs
-@@ -0,0 +1,1188 @@
+@@ -0,0 +1,1297 @@
 +//! The file system of AROS through the C library (descriptors, `open`, `read`, `write`, `lseek`).
 +//!
 +//! Metadata and directories use the 64-bit entry points (`stat64`, `readdir64`), because the plain
@@ -442,9 +454,9 @@ index 000000000..77b7d837c
 +//! Everything that is not implemented here is the `unsupported` fallback and returns
 +//! `ErrorKind::Unsupported`; the list is in `docs/plans/std-m3-findings.md`.
 +
-+use crate::ffi::{CStr, OsString, c_char, c_int};
++use crate::ffi::{CStr, CString, OsString, c_char, c_int};
 +use crate::sync::Arc;
-+use crate::sync::atomic::{AtomicU64, Ordering};
++use crate::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 +use crate::fmt;
 +use crate::fs::TryLockError;
 +use crate::hash::{Hash, Hasher};
@@ -472,6 +484,38 @@ index 000000000..77b7d837c
 +    /// the date of a written file to "now" when it is closed, so the date is set again after the last
 +    /// duplicate is closed. A write after `set_times` cancels it, as it changes the date on Unix too.
 +    pending_date: Arc<AtomicU64>,
++    /// The lock of the open file, shared with the duplicates of the handle. It is the last field that
++    /// matters for a drop: the lock is given back after the descriptor is closed.
++    lock: Arc<LockOwner>,
++}
++
++/// The owner of a file lock: an open file with all its duplicates, as for `flock` on Unix. No file system
++/// of AROS for local disks has locks, so the native bridge keeps them in a table for the whole system. They are
++/// advisory: they hold between programs that ask for them.
++struct LockOwner {
++    held: AtomicBool,
++}
++
++impl LockOwner {
++    fn new() -> Arc<LockOwner> {
++        Arc::new(LockOwner { held: AtomicBool::new(false) })
++    }
++
++    fn release(&self) {
++        unsafe extern "C" {
++            fn sdk_file_unlock(owner: *const LockOwner);
++        }
++        if self.held.swap(false, Ordering::Relaxed) {
++            // SAFETY: only compares the address with those in the table.
++            unsafe { sdk_file_unlock(self) };
++        }
++    }
++}
++
++impl Drop for LockOwner {
++    fn drop(&mut self) {
++        self.release();
++    }
 +}
 +
 +/// No seek past the end is remembered.
@@ -970,6 +1014,7 @@ index 000000000..77b7d837c
 +                beyond_end: Arc::new(AtomicU64::new(NO_POSITION)),
 +                path: crate::sys::path::absolute(path_for_times).ok().map(Arc::new),
 +                pending_date: Arc::new(AtomicU64::new(0)),
++                lock: LockOwner::new(),
 +            })
 +        })
 +    }
@@ -998,24 +1043,72 @@ index 000000000..77b7d837c
 +        self.fsync()
 +    }
 +
++    /// Tries to take the lock; `false` when another owner is in the way. See `LockOwner`.
++    fn lock_once(&self, name: &CStr, exclusive: bool, give_up: bool) -> io::Result<bool> {
++        unsafe extern "C" {
++            /// Returns 0, 1 when another owner is in the way, or -1 without memory.
++            fn sdk_file_lock(name: *const c_char, owner: *const LockOwner, exclusive: c_int, give_up: c_int) -> c_int;
++        }
++        let _clib = ClibLock::new();
++        let owner = Arc::as_ptr(&self.lock);
++        // SAFETY: a C string, and an address that only stands for this open file.
++        let busy = match unsafe { sdk_file_lock(name.as_ptr(), owner, exclusive as c_int, give_up as c_int) } {
++            0 => false,
++            1 => true,
++            _ => return Err(io::ErrorKind::OutOfMemory.into()),
++        };
++        if !busy || give_up {
++            self.lock.held.store(!busy, Ordering::Relaxed);
++        }
++        Ok(!busy)
++    }
++
++    /// The name by which the lock table knows the file.
++    fn lock_name(&self) -> io::Result<CString> {
++        let name = self.name().ok_or(io::Error::UNSUPPORTED_PLATFORM)?;
++        CString::new(name.into_os_string().into_encoded_bytes()).map_err(|_| io::ErrorKind::InvalidInput.into())
++    }
++
++    /// Waits for the lock. DOS cannot wake a task when another program gives a lock back, so the table is
++    /// asked again after a pause. The sleep is a safe point, so a waiting thread ends with the program.
++    fn lock_wait(&self, exclusive: bool) -> io::Result<()> {
++        let name = self.lock_name()?;
++        let mut pause = 20;
++        while !self.lock_once(&name, exclusive, true)? {
++            crate::thread::sleep(crate::time::Duration::from_millis(pause));
++            pause = (pause * 2).min(100);
++        }
++        Ok(())
++    }
++
++    fn lock_try(&self, exclusive: bool) -> Result<(), TryLockError> {
++        let name = self.lock_name().map_err(TryLockError::Error)?;
++        match self.lock_once(&name, exclusive, false) {
++            Ok(true) => Ok(()),
++            Ok(false) => Err(TryLockError::WouldBlock),
++            Err(error) => Err(TryLockError::Error(error)),
++        }
++    }
++
 +    pub fn lock(&self) -> io::Result<()> {
-+        unsupported()
++        self.lock_wait(true)
 +    }
 +
 +    pub fn lock_shared(&self) -> io::Result<()> {
-+        unsupported()
++        self.lock_wait(false)
 +    }
 +
 +    pub fn try_lock(&self) -> Result<(), TryLockError> {
-+        Err(TryLockError::Error(io::Error::UNSUPPORTED_PLATFORM))
++        self.lock_try(true)
 +    }
 +
 +    pub fn try_lock_shared(&self) -> Result<(), TryLockError> {
-+        Err(TryLockError::Error(io::Error::UNSUPPORTED_PLATFORM))
++        self.lock_try(false)
 +    }
 +
 +    pub fn unlock(&self) -> io::Result<()> {
-+        unsupported()
++        self.lock.release();
++        Ok(())
 +    }
 +
 +    pub fn truncate(&self, size: u64) -> io::Result<()> {
@@ -1192,6 +1285,7 @@ index 000000000..77b7d837c
 +            beyond_end: Arc::clone(&self.beyond_end),
 +            path: self.path.clone(),
 +            pending_date: Arc::clone(&self.pending_date),
++            lock: Arc::clone(&self.lock),
 +        })
 +    }
 +
@@ -1506,16 +1600,43 @@ index 000000000..77b7d837c
 +    })
 +}
 +
-+pub fn readlink(_p: &Path) -> io::Result<PathBuf> {
-+    unsupported()
++pub fn readlink(p: &Path) -> io::Result<PathBuf> {
++    unsafe extern "C" {
++        /// Writes what the soft link points to and returns 0, or a DOS error code.
++        fn sdk_path_read_link(path: *const c_char, buf: *mut c_char, size: usize) -> crate::ffi::c_long;
++    }
++    with_path(p, &|p| {
++        // SAFETY: `p` is a C string and the buffer has the size that is passed.
++        dos_string(|buf, size| without_requesters(|| unsafe { sdk_path_read_link(p.as_ptr(), buf, size) }))
++    })
 +}
 +
-+pub fn symlink(_original: &Path, _link: &Path) -> io::Result<()> {
-+    unsupported()
++/// The target is stored in DOS form, so `../a` becomes `/a`, and is not looked at.
++pub fn symlink(original: &Path, link: &Path) -> io::Result<()> {
++    make_link(original, link, true)
 +}
 +
-+pub fn link(_src: &Path, _dst: &Path) -> io::Result<()> {
-+    unsupported()
++pub fn link(original: &Path, link: &Path) -> io::Result<()> {
++    make_link(original, link, false)
++}
++
++fn make_link(original: &Path, link: &Path, soft: bool) -> io::Result<()> {
++    unsafe extern "C" {
++        /// Makes `path` a link to `target` and returns 0, or a DOS error code.
++        fn sdk_path_make_link(target: *const c_char, path: *const c_char, soft: c_int) -> crate::ffi::c_long;
++    }
++    if original.as_os_str().is_empty() || link.as_os_str().is_empty() {
++        return Err(io::Error::from_raw_os_error(ENOENT));
++    }
++    with_path(original, &|original| {
++        with_path(link, &|link| {
++            // SAFETY: two C strings.
++            match without_requesters(|| unsafe { sdk_path_make_link(original.as_ptr(), link.as_ptr(), soft as c_int) }) {
++                0 => Ok(()),
++                code => Err(dos_error(code)),
++            }
++        })
++    })
 +}
 +
 +fn stat_with(
@@ -2908,10 +3029,10 @@ index bbb7577e1..47ff73ba6 100644
          mod windows_prefix;
 diff --git a/library/std/src/sys/paths/aros.rs b/library/std/src/sys/paths/aros.rs
 new file mode 100644
-index 000000000..d6b7990ce
+index 000000000..37394393e
 --- /dev/null
 +++ b/library/std/src/sys/paths/aros.rs
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,158 @@
 +//! The current directory, the temporary directory and path lists on AROS.
 +
 +use crate::ffi::{CStr, OsStr, OsString, c_char, c_int};
@@ -3037,9 +3158,29 @@ index 000000000..d6b7990ce
 +
 +impl crate::error::Error for JoinPathsError {}
 +
-+/// The program's own path is not available through the C library.
++/// The file that the program was loaded from, by its full name. A resident command has none.
 +pub fn current_exe() -> io::Result<PathBuf> {
-+    crate::sys::pal::unsupported()
++    unsafe extern "C" {
++        /// Writes the name and returns 0, or a DOS error code.
++        fn sdk_program_path(buf: *mut crate::ffi::c_char, size: usize) -> crate::ffi::c_long;
++    }
++    let mut size = 256;
++    loop {
++        let mut buf = vec![0u8; size];
++        // SAFETY: the buffer has the size that is passed.
++        match unsafe { sdk_program_path(buf.as_mut_ptr().cast(), size) } {
++            0 => {
++                buf.truncate(buf.iter().position(|&b| b == 0).unwrap_or(size));
++                // SAFETY: the name that DOS gave, as `std` stores every path.
++                return Ok(PathBuf::from(unsafe { OsString::from_encoded_bytes_unchecked(buf) }));
++            }
++            // ERROR_LINE_TOO_LONG
++            120 if size < 1 << 20 => size *= 4,
++            // ERROR_OBJECT_NOT_FOUND
++            205 => return Err(io::ErrorKind::NotFound.into()),
++            code => return Err(io::Error::from_raw_os_error(1000 + code as i32)),
++        }
++    }
 +}
 +
 +/// `T:` is the assign that AROS uses for temporary files.

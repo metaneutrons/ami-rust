@@ -83,6 +83,36 @@ until they are complete or fail.
 `Stdout` and `Stderr` offer `write` and `write_all` on the process's DOS output
 handles. They only borrow those handles and never close them.
 
+`Stdin` reads the standard input: the console, or the file after `<` in a Shell. It is
+available since 0.7.0.
+
+| Item | Use |
+| --- | --- |
+| `read(buffer)` | Reads what is there, at most 64 KiB; 0 is the end of the input. |
+| `read_line(line)` | Reads one line without its line feed; `None` is the end of the input. |
+| `is_interactive` | Tells whether a person is at the other end. |
+
+```rust
+use aros::{Context, Error, Stdin, Stdout};
+
+fn greet(context: &Context) -> Result<(), Error> {
+    let mut input = Stdin::new(context)?;
+    let mut out = Stdout::new(context)?;
+    let mut name = [0; 80];
+    out.write_all(b"Name: ")?;
+    if let Some(length) = input.read_line(&mut name)? {
+        out.write_all(b"Hello ")?;
+        out.write_all(&name[..length])?;
+        out.write_all(b"\n")?;
+    }
+    Ok(())
+}
+```
+
+`Stdin` reads ahead, so make one and keep it. When a line is longer than the buffer,
+`read_line` fills the buffer and returns a `Limit` error; the next call goes on with
+the rest. A program that Workbench started has no standard input, and reading fails.
+
 ## Libraries, signals and local messages
 
 | Item | Use |
@@ -157,6 +187,46 @@ and it restores a changed current directory when the program ends. A variable
 value is at most 4096 bytes and cannot contain a NUL byte. When a value does not
 fit the buffer you give `var`, the result is a native error
 (`ERROR_BUFFER_OVERFLOW`, 303), not a truncated string.
+
+### File patterns
+
+`Pattern` compares names with a pattern of DOS, and `PatternSearch` finds the files
+that match a path. Both are available since 0.7.0 and need no allocator.
+
+| Item | Use |
+| --- | --- |
+| `Pattern::new(context, pattern)` | Parses a pattern of at most 127 bytes. |
+| `matches(context, name)` | Compares a whole name with it; upper and lower case are the same. |
+| `is_wild` | Tells whether the pattern has wildcards at all. |
+| `PatternSearch::new(context, path)` | Searches; an `Iterator` of `Result<Match, Error>`, or call `next_match`. |
+| `Match` | The `path` and the `Entry` of what was found. |
+| `enter` | Goes into the directory that was found last. |
+
+```rust
+use aros::{BytePath, Context, Error, PatternSearch};
+
+fn size_of_texts(context: &Context) -> Result<u64, Error> {
+    let mut total = 0;
+    for found in PatternSearch::new(context, &BytePath::new(b"SYS:#?/#?.txt")?)? {
+        total += found?.entry().size();
+    }
+    Ok(total)
+}
+```
+
+| Pattern | Meaning |
+| --- | --- |
+| `?` | any one character |
+| `#x` | any number of `x`, so `#?` is anything |
+| `(a\|b)` | `a` or `b` |
+| `~x` | anything but `x` |
+| `[a-z]` | one character of a range |
+| `%` | nothing |
+| `'x` | the character `x` without a special meaning |
+
+A search goes into a directory only when you call `enter`. Everything in that directory
+follows then, whether it matches or not. A path without wildcards finds the one object
+it names, or fails with the native error 205 when there is none.
 
 ### Watching files
 

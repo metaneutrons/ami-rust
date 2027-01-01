@@ -299,7 +299,7 @@ fn main() -> ExitCode {
             t.check("a file in temp_dir", fs::write(&f, b"x").is_ok() && fs::metadata("T:ami-rust-path-probe").is_ok_and(|m| m.is_file()), format!("{f:?}"));
             let _ = fs::remove_file(&f);
             t.is("home_dir", env::home_dir(), None);
-            t.kind("current_exe is unsupported", env::current_exe(), ErrorKind::Unsupported);
+            t.check("current_exe is absolute", env::current_exe().is_ok_and(|exe| exe.is_absolute()), format!("{:?}", env::current_exe()));
         }
         _ => println!("modes: components absolute parts join cwd make-absolute dots lists"),
     }

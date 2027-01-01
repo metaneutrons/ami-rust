@@ -30,7 +30,7 @@
 //
 // usage: native-matrix.mjs --toolchain NAME [--maintainer-task PATH] [--image-cache DIR]
 //          [--nightly] [--output FILE] [--work DIR] [--only fixture,applications,compile-fail,host-checks]
-//          [--application PATH,...] [--platform NAME,...] [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
+//          [--application PATH,...] [--mode FIXTURE-MODE,...] [--platform NAME,...] [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
 //
 // With --only the other groups of an existing output file are kept, and with --platform the
 // results of the other platforms, so that several runs may fill one file one after another.
@@ -79,6 +79,7 @@ const options = () => {
   const version = readFileSync(path.join(repository, 'version.txt'), 'utf8').trim();
   const only = value('--only')?.split(',') ?? GROUPS;
   const applications = value('--application')?.split(',');
+  const modes = value('--mode')?.split(',');
   const { platforms: known } = readManifest();
   const names = value('--platform')?.split(',') ?? known.map((platform) => platform.name);
   const strangers = names.filter((name) => !known.some((platform) => platform.name === name));
@@ -92,9 +93,10 @@ const options = () => {
 The native groups need --maintainer-task: the ami-rust-xtask that tools/build-maintainer-task.sh builds.`);
     process.exit(2);
   }
+  if (modes && !value('--output')) throw new Error('--mode needs --output: a part of the fixture is no release evidence');
   if (nightly && !value('--output')) throw new Error('--nightly needs --output: its results are no release evidence');
   return {
-    version, toolchain, maintainerTask, nightly, imageSource: repository, imageCache: value('--image-cache'), boots: 0, clockPrograms: {}, only, applications, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
+    version, toolchain, maintainerTask, nightly, imageSource: repository, imageCache: value('--image-cache'), boots: 0, clockPrograms: {}, only, applications, modes, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
     output: path.resolve(value('--output') ?? path.join(repository, `docs/evidence/native-${version}.json`)),
     work: path.resolve(value('--work') ?? mkdtempSync(path.join(tmpdir(), 'ami-rust-native-matrix-'))),
     mui: { abi1Source: value('--abi1-source'), abi11Source: value('--abi11-source'), abi11Sdk: value('--abi11-sdk') },
@@ -223,6 +225,7 @@ const runFixture = (context) => {
     const binary = build(context, manifest.fixture.path, platform);
     for (const mode of manifest.fixture.modes) {
       if (mode.abis && !mode.abis.includes(abi)) continue;
+      if (context.modes && !context.modes.includes(mode.name)) continue;
       const argumentText = (mode.arguments ?? mode.name).replace('{ABI}', abi.toUpperCase());
       const lines = [
         ...(mode.name === 'files' ? [] : ['NATIVERUN:prog files >NRDBG:']),

@@ -185,10 +185,6 @@ fn main() -> ExitCode {
         "unsupported" => {
             clean(&["n"]);
             let f = File::create(p("n")).unwrap();
-            t.kind("lock", f.lock(), ErrorKind::Unsupported);
-            t.kind("read_link", fs::read_link(p("n")), ErrorKind::Unsupported);
-            t.kind("hard_link", fs::hard_link(p("n"), p("n2")), ErrorKind::Unsupported);
-            t.kind("current_exe", std::env::current_exe(), ErrorKind::Unsupported);
             t.kind("setting only the access time (DOS has one date)", fs::set_times(p("n"), fs::FileTimes::new().set_accessed(std::time::SystemTime::now())), ErrorKind::Unsupported);
             drop(f);
             clean(&["n"]);
@@ -836,6 +832,150 @@ fn main() -> ExitCode {
             t.check("a link to nothing can be examined and removed", matches!(m, Ok(true)) && r.is_ok(), format!("{made:?} {m:?} {r:?}"));
             rm_all("target");
         }
+        "links" => {
+            use std::os::aros::fs::symlink;
+            rm_all("l");
+            fs::create_dir_all(p("l/dir")).unwrap();
+            fs::write(p("l/file"), b"text").unwrap();
+            fs::write(p("l/dir/inner"), b"inner").unwrap();
+            // a hard link is the same file
+            t.check("hard_link", fs::hard_link(p("l/file"), p("l/hard")).is_ok(), String::new());
+            t.is_eq("the hard link has the text", fs::read(p("l/hard")).ok(), Some(b"text".to_vec()));
+            OpenOptions::new().append(true).open(p("l/hard")).unwrap().write_all(b" more").unwrap();
+            t.is_eq("a write through it is in the file", fs::read(p("l/file")).ok(), Some(b"text more".to_vec()));
+            t.check("the hard link is a file", fs::symlink_metadata(p("l/hard")).is_ok_and(|m| m.is_file()), String::new());
+            t.kind("read_link of a hard link", fs::read_link(p("l/hard")), ErrorKind::InvalidInput);
+            t.check("remove the first name", fs::remove_file(p("l/file")).is_ok(), String::new());
+            t.is_eq("the file is still there", fs::read(p("l/hard")).ok(), Some(b"text more".to_vec()));
+            t.kind("hard_link over a file", fs::hard_link(p("l/hard"), p("l/dir/inner")), ErrorKind::AlreadyExists);
+            t.kind("hard_link of a directory", fs::hard_link(p("l/dir"), p("l/d2")), ErrorKind::InvalidInput);
+            t.kind("hard_link of a missing file", fs::hard_link(p("l/none"), p("l/n2")), ErrorKind::NotFound);
+            t.kind("hard_link to another volume", fs::hard_link("C:List", p("l/list")), ErrorKind::CrossesDevices);
+            // soft links: absolute, relative, up, to a directory and to nothing
+            let full = p("l/hard");
+            for (name, target) in [("abs", full.as_str()), ("rel", "hard"), ("dir/up", "../hard")] {
+                let link = p(&format!("l/{name}"));
+                let made = symlink(target, &link);
+                t.check(&format!("symlink {name}"), made.is_ok(), format!("{made:?}"));
+                t.check(&format!("{name} is a link"), fs::symlink_metadata(&link).is_ok_and(|m| m.file_type().is_symlink()), String::new());
+                t.is_eq(&format!("read through {name}"), fs::read(&link).map_err(|e| e.kind()), Ok(b"text more".to_vec()));
+                let want = if name == "dir/up" { "/hard" } else { target };
+                let got = fs::read_link(&link);
+                let same = got.as_ref().is_ok_and(|g| g.as_os_str().eq_ignore_ascii_case(want) || fs::canonicalize(g).ok() == fs::canonicalize(&full).ok());
+                t.check(&format!("read_link {name}"), same, format!("{got:?}"));
+            }
+            t.check("symlink to a directory", symlink("dir", p("l/dlink")).is_ok(), String::new());
+            t.is_eq("read through the directory link", fs::read(p("l/dlink/inner")).ok(), Some(b"inner".to_vec()));
+            t.check("symlink to nothing", symlink("nothing", p("l/dangling")).is_ok(), String::new());
+            t.kind("open a link to nothing", File::open(p("l/dangling")), ErrorKind::NotFound);
+            t.check("read_link of a link to nothing", fs::read_link(p("l/dangling")).is_ok(), format!("{:?}", fs::read_link(p("l/dangling"))));
+            t.kind("symlink over a file", symlink("x", p("l/hard")), ErrorKind::AlreadyExists);
+            t.kind("read_link of a file", fs::read_link(p("l/hard")), ErrorKind::InvalidInput);
+            t.kind("read_link of nothing", fs::read_link(p("l/none")), ErrorKind::NotFound);
+            let links = fs::read_dir(p("l")).unwrap().filter(|e| e.as_ref().unwrap().file_type().unwrap().is_symlink()).count();
+            t.is_eq("read_dir sees the links", links, 4);
+            fs::remove_file(p("l/rel")).unwrap();
+            t.check("removing a link leaves the file", fs::read(p("l/hard")).is_ok(), String::new());
+            let gone = fs::remove_dir_all(p("l"));
+            t.check("remove_dir_all with links", gone.is_ok() && !fs::exists(p("l")).unwrap(), format!("{gone:?}"));
+        }
+        "locks" => {
+            use std::fs::TryLockError;
+            use std::process::Command;
+            use std::sync::atomic::{AtomicBool, Ordering};
+            use std::time::{Duration, Instant};
+            clean(&["lk", "lk2"]);
+            fs::write(p("lk"), b"x").unwrap();
+            fs::write(p("lk2"), b"x").unwrap();
+            let open = |name: &str| OpenOptions::new().read(true).write(true).open(p(name)).unwrap();
+            let busy = |r: Result<(), TryLockError>| matches!(r, Err(TryLockError::WouldBlock));
+            let (a, b) = (open("lk"), open("LK"));
+            t.check("lock", a.lock().is_ok(), String::new());
+            t.check("a second handle is refused", busy(b.try_lock()) && busy(b.try_lock_shared()), String::new());
+            t.check("another file is free", open("lk2").try_lock().is_ok(), String::new());
+            t.check("unlock", a.unlock().is_ok() && b.try_lock().is_ok() && busy(a.try_lock()), String::new());
+            b.unlock().unwrap();
+            t.check("two readers", a.lock_shared().is_ok() && b.try_lock_shared().is_ok(), String::new());
+            t.check("a reader keeps its lock when it cannot write", busy(a.try_lock()) && busy(b.try_lock()), String::new());
+            b.unlock().unwrap();
+            t.check("the only reader can write", a.try_lock().is_ok() && busy(b.try_lock_shared()), String::new());
+            let twin = a.try_clone().unwrap();
+            drop(a);
+            t.check("the lock stays with the duplicate", busy(b.try_lock()), String::new());
+            drop(twin);
+            t.check("the last handle gives it back", b.try_lock().is_ok(), String::new());
+            // waiting
+            let released = AtomicBool::new(false);
+            let start = Instant::now();
+            std::thread::scope(|s| {
+                let waiter = s.spawn(|| { let c = open("lk"); c.lock().unwrap(); released.load(Ordering::SeqCst) });
+                std::thread::sleep(Duration::from_millis(500));
+                released.store(true, Ordering::SeqCst);
+                b.unlock().unwrap();
+                t.check("lock waits for the other handle", waiter.join().unwrap(), format!("{:?}", start.elapsed()));
+            });
+            // other programs
+            let me = std::env::current_exe().unwrap();
+            let child = |what: &str| Command::new(&me).args(["lockchild", what]).status().unwrap().code();
+            b.lock().unwrap();
+            t.is_eq("another program is refused", child("try"), Some(5));
+            b.lock_shared().unwrap();
+            t.is_eq("another program can read too", child("shared"), Some(0));
+            b.unlock().unwrap();
+            t.is_eq("another program gets a free lock", child("try"), Some(0));
+            t.is_eq("a program that ends with a lock", child("forget"), Some(0));
+            t.check("gives it back", b.try_lock().is_ok(), String::new());
+            b.unlock().unwrap();
+            // no update is lost between programs that lock the file around it
+            fs::write(p("lk2"), b"0").unwrap();
+            std::thread::scope(|s| { for _ in 0..3 { s.spawn(|| child("count")); } });
+            t.is_eq("three programs count to 60", fs::read_to_string(p("lk2")).ok().as_deref(), Some("60"));
+            drop(b);
+            clean(&["lk", "lk2"]);
+        }
+        "lockchild" => {
+            let f = OpenOptions::new().read(true).write(true).open(p("lk")).unwrap();
+            let got = match std::env::args().nth(2).as_deref() {
+                Some("shared") => f.try_lock_shared().is_ok(),
+                Some("count") => {
+                    for _ in 0..20 {
+                        let mut f = OpenOptions::new().read(true).write(true).open(p("lk2")).unwrap();
+                        f.lock().unwrap();
+                        let mut text = String::new();
+                        f.read_to_string(&mut text).unwrap();
+                        let next = text.parse::<u32>().unwrap() + 1;
+                        std::thread::yield_now();
+                        f.seek(SeekFrom::Start(0)).unwrap();
+                        write!(f, "{next}").unwrap();
+                    }
+                    true
+                }
+                _ => f.try_lock().is_ok(),
+            };
+            if std::env::args().nth(2).as_deref() == Some("forget") { std::mem::forget(f); }
+            return if got { ExitCode::SUCCESS } else { ExitCode::from(5) };
+        }
+        "exe" => {
+            let me = std::env::current_exe();
+            println!("INFO current_exe {me:?}");
+            let me = me.unwrap_or_default();
+            t.check("current_exe is a file", me.is_absolute() && fs::metadata(&me).is_ok_and(|m| m.is_file()), String::new());
+            t.check("current_exe is this program", fs::read(&me).is_ok_and(|b| b.windows(24).any(|w| w == b"current_exe is this prog")), String::new());
+            t.is_eq("it is the same in a thread", std::thread::spawn(|| std::env::current_exe().ok()).join().unwrap(), Some(me.clone()));
+            std::env::set_current_dir("SYS:").unwrap();
+            t.is_eq("it is the same in another directory", std::env::current_exe().ok(), Some(me.clone()));
+            // a copy under another name knows that name
+            let copy = p("exe copy");
+            fs::copy(&me, &copy).unwrap();
+            let out = std::process::Command::new(&copy).arg("exename").output().unwrap();
+            let out = String::from_utf8_lossy(&out.stdout).into_owned();
+            t.check("a copy has its own name", out.trim_end().ends_with("/exe copy"), out);
+            clean(&["exe copy"]);
+        }
+        "exename" => {
+            println!("{}", std::env::current_exe().unwrap().display());
+            return ExitCode::SUCCESS;
+        }
         "renamedate" => {
             // A date that was set on an open file stays with the file when it is renamed.
             use std::time::{Duration, UNIX_EPOCH};
@@ -854,7 +994,7 @@ fn main() -> ExitCode {
             }
             clean(&["tmp", "final"]);
         }
-        _ => println!("modes: rw large seek open trunc dup unlink sync unsupported paths errors requesters seekprobe seekro seekwrite requesterson meta times dirs readdir perm copy removeall rename canon settimes offsets handles appends values softlink renamedate"),
+        _ => println!("modes: rw large seek open trunc dup unlink sync unsupported paths errors requesters seekprobe seekro seekwrite requesterson meta times dirs readdir perm copy removeall rename canon settimes offsets handles appends values softlink links locks exe renamedate"),
     }
     println!("RESULT fs summary {} of {} checks passed", t.total - t.failed, t.total);
     if t.failed == 0 { ExitCode::SUCCESS } else { ExitCode::from(3) }

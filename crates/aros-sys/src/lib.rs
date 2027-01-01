@@ -1740,12 +1740,12 @@ unsafe extern "C" {
     /// Reads from or writes to a file or a standard stream with one DOS call, and returns the number of
     /// bytes transferred.
     ///
-    /// `file` is a handle from [`sdk_file_open`], [`sdk_stdout`] or [`sdk_stderr`]. `write` is 0 to read
+    /// `file` is a handle from [`sdk_file_open`], [`sdk_stdin`], [`sdk_stdout`] or [`sdk_stderr`]. `write` is 0 to read
     /// into `buffer` and 1 to write from it; `length` is the number of bytes, at most 65536. `buffer` may
     /// be null only when `length` is 0. The result is the count DOS reported, which may be smaller than
     /// `length`; a read that returns 0 means end of file. It is -1 on failure: `ERROR_KIND_INPUT` for a
     /// length over 65536, a null buffer with a nonzero length or a `write` other than 0 or 1;
-    /// `ERROR_KIND_STATE` for an unknown handle, a read on a standard stream, or a write to the error
+    /// `ERROR_KIND_STATE` for an unknown handle, a read on an output stream, a write to the input stream, or a write to the error
     /// stream from a task that is not a DOS process; `ERROR_KIND_NATIVE` when DOS or the stream fails
     /// (`native` is the `IoErr` code, or 0 when no output stream exists).
     ///
@@ -1764,6 +1764,21 @@ unsafe extern "C" {
         write: i32,
         error: *mut SdkError,
     ) -> i64;
+    /// Returns the handle of the program's standard input, or 0 when the context check fails.
+    ///
+    /// The handle is a fixed token. It can only be read, through [`sdk_file_io`], which uses `Input()` of
+    /// the owner task; it is not a file and is never closed.
+    ///
+    /// # Safety
+    ///
+    /// No pointer is involved. Use the handle only on the owner task.
+    pub fn sdk_stdin(context: u64) -> u64;
+    /// Returns 1 if the standard input is a console and 0 if it is not or the context check fails.
+    ///
+    /// # Safety
+    ///
+    /// No pointer is involved. Call it only on the owner task.
+    pub fn sdk_stdin_interactive(context: u64) -> c_int;
     /// Returns the handle of the program's standard output, or 0 when the context check fails.
     ///
     /// The handle is a fixed token. It can only be written, through [`sdk_file_io`]; it is not a file and is
@@ -3342,6 +3357,77 @@ unsafe extern "C" {
     ///
     /// `error` must be null or valid for a write of an `SdkError`.
     pub fn sdk_dir_close(context: u64, directory: u64, error: *mut SdkError) -> c_int;
+    /// Parses a DOS pattern with `ParsePatternNoCase`, so that case does not matter.
+    ///
+    /// Returns 1 if the pattern has wildcards, 0 if it has none, and -1 on failure (`ERROR_KIND_INPUT`
+    /// for a null pointer or a size of 0 or more than 65536, `ERROR_KIND_NATIVE` with the `IoErr` code
+    /// for a pattern that is not well formed or a buffer that is too small).
+    ///
+    /// # Safety
+    ///
+    /// `text` must end with a NUL byte, `out` must be valid for writes of `size` bytes and `error` must be
+    /// null or valid for a write of an `SdkError`.
+    pub fn sdk_pattern_parse(
+        context: u64,
+        text: *const u8,
+        out: *mut u8,
+        size: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Compares `name` with a pattern from [`sdk_pattern_parse`]. Returns 1 if it matches, 0 if it does not
+    /// and -1 on failure.
+    ///
+    /// # Safety
+    ///
+    /// Both texts must end with a NUL byte and `error` must be null or valid for a write.
+    pub fn sdk_pattern_match(
+        context: u64,
+        pattern: *const u8,
+        name: *const u8,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Prepares a search for the objects that match the path `pattern` and returns its handle, or 0.
+    ///
+    /// `pattern` is a NUL-terminated byte string of at most 127 bytes (`ERROR_KIND_INPUT` otherwise).
+    /// Release it with [`sdk_match_close`]; a search left open at `sdk_end` is ended there.
+    ///
+    /// # Safety
+    ///
+    /// `pattern` must be valid for reads up to its NUL (within 128 bytes) and `error` must be null or
+    /// valid for a write.
+    pub fn sdk_match_open(context: u64, pattern: *const u8, error: *mut SdkError) -> u64;
+    /// Writes the next match into `entry` and its path, NUL terminated, into `path`.
+    ///
+    /// Returns 1 for a match, 0 after the last one and -1 on failure: `ERROR_KIND_STATE` for an unknown
+    /// handle, `ERROR_KIND_INPUT` for a null pointer, `ERROR_KIND_LIMIT` when the path needs more than
+    /// `size` bytes and `ERROR_KIND_NATIVE` with the code of `MatchFirst` or `MatchNext`, after which the
+    /// search has ended. `entry` is filled as by [`sdk_dir_next`], always with a 32-bit size.
+    ///
+    /// # Safety
+    ///
+    /// `entry` must be valid for a write of an `SdkEntry`, `path` for writes of `size` bytes, and `error`
+    /// must be null or valid for a write.
+    pub fn sdk_match_next(
+        context: u64,
+        search: u64,
+        entry: *mut SdkEntry,
+        path: *mut u8,
+        size: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Makes the next [`sdk_match_next`] enter the directory that was returned last. Returns 0, or -1 with
+    /// `ERROR_KIND_STATE` if that was no directory or the handle is unknown.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_match_enter(context: u64, search: u64, error: *mut SdkError) -> c_int;
+    /// Ends a search and gives its locks back. Returns 0, or -1 for an unknown handle.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_match_close(context: u64, search: u64, error: *mut SdkError) -> c_int;
     /// Reads the information of the file or directory `path` into `entry`.
     ///
     /// The object is locked, examined and unlocked inside the call. `path` is a NUL-terminated byte string

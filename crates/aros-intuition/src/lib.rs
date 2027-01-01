@@ -14,7 +14,8 @@
 //! - [`Window::signal_mask`] is the signal set of that port, for
 //!   [`aros::wait_signals`] together with timers and other sources;
 //! - [`Window::rastport`] lends the window's rastport to `aros-graphics` as a
-//!   [`RastPortRef`] tied to the window.
+//!   [`RastPortRef`] tied to the window;
+//! - [`Requester`] asks a question with a row of buttons.
 //!
 //! A window is closed when it is dropped. Pending messages are returned to
 //! Intuition by the close. The title text lives in the native bridge, not in
@@ -42,6 +43,10 @@
 //!
 //! A title is at most 127 bytes and a public screen name at most 63 bytes. The
 //! builder sets at most 24 tags. Coordinates are 16-bit.
+
+mod requester;
+
+pub use requester::{MAX_REQUESTER_BUTTON_BYTES, MAX_REQUESTER_TEXT_BYTES, Requester};
 
 use core::{
     ffi::{c_char, c_void},
@@ -318,6 +323,13 @@ impl<'ctx> Intuition<'ctx> {
         let name = BytePath::new(LIBRARY_NAME)?;
         let library = Library::open(context, &name, MINIMUM_VERSION)?;
         Ok(Self { context, library })
+    }
+
+    /// Flashes every screen, and plays the alert sound if the user has chosen one.
+    pub fn beep(&self) -> Result<(), Error> {
+        // SAFETY: the library is open; a null screen stands for all of them.
+        unsafe { sys::intuition::display_beep(self.base()?, ptr::null_mut()) };
+        Ok(())
     }
 
     fn base(&self) -> Result<*mut sys::Library, Error> {

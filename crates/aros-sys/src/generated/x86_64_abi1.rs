@@ -1366,7 +1366,7 @@ pub mod icon {
     }
 }
 
-/// Raw calls through the Intuition vector table: 17 functions, each an `unsafe` call
+/// Raw calls through the Intuition vector table: 21 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod intuition {
     use super::*;
@@ -1606,6 +1606,71 @@ pub mod intuition {
         let function: Function = unsafe { mem::transmute(vector(base, 109)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(attribute, object, storage, base) }
+    }
+
+    /// Raw `BuildEasyRequestArgs` call through Intuition vector 99 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn build_easy_request_args(
+        base: *mut Library,
+        ref_window: *mut Window,
+        easy_struct: *mut c_void,
+        idcmp: u32,
+        args: *mut c_void,
+    ) -> *mut Window {
+        type Function = unsafe extern "C" fn(
+            *mut Window,
+            *mut c_void,
+            u32,
+            *mut c_void,
+            *mut Library,
+        ) -> *mut Window;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 99)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(ref_window, easy_struct, idcmp, args, base) }
+    }
+
+    /// Raw `SysReqHandler` call through Intuition vector 100 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn sys_req_handler(
+        base: *mut Library,
+        window: *mut Window,
+        idcmp_flags_ptr: *mut u32,
+        wait_input: i16,
+    ) -> i32 {
+        type Function = unsafe extern "C" fn(*mut Window, *mut u32, i16, *mut Library) -> i32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 100)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(window, idcmp_flags_ptr, wait_input, base) }
+    }
+
+    /// Raw `FreeSysRequest` call through Intuition vector 62 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn free_sys_request(base: *mut Library, window: *mut Window) {
+        type Function = unsafe extern "C" fn(*mut Window, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 62)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(window, base) }
+    }
+
+    /// Raw `DisplayBeep` call through Intuition vector 16 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn display_beep(base: *mut Library, screen: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 16)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(screen, base) }
     }
 }
 
