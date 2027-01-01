@@ -15,13 +15,17 @@ use std::{
 };
 
 /// Part of the name of a prepared copy. A change of the preparation needs a new one.
-const PREPARATION: &str = "1";
+const PREPARATION: &str = "2";
 
 /// The desktop appears only after `S:User-Startup`, so the work is done in the background. The
-/// second CD can be mounted late, and the guest can lose it for a moment right after it was found.
-/// The hook therefore tries again until the script has made `RAM:nr-started`.
+/// second CD can be mounted late, and the guest can lose it once for a moment soon after it was found.
+/// The hook therefore waits before it uses the CD, and tries again until the script has made
+/// `RAM:nr-started`.
 const HOOK_START: &str = "C:Run <NIL: >NIL: C:Execute S:nr-hook\n";
 const HOOK_TRY: &str = "If NOT EXISTS RAM:nr-started
+    If EXISTS NATIVERUN:run.script
+        C:Wait 5
+    EndIf
     If EXISTS NATIVERUN:run.script
         Echo \"NR-TRY\" >>RAM:nr-tries
         C:NewShell WINDOW \"CON:0/20/800/530/native-run/CLOSE\" FROM NATIVERUN:run.script STACK 131072
