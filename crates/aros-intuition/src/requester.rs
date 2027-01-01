@@ -29,11 +29,14 @@ struct EasyStruct {
 /// A small window with a text and buttons, which waits until one of them is chosen.
 ///
 /// ```ignore
-/// # use aros_intuition::{Intuition, Requester};
+/// # use aros_intuition::{Intuition, Requester, WindowBuilder};
+/// # let intuition = Intuition::open(context).unwrap();
+/// # let window = WindowBuilder::new().open(&intuition, None).unwrap();
 /// let answer = Requester::new(b"The text has changed.\nSave it?")
 ///     .title(b"Editor")
 ///     .buttons(&[b"Save", b"Discard", b"Cancel"])
-///     .show(&intuition, Some(&window))?;
+///     .show(&intuition, Some(&window))
+///     .unwrap();
 /// if answer == 0 { /* Save */ }
 /// ```
 ///
