@@ -360,6 +360,9 @@ pub struct SdkStats {
     pub wbobjects: usize,
 }
 
+/// Longest argument string of [`sdk_program_run`] in bytes.
+pub const MAX_PROGRAM_ARGUMENT_BYTES: usize = 32768;
+
 /// [`sdk_assign_change`]: replaces the assign by a directory.
 pub const ASSIGN_SET: i32 = 0;
 /// [`sdk_assign_change`]: replaces the assign by a path that is looked up at its first use. Also a
@@ -3489,6 +3492,34 @@ unsafe extern "C" {
     ///
     /// `error` must be null or valid for a write.
     pub fn sdk_watch_end(context: u64, watch: u64, error: *mut SdkError) -> c_int;
+    /// Loads the program `path`, runs it with an argument string and waits for its end. Writes its return
+    /// code to `return_code`.
+    ///
+    /// `arguments` has no line feed and no NUL. A stream that is null is the one of the calling program,
+    /// any other is the name of a file. Returns -1 when the program could not run.
+    ///
+    /// # Safety
+    ///
+    /// `path` must be valid for reads up to its NUL, and `input`, `output` and `error_output` null or valid
+    /// in the same way. `arguments` must be valid for reads of `length` bytes, `return_code` for a write, and
+    /// `error` null or valid for a write.
+    pub fn sdk_program_run(
+        context: u64,
+        path: *const u8,
+        arguments: *const u8,
+        length: usize,
+        input: *const u8,
+        output: *const u8,
+        error_output: *const u8,
+        return_code: *mut i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Restarts the machine. Returns -1 when the system cannot do it, and otherwise not at all.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_restart(context: u64, error: *mut SdkError) -> c_int;
     /// Changes the assign `name`, which has no colon, as `action` says ([`ASSIGN_SET`] and the following).
     /// `target` is the directory or path, and is not read for [`ASSIGN_REMOVE`].
     ///

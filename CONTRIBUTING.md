@@ -66,7 +66,7 @@ A test program or script that nothing builds, runs or checks looks like coverage
   "$WORK/target/release/ami-rust-xtask" native-run --repository . --platform abi1 --output "$WORK/run" PROGRAM ARGUMENTS
   ```
 
-  The output directory gets `serial.log` and `screen.png`. The exit status is 124 when the time ran out and 126 when AROS stopped with a fault.
+  The output directory gets `serial.log` and `screen.png`. The exit status is 124 when the time ran out, 125 when AROS restarted the machine and 126 when AROS stopped with a fault.
 
   The command downloads an image from the addresses in `tests/programs.json`, checks its SHA-256 and keeps it in `~/.cache/ami-rust/native-run` (`--cache` names another place). AROS removes its nightly builds after some days, so an address can stop working. The command then names the file and the place where a copy with the right SHA-256 is accepted.
 

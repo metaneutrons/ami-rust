@@ -241,8 +241,11 @@ const evidenceProblems = (repository, manifest, version) => {
           const label = `${application.path} mode ${mode.name} on ${abi}`;
           if (!found) problems.push(`${name}: no result for ${label}`);
           else if (found.output_matched !== true) problems.push(`${name}: ${label} did not give the expected result (${(found.problems ?? []).join("; ") || "output not matched"})`);
-          else if (mode.expect_timeout ? found.timed_out !== true : found.return_code !== mode.expected_return_code) {
-            problems.push(`${name}: ${label} returned ${found.return_code}, expected ${mode.expect_timeout ? "a timeout" : mode.expected_return_code}`);
+          else {
+            const [asExpected, expected] = mode.expect_timeout ? [found.timed_out === true, 'a timeout']
+              : mode.expect_restart ? [found.restarted === true, 'a restart']
+                : [found.return_code === mode.expected_return_code, mode.expected_return_code];
+            if (!asExpected) problems.push(`${name}: ${label} returned ${found.return_code}, expected ${expected}`);
           }
         }
         continue;

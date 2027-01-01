@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     thread,
@@ -21,6 +21,7 @@ const AROS_EPOCH: i64 = 252_460_800;
 pub(super) enum End {
     Finished,
     TimedOut,
+    Restarted,
     GuestFault,
 }
 
@@ -313,6 +314,13 @@ fn boot(mut command: Command, run: &Run, faults: &[&str]) -> Result<End> {
     })?;
     let end = loop {
         if let Some(status) = emulator.child.try_wait()? {
+            // QEMU ends instead of a restart (`-no-reboot`) and says so first.
+            let mut events = String::new();
+            emulator.output.read_to_string(&mut events)?;
+            if status.success() && restarted(&events) {
+                println!("ELAPSED={:.1}", start.elapsed().as_secs_f64());
+                return Ok(End::Restarted);
+            }
             return Err(Refusal::new(format!(
                 "the emulator ended early ({status}), see {}",
                 errors.display()
@@ -336,6 +344,14 @@ fn boot(mut command: Command, run: &Run, faults: &[&str]) -> Result<End> {
     emulator.call("screendump", json!({"filename": screen, "format": "png"}))?;
     println!("ELAPSED={:.1}", start.elapsed().as_secs_f64());
     Ok(end)
+}
+
+/// Whether the last messages of the emulator name a restart by the guest.
+fn restarted(events: &str) -> bool {
+    events
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .any(|event| event["event"] == "SHUTDOWN" && event["data"]["reason"] == "guest-reset")
 }
 
 fn state(serial: &[u8], faults: &[&str]) -> Option<End> {
@@ -384,6 +400,19 @@ mod tests {
         assert_eq!(state(b"boot", &faults), None);
         assert_eq!(state(b"boot Guru", &faults), Some(End::GuestFault));
         assert_eq!(state(b"Guru NR-END", &faults), Some(End::Finished));
+    }
+
+    #[test]
+    fn a_restart_is_told_from_switching_off() {
+        let event = |reason: &str| {
+            format!(
+                "{{\"event\": \"RESUME\"}}\n{}\n",
+                json!({"event": "SHUTDOWN", "data": {"guest": true, "reason": reason}})
+            )
+        };
+        assert!(restarted(&event("guest-reset")));
+        assert!(!restarted(&event("guest-shutdown")));
+        assert!(!restarted(""));
     }
 
     #[test]

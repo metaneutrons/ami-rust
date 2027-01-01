@@ -252,6 +252,36 @@
       }
     },
     {
+      "path": "tests/run-program",
+      "run": {
+        "stack": 131072,
+        "modes": [
+          {
+            "name": "parent",
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT output and errors in one file: ok",
+              "RESULT input: ok",
+              "RESULT no such program: ok",
+              "RESULT no program: ok",
+              "RESULT C:AddDataTypes REFRESH: ok",
+              "RESULT nothing left: ok"
+            ],
+            "expect_pattern": [
+              "RESULT before\\n\\[RESULT\\]\\n(errors\\n)?RESULT after: ok"
+            ]
+          },
+          {
+            "name": "restart",
+            "expect_restart": true,
+            "expect": [
+              "RESULT restarting"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "path": "tests/m1-runtime",
       "expected_return_code": 0
     },
