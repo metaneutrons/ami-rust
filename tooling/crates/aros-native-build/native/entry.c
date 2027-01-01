@@ -10,10 +10,10 @@
 #include <aros/startup.h>
 #include "sdk.h"
 #include "compatibility-gates.h"
-#include "stack-probe.h"
 /* The qualification build for ABI-v1 measures the stack it is started with, which must be 128 KiB. */
 #if defined(AMI_SDK_TESTING) && !defined(AMI_RUST_ABI11)
 #define MEASURE_STACK 1
+#include "stack-probe.h"
 #endif
 extern SIPTR ami_sdk_startup_entry(STRPTR,ULONG,struct ExecBase *);
 /* A resident program keeps its segments between two starts, and with them every variable. Each start
