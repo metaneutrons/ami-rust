@@ -11,6 +11,7 @@ mod mui_safe_codegen;
 mod native_cargo_compare;
 mod native_cargo_qualification;
 mod native_prefix_compose;
+mod native_run;
 mod prepare_sigterm;
 mod qualification_command;
 mod std_patch;
@@ -48,15 +49,12 @@ fn main() {
             std::env::args_os().skip(1),
         ));
     }
-    let qualification_command = std::env::args_os().nth(1).as_deref()
-        == Some(std::ffi::OsStr::new("qualification-command"));
+    let classified = std::env::args_os()
+        .nth(1)
+        .is_some_and(|name| name == "qualification-command" || name == "native-run");
     if let Err(error) = run() {
         eprintln!("ami-rust maintainer task refused: {error}");
-        let exit_code = if qualification_command {
-            error.exit_code()
-        } else {
-            2
-        };
+        let exit_code = if classified { error.exit_code() } else { 2 };
         std::process::exit(i32::from(exit_code));
     }
 }
@@ -75,6 +73,7 @@ fn run() -> Result<()> {
             cargo_storage_probe::run_concurrent_gc(arguments)
         }
         Some("bare-target-libraries") => bare_target_producer::run(arguments),
+        Some("native-run") => native_run::run(arguments),
         Some("native-prefix-compose") => native_prefix_compose::run(arguments),
         Some("native-cargo-qualification") => native_cargo_qualification::run(arguments),
         Some("native-cargo-compare") => native_cargo_compare::run(arguments),
@@ -95,7 +94,7 @@ fn run() -> Result<()> {
         Some("qualification-command") => qualification_command::run(arguments),
         Some("native-prepare-interruption") => prepare_sigterm::run(arguments),
         _ => Err(Refusal::new(
-            "usage: ami-rust-xtask {generate mui|check mui|--cargo-plugin|--rc2-git-credential|cargo-storage-probe|cargo-storage-lifecycle-probe|cargo-storage-registry-probe|cargo-storage-nested-probe|cargo-storage-concurrent-gc-probe|cargo-storage-git-helper-probe|native-package-verify|native-consumer-observe|qualification-command|native-prepare-interruption|bare-target-libraries|native-prefix-compose|native-cargo-qualification|native-cargo-compare|cargo-repro-producer|aros-toolchains-inputs|cargo-vendor-overlay|toolchain-producer|toolchain-release-inventory|toolchain-release-capsules|toolchain-release-cutover|toolchain-capsule-acquire|toolchain-publisher-finalize|toolchain-sign} OPTIONS; composition does not accept a release",
+            "usage: ami-rust-xtask {generate mui|check mui|--cargo-plugin|--rc2-git-credential|cargo-storage-probe|cargo-storage-lifecycle-probe|cargo-storage-registry-probe|cargo-storage-nested-probe|cargo-storage-concurrent-gc-probe|cargo-storage-git-helper-probe|native-package-verify|native-consumer-observe|qualification-command|native-prepare-interruption|bare-target-libraries|native-run|native-prefix-compose|native-cargo-qualification|native-cargo-compare|cargo-repro-producer|aros-toolchains-inputs|cargo-vendor-overlay|toolchain-producer|toolchain-release-inventory|toolchain-release-capsules|toolchain-release-cutover|toolchain-capsule-acquire|toolchain-publisher-finalize|toolchain-sign} OPTIONS; composition does not accept a release",
         )),
     }
 }
