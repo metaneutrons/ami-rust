@@ -71,7 +71,8 @@ static const size_t c_intui_layout[]={
  SELECTDOWN,SELECTUP,MENUDOWN,MENUUP,MIDDLEDOWN,MIDDLEUP,
  IDCMP_GADGETUP,IDCMP_MENUPICK,WA_CustomScreen,OFF(SdkIntuiEvent,value),
  sizeof(SdkMenuLine),OFF(SdkMenuLine,text),sizeof(SdkGadget),OFF(SdkGadget,label),OFF(SdkGadget,item_count),
- sizeof(SdkScreen),OFF(SdkScreen,name),sizeof(SdkScreenInfo),OFF(SdkScreenInfo,pens)
+ sizeof(SdkScreen),OFF(SdkScreen,name),sizeof(SdkScreenInfo),OFF(SdkScreenInfo,pens),
+ sizeof(SdkDisplayMode),OFF(SdkDisplayMode,name)
 };
 size_t sdk_intui_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_intui_layout)/sizeof(*c_intui_layout);

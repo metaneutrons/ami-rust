@@ -1,7 +1,7 @@
 {
   "schema": "ami-rust-aros-api-provenance-v1",
   "generator": "0.1.0",
-  "manifest_sha256": "dec8b1adaf4565ad4a2baa8300ee42ae5e119b9216511fcbaa5546379bffc08b",
+  "manifest_sha256": "d30d342fe49fbad61a7ac25676f149d23791f47051c6ce0d308e8f23138f12c1",
   "inputs": [
     {
       "abi": "abi1",

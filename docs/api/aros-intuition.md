@@ -162,6 +162,51 @@ fn own_screen(intuition: &Intuition<'_>) -> Result<(), Error> {
 
 `info().pens` has the pens that the system uses for text, edges and fills on this screen. A program that draws with them looks right with any settings of the user.
 
+## Colours
+
+A program asks for a pen by colour and gives its number to the drawing methods of `aros-graphics`. `pen` shares a pen with other programs that comes close to the colour; `exclusive_pen` is for this program alone, which may change it with `set_color`. `Window`, `Screen` and `PubScreen` have both. Dropping the pen gives it back. Available since 0.7.0.
+
+```rust
+use aros_graphics::{Canvas, Graphics};
+use aros_intuition::{Error, Rect, Rgb, Window};
+
+fn paint<'ctx>(graphics: &Graphics<'ctx>, window: &mut Window<'_, 'ctx>) -> Result<(), Error> {
+    let info = window.info()?;
+    let (left, top) = (info.border_left as i16, info.border_top as i16);
+    let inside = Rect::new(left, top, left + info.inner_width as i16 - 1, top + info.inner_height as i16 - 1);
+    let orange = window.pen(graphics, Rgb::new(255, 128, 0))?.number();
+    let mut canvas = window.clipped(graphics, &[inside])?;
+    canvas.set_pen(orange)?;
+    canvas.fill_rect(0, 0, 200, 100)?;
+    Ok(())
+}
+```
+
+`Window::clipped` limits drawing to some rectangles until its result is dropped. Here it keeps the drawing off the borders.
+
+## Pictures without flicker
+
+`Screen::bitmap` and `PubScreen::bitmap` allocate a bitmap in the format of the screen. Draw the whole picture in it and copy it to the window with `Canvas::blit_from`. A program that fills its own screen can use `Screen::double_buffer` instead, which shows one bitmap while the program draws in the other. Available since 0.7.0.
+
+```rust
+use aros_graphics::{Canvas, Graphics};
+use aros_intuition::{Error, Rgb, Screen};
+
+fn move_a_box<'ctx>(graphics: &Graphics<'ctx>, screen: &Screen<'_, 'ctx>) -> Result<(), Error> {
+    let red = screen.pen(graphics, Rgb::new(255, 0, 0))?;
+    let mut buffer = screen.double_buffer(graphics)?;
+    for x in 0..200 {
+        let mut canvas = buffer.canvas();
+        canvas.clear(0)?;
+        canvas.set_pen(red.number())?;
+        canvas.fill_rect(x, 50, x + 40, 90)?;
+        buffer.swap()?;
+        graphics.wait_frame()?;
+    }
+    Ok(())
+}
+```
+
 ## Waiting for a window and a timer together
 
 `Window::signal_mask` is the signal set of the window's port. Combine it with the mask of an `aros-timer` alarm and wait for both in one call, then read events until none is left:
@@ -202,11 +247,11 @@ A `Window` borrows its `Intuition` and a `PubScreen` borrows it too, so the libr
 
 ## Limits
 
-A title is at most 127 bytes and a public screen name at most 63 bytes; neither may contain a NUL byte. The builder sets at most 24 tags. Coordinates are 16-bit. The window is a plain Intuition window: gadgets, menus and `BOOPSI` images are not wrapped.
+A title is at most 127 bytes and a public screen name at most 63 bytes; neither may contain a NUL byte. The builder sets at most 24 tags. Coordinates are 16-bit. An image for the pointer is at most 64 by 64 points. `BOOPSI` images and classes of the program are not wrapped.
 
 ## Tested on AROS
 
-The qualification fixture opens a window on the Workbench screen of the pinned ABI-v1 and ABI-v11 images and drives it with input it injects through `input.device`: an absolute pointer move, a click, a key, a resize and a click on the close gadget. Every event comes back as the typed value, with the pointer position in window coordinates matching the injected one exactly on both ABIs; a pixel drawn at the click position reads back as the pen drawn at a known spot; a wait on the window and a timer returns only the timer's signal when there is no input; events left unread when the window is dropped are discarded; and the ledgers return to zero. These are observations of that profile, not guarantees on another system. Differences between the profiles that a program can see: the window borders are 4 by 15 pixels (left, top) on ABI-v1 and 10 by 25 on ABI-v11, and the Workbench screen is 800 by 600 and 1024 by 768.
+The qualification fixture opens a window on the Workbench screen of the pinned ABI-v1 and ABI-v11 images and drives it with input it injects through `input.device`: an absolute pointer move, a click, a key, a resize and a click on the close gadget. It chooses menu entries with keys and with the mouse, uses each kind of gadget, opens screens and draws on them with pens, in parts of a window and in a second bitmap. Every event comes back as the typed value, with the pointer position in window coordinates matching the injected one exactly on both ABIs; a pixel drawn at the click position reads back as the pen drawn at a known spot; a wait on the window and a timer returns only the timer's signal when there is no input; events left unread when the window is dropped are discarded; and the ledgers return to zero. These are observations of that profile, not guarantees on another system. Differences between the profiles that a program can see: the window borders are 4 by 15 pixels (left, top) on ABI-v1 and 10 by 25 on ABI-v11, and the Workbench screen is 800 by 600 and 1024 by 768.
 
 ## Using it with aros-mui
 

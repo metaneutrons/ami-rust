@@ -3,7 +3,7 @@ title: "aros-graphics: bitmaps and drawing"
 description: "Off-screen bitmaps and drawing on graphics.library: pens, lines, rectangles, ellipses, polygons, text, pixels and blits."
 ---
 
-`aros-graphics` draws into off-screen bitmaps through `graphics.library` for an active `aros::Context`. It is `no_std`, allocates nothing on the Rust heap and is the same on ABI-v1 and ABI-v11. The rules shared by every handle are in the [programming model](/api/); every item is listed in the [reference](/reference/aros_graphics/). It is available since 0.2.0. Windows and screens come with the Intuition crate; until then the borrowed form `RastPortRef` is the way to draw on a rastport that something else owns.
+`aros-graphics` draws into off-screen bitmaps through `graphics.library` for an active `aros::Context`. It is `no_std`, allocates nothing on the Rust heap and is the same on ABI-v1 and ABI-v11. The rules shared by every handle are in the [programming model](/api/); every item is listed in the [reference](/reference/aros_graphics/). It is available since 0.2.0. Windows, screens and pens by colour come with [`aros-intuition`](/api/aros-intuition/).
 
 | Item | Use |
 | --- | --- |
@@ -13,7 +13,9 @@ description: "Off-screen bitmaps and drawing on graphics.library: pens, lines, r
 | `BitMap::rastport()` → `RastPort` | The rastport that draws into the bitmap. It borrows the bitmap mutably. |
 | `BitMap::blit(...)` | Copies a rectangle between two bitmaps (`BltBitMap`). |
 | `RastPortRef::borrow(graphics, pointer, owner)` | Unsafe constructor of a rastport reference whose lifetime is tied to `owner`. |
-| `Canvas` methods | `set_pen`, `set_background_pen`, `set_draw_mode`, `clear`, `move_to`, `line_to`, `line`, `fill_rect`, `erase_rect`, `ellipse`, `polygon`, `text`, `text_length`, `read_pixel`, `write_pixel`, `scroll`, `blit_from`. Implemented by `RastPort` and `RastPortRef`. |
+| `Canvas` methods | `set_pen`, `set_background_pen`, `set_draw_mode`, `clear`, `move_to`, `line_to`, `line`, `fill_rect`, `erase_rect`, `ellipse`, `polygon`, `text`, `text_length`, `text_fit`, `text_extent`, `read_pixel`, `write_pixel`, `scroll`, `blit_from`. Implemented by `RastPort` and `RastPortRef`. |
+| `Graphics::display_modes()`, `best_mode(width, height, depth)` | The display modes with number, name, size and depth, for `ScreenBuilder::mode` (since 0.7.0). |
+| `Graphics::wait_frame()` | Waits until the display begins with the next picture (since 0.7.0). |
 | `RastPort::fill_polygon(points)` | Fills a polygon (`AreaMove`, `AreaDraw`, `AreaEnd`). Bitmap rastports only. |
 
 ```rust
@@ -33,6 +35,26 @@ fn draw_square(context: &Context) -> Result<(), aros_graphics::Error> {
     let inside = rastport.read_pixel(10, 10)?;
     context.diagnostic(b"pen at 10,10", u64::from(inside.unwrap_or(999)));
     Ok(())
+}
+```
+
+## Text that has to fit
+
+`text_fit` tells how many bytes of a text fit into a width, and `text_extent` where the points of a text are. Both are available since 0.7.0.
+
+```rust
+use aros_graphics::{Canvas, Error};
+
+/// Writes `text` at `(x, y)`, at most `width` pixels wide, with dots if something is missing.
+fn short_text(canvas: &mut impl Canvas, x: i16, y: i16, width: u16, text: &[u8]) -> Result<(), Error> {
+    canvas.move_to(x, y)?;
+    if canvas.text_fit(text, width)? == text.len() {
+        return canvas.text(text);
+    }
+    let dots = canvas.text_length(b"...")?.unsigned_abs();
+    let count = canvas.text_fit(text, width.saturating_sub(dots))?;
+    canvas.text(&text[..count])?;
+    canvas.text(b"...")
 }
 ```
 

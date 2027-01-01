@@ -2848,6 +2848,20 @@ fn application(context: &Context) -> AppStatus {
                 fatal(context, 135)
             }
         }
+        Some("painting") => {
+            if m17::painting(context) {
+                success(context, b"qualification-painting", 45)
+            } else {
+                fatal(context, 136)
+            }
+        }
+        Some("painting-forgotten") => {
+            if m17::painting_forgotten(context) {
+                success(context, b"qualification-painting-forgotten", 1)
+            } else {
+                fatal(context, 137)
+            }
+        }
         Some("clipboard-forgotten") => {
             if m10::forgotten(context) {
                 success(context, b"qualification-clipboard-forgotten", 2)

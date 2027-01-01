@@ -62,6 +62,7 @@
 #define KIND_WATCH 23UL
 #define KIND_MATCH 24UL
 #define KIND_OWN_SCREEN 25UL
+#define KIND_PEN 26UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -99,7 +100,8 @@ struct BitmapSlot { uint64_t token;void *base;void *bitmap; };
 /* An Intuition window. The slot owns the title text, which Intuition keeps a
    pointer to, so the window can be opened with a stable string before it
    exists (window is NULL until attached). */
-struct WindowSlot { uint64_t token;void *base;struct Window *window;char title[SDK_TITLE_MAX+1];uint32_t asked;uint16_t menu_next;struct WindowMenus *menus;struct WindowGadgets *gadgets;void *pointer; };
+struct WindowClip { void *graphics,*layers,*region; };
+struct WindowSlot { uint64_t token;void *base;struct Window *window;char title[SDK_TITLE_MAX+1];uint32_t asked;uint16_t menu_next;struct WindowMenus *menus;struct WindowGadgets *gadgets;void *pointer;struct WindowClip clip; };
 /* An asl.library requester allocated through a raw vector call; freed at exit
    if the program does not. */
 struct AslSlot { uint64_t token;void *base;void *request; };
@@ -138,7 +140,9 @@ struct WbObjectSlot { uint64_t token;int kind;void *base;void *handle;struct Msg
 /* A locked public screen, unlocked at exit if the program forgets it. */
 struct ScreenSlot { uint64_t token;void *base;void *screen; };
 /* A screen of this program. Intuition keeps pointers to both texts. */
-struct OwnScreenSlot { uint64_t token;void *base;struct Screen *screen;char title[SDK_TITLE_MAX+1];char name[64]; };
+struct OwnScreenSlot { uint64_t token;void *base;struct Screen *screen;char title[SDK_TITLE_MAX+1];char name[64];struct ScreenBuffers *buffers; };
+/* A pen of the palette of a screen. */
+struct PenSlot { uint64_t token;void *graphics;struct Screen *screen;uint32_t pen;int own; };
 struct DirSlot { uint64_t token;BPTR lock;void *fib;int wide; };
 /* A search with MatchFirst() and MatchNext(); the full name follows the record of DOS. */
 struct MatchSlot { uint64_t token;struct AnchorPath *anchor;int started;char pattern[128]; };
@@ -147,7 +151,7 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches,ownscreens;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches,ownscreens,pens;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -3387,6 +3391,43 @@ int sdk_intui_gadget_set(uint64_t key,uint64_t token,uint32_t id,int32_t what,co
  CALL(slot->gadgets->gadtools,GADTOOLS_SET_ATTRS,(IPTR)entry->gadget,(IPTR)slot->window,0,(IPTR)tags);
  FreeVec(text);FreeVec(old);return 0;
 }
+/* The part of a window to which drawing is limited. */
+#define LAYERS_INSTALL_CLIP_REGION 29
+#define GFX_OR_RECT_REGION 85
+#define GFX_NEW_REGION 86
+#define GFX_DISPOSE_REGION 89
+static void window_clip_free(struct WindowSlot *slot) {
+ struct WindowClip clip=slot->clip;if(!clip.region)return;
+ memset(&slot->clip,0,sizeof(slot->clip));
+ CALL(clip.layers,LAYERS_INSTALL_CLIP_REGION,(IPTR)slot->window->RPort->Layer,0);
+ CALL(clip.graphics,GFX_DISPOSE_REGION,(IPTR)clip.region);
+ library_let(clip.layers);library_let(clip.graphics);
+}
+/* Limits drawing to the rectangles (left, top, right and bottom of each), or takes the limit away. */
+int sdk_intui_window_clip(uint64_t key,uint64_t token,void *graphics,void *layers,const int16_t *rectangles,size_t count,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);if(!slot || !slot->window)return refuse(e,5,0);
+ if(!rectangles){window_clip_free(slot);return 0;}
+ if(!graphics || !layers)return refuse(e,2,0);
+ struct WindowClip clip={library_hold(graphics),library_hold(layers),NULL};int good=clip.graphics && clip.layers;
+ if(good)clip.region=lib_call(graphics,GFX_NEW_REGION,0,NULL);
+ good=good && clip.region;
+ for(size_t i=0;good && i<count;i++){
+  struct Rectangle r={rectangles[4*i],rectangles[4*i+1],rectangles[4*i+2],rectangles[4*i+3]};
+  if(r.MinX<=r.MaxX && r.MinY<=r.MaxY)good=(UWORD)(IPTR)CALL(graphics,GFX_OR_RECT_REGION,(IPTR)clip.region,(IPTR)&r)!=0;
+ }
+ if(!good){
+  if(clip.region)CALL(graphics,GFX_DISPOSE_REGION,(IPTR)clip.region);
+  if(clip.layers)library_let(clip.layers);
+  if(clip.graphics)library_let(clip.graphics);
+  return refuse(e,1,ERROR_NO_FREE_STORE);
+ }
+ window_clip_free(slot);slot->clip=clip;
+ CALL(layers,LAYERS_INSTALL_CLIP_REGION,(IPTR)slot->window->RPort->Layer,(IPTR)clip.region);
+ return 0;
+}
+void *sdk_intui_screen_bitmap(const void *screen) {return screen?((const struct Screen *)screen)->RastPort.BitMap:NULL;}
+void *sdk_intui_window_screen(const void *window) {return window?((const struct Window *)window)->WScreen:NULL;}
 static void window_pointer_free(struct WindowSlot *slot) {
  void *pointer=slot->pointer;if(!pointer)return;
  struct TagItem none[]={{TAG_DONE,0}};slot->pointer=NULL;
@@ -3424,7 +3465,7 @@ int sdk_intui_window_pointer(uint64_t key,uint64_t token,int what,const uint8_t 
 }
 static void window_close(struct WindowSlot *slot) {
  void *base=slot->base;struct Window *window=slot->window;
- window_menus_free(slot);window_gadgets_free(slot);window_pointer_free(slot);
+ window_clip_free(slot);window_menus_free(slot);window_gadgets_free(slot);window_pointer_free(slot);
  record_release(&windows,slot,sizeof(*slot));--stats.windows;
  if(window)lib_call1(base,INTUITION_CLOSE_WINDOW_VECTOR,window);
 }
@@ -3488,6 +3529,128 @@ int sdk_intui_next_event(uint64_t key,uint64_t token,SdkIntuiEvent *out,SdkError
 #define INTUITION_OPEN_SCREEN 102
 #define INTUITION_GET_DRAW_INFO 115
 #define INTUITION_FREE_DRAW_INFO 116
+/* Pens by colour. The owner keeps the screen open until the pen goes back. */
+#define GFX_OBTAIN_BEST_PEN 140
+#define GFX_SET_RGB32 142
+#define GFX_GET_RGB32 150
+#define GFX_RELEASE_PEN 158
+#define GFX_OBTAIN_PEN 159
+uint64_t sdk_gfx_pen_obtain(uint64_t key,void *graphics,void *screen,uint32_t rgb,int only,uint32_t *pen,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!graphics || !screen || !pen){refuse(e,2,0);return 0;}
+ struct PenSlot *slot=(struct PenSlot *)record_new(&pens,KIND_PEN,sizeof(*slot),e);if(!slot)return 0;
+ struct ColorMap *map=((struct Screen *)screen)->ViewPort.ColorMap;LONG got=-1;
+ IPTR r=(rgb>>16&255)*0x01010101UL,g=(rgb>>8&255)*0x01010101UL,b=(rgb&255)*0x01010101UL;
+ struct TagItem tags[]={{OBP_Precision,PRECISION_IMAGE},{OBP_FailIfBad,FALSE},{TAG_DONE,0}};
+ slot->graphics=library_hold(graphics);
+ if(slot->graphics)got=(LONG)(IPTR)(only?CALL(graphics,GFX_OBTAIN_PEN,(IPTR)map,(IPTR)(ULONG)-1,r,g,b,PENF_EXCLUSIVE)
+  :CALL(graphics,GFX_OBTAIN_BEST_PEN,(IPTR)map,r,g,b,(IPTR)tags));
+ if(got==-1){
+  if(slot->graphics)library_let(slot->graphics);
+  record_release(&pens,slot,sizeof(*slot));refuse(e,1,0);return 0;
+ }
+ slot->screen=(struct Screen *)screen;slot->pen=(uint32_t)got;slot->own=only;*pen=slot->pen;
+ /* ABI-v11 enters a new colour in the palette only. This brings it to the screen as well; for a pen
+    that others use already it is the colour that it has. */
+ ULONG c[3]={0};CALL(graphics,GFX_GET_RGB32,(IPTR)map,slot->pen,1,(IPTR)c);
+ CALL(graphics,GFX_SET_RGB32,(IPTR)&slot->screen->ViewPort,slot->pen,c[0],c[1],c[2]);
+ return slot->token;
+}
+static void pen_release(struct PenSlot *slot) {
+ CALL(slot->graphics,GFX_RELEASE_PEN,(IPTR)slot->screen->ViewPort.ColorMap,slot->pen);
+ library_let(slot->graphics);record_release(&pens,slot,sizeof(*slot));
+}
+int sdk_gfx_pen_release(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct PenSlot *slot=(struct PenSlot *)record_find(&pens,token,KIND_PEN);if(!slot)return refuse(e,5,0);
+ pen_release(slot);return 0;
+}
+/* Gives a pen that only this program uses another colour. */
+int sdk_gfx_pen_color(uint64_t key,uint64_t token,uint32_t rgb,SdkError *e) {
+ if(own(key,e))return -1;
+ struct PenSlot *slot=(struct PenSlot *)record_find(&pens,token,KIND_PEN);if(!slot || !slot->own)return refuse(e,5,0);
+ CALL(slot->graphics,GFX_SET_RGB32,(IPTR)&slot->screen->ViewPort,slot->pen,(rgb>>16&255)*0x01010101UL,(rgb>>8&255)*0x01010101UL,(rgb&255)*0x01010101UL);
+ return 0;
+}
+/* The colour of a pen of the screen. */
+int sdk_gfx_color(uint64_t key,void *graphics,const void *screen,uint32_t pen,uint32_t *rgb,SdkError *e) {
+ if(own(key,e))return -1;
+ const struct ColorMap *map=screen?((const struct Screen *)screen)->ViewPort.ColorMap:NULL;
+ if(!graphics || !map || !rgb || pen>=map->Count)return refuse(e,2,0);
+ ULONG c[3]={0};CALL(graphics,GFX_GET_RGB32,(IPTR)map,pen,1,(IPTR)c);
+ *rgb=(c[0]>>24)<<16|(c[1]>>24)<<8|c[2]>>24;return 0;
+}
+/* The display modes in the order of the system. Returns 1 for the one after previous, 0 at the end. */
+#define GFX_NEXT_DISPLAY_INFO 122
+#define GFX_GET_DISPLAY_INFO_DATA 126
+#define GFX_BEST_MODE_ID 175
+int sdk_gfx_mode_next(uint64_t key,void *graphics,uint32_t previous,SdkDisplayMode *out,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!graphics || !out)return refuse(e,2,0);
+ for(;;){
+  previous=(uint32_t)(IPTR)CALL(graphics,GFX_NEXT_DISPLAY_INFO,previous);if(previous==(uint32_t)INVALID_ID)return 0;
+  struct DisplayInfo info;struct DimensionInfo size;struct NameInfo name;
+  memset(&info,0,sizeof(info));memset(&size,0,sizeof(size));memset(&name,0,sizeof(name));
+  if(!(ULONG)(IPTR)CALL(graphics,GFX_GET_DISPLAY_INFO_DATA,0,(IPTR)&info,sizeof(info),DTAG_DISP,previous) || info.NotAvailable)continue;
+  if(!(ULONG)(IPTR)CALL(graphics,GFX_GET_DISPLAY_INFO_DATA,0,(IPTR)&size,sizeof(size),DTAG_DIMS,previous))continue;
+  CALL(graphics,GFX_GET_DISPLAY_INFO_DATA,0,(IPTR)&name,sizeof(name),DTAG_NAME,previous);
+  memset(out,0,sizeof(*out));out->id=previous;out->depth=size.MaxDepth;
+  out->width=size.Nominal.MaxX-size.Nominal.MinX+1;out->height=size.Nominal.MaxY-size.Nominal.MinY+1;
+  size_t limit=sizeof(name.Name)<sizeof(out->name)-1?sizeof(name.Name):sizeof(out->name)-1;
+  for(size_t i=0;i<limit && name.Name[i];i++)out->name[i]=name.Name[i];
+  return 1;
+ }
+}
+/* The mode that fits best, or 0xffffffff. */
+uint32_t sdk_gfx_mode_best(void *graphics,uint32_t width,uint32_t height,uint32_t depth) {
+ if(!graphics)return (uint32_t)INVALID_ID;
+ struct TagItem tags[]={{BIDTAG_NominalWidth,width},{BIDTAG_NominalHeight,height},{BIDTAG_Depth,depth},{TAG_DONE,0}};
+ return (uint32_t)(IPTR)CALL(graphics,GFX_BEST_MODE_ID,(IPTR)tags);
+}
+/* Two bitmaps of a screen: one is shown while the program draws in the other. */
+#define INTUITION_ALLOC_SCREEN_BUFFER 128
+#define INTUITION_FREE_SCREEN_BUFFER 129
+#define INTUITION_CHANGE_SCREEN_BUFFER 130
+#define GFX_INIT_RAST_PORT 33
+struct ScreenBuffers { void *graphics;struct MsgPort *port;struct ScreenBuffer *buffer[2];struct RastPort rastport;int back; };
+static void screen_buffers_free(struct OwnScreenSlot *slot) {
+ struct ScreenBuffers *b=slot->buffers;if(!b)return;
+ slot->buffers=NULL;
+ /* Freeing the one that is shown brings the bitmap of the screen back. */
+ for(int i=1;i>=0;i--)if(b->buffer[i]){b->buffer[i]->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort=NULL;CALL(slot->base,INTUITION_FREE_SCREEN_BUFFER,(IPTR)slot->screen,(IPTR)b->buffer[i]);}
+ if(b->port)DeleteMsgPort(b->port);
+ if(b->graphics)library_let(b->graphics);
+ FreeVec(b);
+}
+int sdk_intui_screen_buffers(uint64_t key,uint64_t token,void *graphics,SdkError *e) {
+ if(own(key,e))return -1;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);if(!slot)return refuse(e,5,0);
+ if(!graphics){screen_buffers_free(slot);return 0;}
+ if(slot->buffers)return refuse(e,5,0);
+ struct ScreenBuffers *b=(struct ScreenBuffers *)AllocVec(sizeof(*b),MEMF_PUBLIC|MEMF_CLEAR);if(!b)return refuse(e,1,ERROR_NO_FREE_STORE);
+ slot->buffers=b;b->graphics=library_hold(graphics);b->port=CreateMsgPort();
+ b->buffer[0]=(struct ScreenBuffer *)CALL(slot->base,INTUITION_ALLOC_SCREEN_BUFFER,(IPTR)slot->screen,0,SB_SCREEN_BITMAP);
+ b->buffer[1]=(struct ScreenBuffer *)CALL(slot->base,INTUITION_ALLOC_SCREEN_BUFFER,(IPTR)slot->screen,0,SB_COPY_BITMAP);
+ if(!b->graphics || !b->port || !b->buffer[0] || !b->buffer[1]){screen_buffers_free(slot);return refuse(e,1,ERROR_NO_FREE_STORE);}
+ CALL(graphics,GFX_INIT_RAST_PORT,(IPTR)&b->rastport);
+ b->rastport.BitMap=b->buffer[1]->sb_BitMap;b->back=1;return 0;
+}
+void *sdk_intui_screen_back(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return NULL;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);
+ return slot && slot->buffers?&slot->buffers->rastport:NULL;
+}
+/* Shows what was drawn, and waits until the other bitmap may be drawn in. */
+int sdk_intui_screen_swap(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);
+ if(!slot || !slot->buffers)return refuse(e,5,0);
+ struct ScreenBuffers *b=slot->buffers;struct ScreenBuffer *next=b->buffer[b->back];
+ next->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort=b->port;
+ if(!(ULONG)(IPTR)CALL(slot->base,INTUITION_CHANGE_SCREEN_BUFFER,(IPTR)slot->screen,(IPTR)next))return refuse(e,1,0);
+ while(!GetMsg(b->port))WaitPort(b->port);
+ b->back^=1;b->rastport.BitMap=b->buffer[b->back]->sb_BitMap;return 0;
+}
 static void screen_info(void *base,struct Screen *screen,SdkScreenInfo *out) {
  static const UWORD order[9]={DETAILPEN,BLOCKPEN,TEXTPEN,SHINEPEN,SHADOWPEN,FILLPEN,FILLTEXTPEN,BACKGROUNDPEN,HIGHLIGHTTEXTPEN};
  memset(out,0,sizeof(*out));
@@ -3542,6 +3705,7 @@ uint64_t sdk_intui_own_screen_open(uint64_t key,void *base,const SdkScreen *spec
 /* Returns 0 when a window is still open on it. */
 static int own_screen_close(struct OwnScreenSlot *slot) {
  void *base=slot->base;struct Screen *screen=slot->screen;
+ screen_buffers_free(slot);
  /* A public screen is made private first, so that nobody can come while it closes. */
  if(slot->name[0] && !((UWORD)(IPTR)CALL(base,INTUITION_PUB_SCREEN_STATUS,(IPTR)screen,PSNF_PRIVATE)&1))return 0;
  if(!(UWORD)(IPTR)CALL(base,INTUITION_CLOSE_SCREEN,(IPTR)screen)){
@@ -3947,6 +4111,7 @@ static int cleanup_remaining(void) {
  for(int kind=1;kind>=0;kind--)for(size_t i=0;i<localeobjs.capacity;i++){struct LocaleSlot *slot=(struct LocaleSlot *)localeobjs.items[i];if(slot && slot->kind==kind)locale_close_registered(slot);}
  for(size_t i=0;i<aslrequests.capacity;i++){struct AslSlot *slot=(struct AslSlot *)aslrequests.items[i];if(slot)asl_free_registered(slot);}
  for(size_t i=0;i<windows.capacity;i++){struct WindowSlot *slot=(struct WindowSlot *)windows.items[i];if(slot)window_close(slot);}
+ for(size_t i=0;i<pens.capacity;i++){struct PenSlot *slot=(struct PenSlot *)pens.items[i];if(slot)pen_release(slot);}
  for(size_t i=0;i<ownscreens.capacity;i++){struct OwnScreenSlot *slot=(struct OwnScreenSlot *)ownscreens.items[i];if(slot)own_screen_end(slot);}
  for(size_t i=0;i<pubscreens.capacity;i++){struct ScreenSlot *slot=(struct ScreenSlot *)pubscreens.items[i];if(slot)screen_unlock_registered(slot);}
  for(size_t i=0;i<rastports.capacity;i++){struct RastSlot *slot=(struct RastSlot *)rastports.items[i];if(slot)rast_release(slot);}
@@ -3964,7 +4129,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};ownscreens=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};ownscreens=(struct Registry){0};pens=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING

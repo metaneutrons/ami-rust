@@ -5,10 +5,11 @@
 use core::{mem, time::Duration};
 
 use aros::Context;
+use aros_cybergraphics::{CyberGraphics, PixelFormat};
 use aros_graphics::{Canvas, Graphics};
 use aros_intuition::{
     Error, Event, Gadget, Idcmp, Intuition, LabelPlace, MenuLine, Pointer, PointerImage, PubScreen,
-    ScreenBuilder, Text, Window, WindowBuilder,
+    Rect, Rgb, ScreenBuilder, Text, Window, WindowBuilder,
 };
 use aros_timer::Timer;
 
@@ -566,4 +567,236 @@ pub fn forgotten(context: &Context) -> bool {
     mem::forget(screen);
     mem::forget(intuition);
     true
+}
+
+/// The colour that a point really has on the screen.
+fn seen(cyber: &CyberGraphics<'_>, canvas: &dyn Canvas, x: i16, y: i16) -> Option<Rgb> {
+    let mut point = [0; 3];
+    cyber
+        .read_into(
+            canvas,
+            x as u16,
+            y as u16,
+            1,
+            1,
+            PixelFormat::Rgb,
+            &mut point,
+        )
+        .ok()?;
+    Some(Rgb::new(point[0], point[1], point[2]))
+}
+
+/// Colours that differ by little count as equal: a screen with 16 bits rounds them.
+fn close(a: Rgb, b: Rgb) -> bool {
+    let near = |a: u8, b: u8| a.abs_diff(b) <= 8;
+    near(a.red, b.red) && near(a.green, b.green) && near(a.blue, b.blue)
+}
+
+pub fn painting(context: &Context) -> bool {
+    run(context, b"painting failed in line", |desk| {
+        let graphics = desk.graphics;
+        let cyber = must!(CyberGraphics::open(desk.context));
+        // Modes.
+        let modes = graphics.display_modes().count();
+        check!(modes > 0);
+        for mode in graphics.display_modes() {
+            check!(mode.width > 0 && mode.height > 0 && mode.depth > 0);
+        }
+        let Some(first) = graphics
+            .display_modes()
+            .find(|mode| !mode.name().is_empty())
+        else {
+            return Err(Failed(line!().into()));
+        };
+        let best = must!(graphics.best_mode(first.width, first.height, first.depth));
+        check!(
+            graphics
+                .display_modes()
+                .any(|mode| Some(mode.id) == best && mode.width == first.width)
+        );
+        {
+            let screen = must!(ScreenBuilder::new().mode(first.id).open(desk.intuition));
+            let info = must!(screen.info());
+            check!(info.width >= first.width && info.height >= first.height);
+        }
+
+        let mut window = must!(gadget_window(desk));
+        let info = must!(window.info());
+        let (x, y) = (info.border_left as i16, info.border_top as i16);
+
+        // Pens.
+        let orange = Rgb::new(255, 128, 0);
+        {
+            let shared = must!(window.pen(graphics, orange));
+            check!(close(
+                must!(window.pen_color(graphics, shared.number())),
+                orange
+            ));
+            let again = must!(window.pen(graphics, orange));
+            check!(again.number() == shared.number());
+            check!(window.pen_color(graphics, 70_000).is_err());
+            let mut own = must!(window.exclusive_pen(graphics, orange));
+            check!(own.number() != shared.number());
+            must!(own.set_color(Rgb::new(0, 64, 255)));
+            check!(close(
+                must!(window.pen_color(graphics, own.number())),
+                Rgb::new(0, 64, 255)
+            ));
+            let mut shared = shared;
+            check!(shared.set_color(orange).is_err());
+            let mut canvas = window.rastport(graphics);
+            must!(canvas.set_pen(shared.number()));
+            must!(canvas.fill_rect(x + 1, y + 1, x + 9, y + 9));
+            must!(canvas.set_pen(own.number()));
+            must!(canvas.fill_rect(x + 11, y + 1, x + 19, y + 9));
+            check!(canvas.read_pixel(x + 5, y + 5) != canvas.read_pixel(x + 15, y + 5));
+            for (px, colour) in [(5, orange), (15, Rgb::new(0, 64, 255))] {
+                let Some(shown) = seen(&cyber, &canvas, x + px, y + 5) else {
+                    return Err(Failed(line!().into()));
+                };
+                check!(close(shown, colour));
+            }
+            check!(canvas.read_pixel(x + 5, y + 5) != canvas.read_pixel(x + 25, y + 5));
+        }
+        for _ in 0..600 {
+            drop(must!(window.exclusive_pen(graphics, orange)));
+        }
+
+        // Drawing in a part.
+        let blank = window.rastport(graphics).read_pixel(x + 100, y + 100);
+        {
+            let mut part = must!(window.clipped(
+                graphics,
+                &[
+                    Rect::new(x + 30, y + 30, x + 39, y + 39),
+                    Rect::new(x + 50, y + 30, x + 59, y + 39),
+                    Rect::new(9, 9, 1, 1),
+                ]
+            ));
+            must!(part.set_pen(1));
+            must!(part.fill_rect(x + 20, y + 20, x + 80, y + 80));
+        }
+        {
+            let mut canvas = window.rastport(graphics);
+            for (px, py, drawn) in [
+                (30, 30, true),
+                (39, 39, true),
+                (50, 39, true),
+                (59, 30, true),
+                (29, 30, false),
+                (40, 35, false),
+                (49, 35, false),
+                (60, 35, false),
+                (35, 40, false),
+                (35, 29, false),
+            ] {
+                check!((canvas.read_pixel(x + px, y + py) != blank) == drawn);
+            }
+            must!(canvas.set_pen(1));
+            must!(canvas.fill_rect(x + 70, y + 30, x + 79, y + 39));
+            check!(canvas.read_pixel(x + 75, y + 35) != blank);
+        }
+        {
+            let mut nothing = must!(window.clipped(graphics, &[]));
+            must!(nothing.set_pen(1));
+            must!(nothing.fill_rect(x + 90, y + 90, x + 110, y + 110));
+        }
+        check!(window.rastport(graphics).read_pixel(x + 100, y + 100) == blank);
+        let part = must!(window.clipped(graphics, &[Rect::new(0, 0, 5, 5)]));
+        mem::forget(part);
+        drop(must!(window.clipped(graphics, &[Rect::new(0, 0, 5, 5)])));
+
+        // A picture drawn beside the window and copied.
+        {
+            let pen = must!(window.pen(graphics, orange));
+            let mut canvas = window.rastport(graphics);
+            let screen = must!(PubScreen::lock(desk.intuition, None));
+            let mut picture = must!(screen.bitmap(graphics, 40, 30));
+            {
+                let mut beside = must!(picture.rastport());
+                must!(beside.set_pen(pen.number()));
+                must!(beside.fill_rect(0, 0, 19, 29));
+            }
+            must!(canvas.set_pen(pen.number()));
+            must!(canvas.fill_rect(x + 200, y + 100, x + 209, y + 109));
+            must!(canvas.blit_from(&picture, 0, 0, x + 120, y + 100, 40, 30));
+            let copied = canvas.read_pixel(x + 130, y + 110);
+            check!(copied == canvas.read_pixel(x + 205, y + 105));
+            check!(copied != canvas.read_pixel(x + 150, y + 110));
+            check!(screen.bitmap(graphics, 0, 5).is_err());
+        }
+
+        // Text.
+        {
+            let canvas = window.rastport(graphics);
+            let text = b"The quick brown fox";
+            let whole = must!(canvas.text_length(text));
+            check!(canvas.text_fit(text, whole as u16) == Ok(text.len()));
+            check!(canvas.text_fit(text, 0) == Ok(0));
+            let some = must!(canvas.text_fit(text, whole as u16 / 2));
+            check!(some > 0 && some < text.len());
+            check!(must!(canvas.text_length(&text[..some])) <= whole / 2);
+            check!(must!(canvas.text_length(&text[..some + 1])) > whole / 2);
+            let extent = must!(canvas.text_extent(text));
+            check!(extent.width == whole as u16 && extent.height > 4);
+            check!(extent.top < 0 && extent.bottom >= 0 && extent.right > extent.left);
+        }
+        must!(graphics.wait_frame());
+
+        // Two bitmaps of a screen.
+        let screen = must!(ScreenBuilder::new().quiet().open(desk.intuition));
+        {
+            let red = must!(screen.exclusive_pen(graphics, Rgb::new(255, 0, 0)));
+            let green = must!(screen.exclusive_pen(graphics, Rgb::new(0, 255, 0)));
+            let mut buffer = must!(screen.double_buffer(graphics));
+            check!(screen.double_buffer(graphics).is_err());
+            for round in 0..20 {
+                let pen = if round % 2 == 0 { &red } else { &green };
+                must!(buffer.canvas().set_pen(pen.number()));
+                must!(buffer.canvas().fill_rect(0, 0, 99, 99));
+                must!(buffer.swap());
+            }
+            // The one behind is the last but one, which was red.
+            let mut canvas = buffer.canvas();
+            let Some(shown) = seen(&cyber, &canvas, 50, 50) else {
+                return Err(Failed(line!().into()));
+            };
+            check!(close(shown, Rgb::new(255, 0, 0)));
+        }
+        for _ in 0..10 {
+            let mut buffer = must!(screen.double_buffer(graphics));
+            must!(buffer.swap());
+        }
+        Ok(())
+    })
+}
+
+/// Leaves pens, a limited window and a second bitmap; the end of the program takes them back.
+pub fn painting_forgotten(context: &Context) -> bool {
+    let (Ok(graphics), Ok(intuition)) = (Graphics::open(context), Intuition::open(context)) else {
+        return false;
+    };
+    let Ok(screen) = ScreenBuilder::new().open(&intuition) else {
+        return false;
+    };
+    let Ok(mut window) = WindowBuilder::new().open_on(&screen) else {
+        return false;
+    };
+    let Ok(pen) = window.exclusive_pen(&graphics, Rgb::new(1, 2, 3)) else {
+        return false;
+    };
+    mem::forget(pen);
+    let Ok(part) = window.clipped(&graphics, &[Rect::new(0, 0, 5, 5)]) else {
+        return false;
+    };
+    mem::forget(part);
+    mem::forget(window);
+    let Ok(mut buffer) = screen.double_buffer(&graphics) else {
+        return false;
+    };
+    let swapped = buffer.swap().is_ok();
+    mem::forget(buffer);
+    mem::forget(screen);
+    mem::forget((intuition, graphics));
+    swapped
 }

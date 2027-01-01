@@ -999,6 +999,22 @@ pub struct SdkScreen {
     pub name: SdkText,
 }
 
+/// A display mode, see [`sdk_gfx_mode_next`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SdkDisplayMode {
+    /// Number of the mode (`DisplayID`).
+    pub id: u32,
+    /// Usual width.
+    pub width: i32,
+    /// Usual height.
+    pub height: i32,
+    /// Largest number of bits per pixel.
+    pub depth: i32,
+    /// Name, filled up with NUL bytes.
+    pub name: [u8; 36],
+}
+
 /// What [`sdk_intui_screen_info`] tells about a screen.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -1117,7 +1133,7 @@ pub mod idcmp {
 }
 
 /// Number of values [`intuition_layout_values`] and `sdk_intui_layout` produce.
-pub const INTUITION_LAYOUT_VALUE_COUNT: usize = 58;
+pub const INTUITION_LAYOUT_VALUE_COUNT: usize = 60;
 
 /// The bridge's window records and the window tag, IDCMP and message code
 /// values as declared here; the native bridge reports the same values from the
@@ -1182,6 +1198,8 @@ pub const fn intuition_layout_values() -> [u64; INTUITION_LAYOUT_VALUE_COUNT] {
         offset_of!(SdkScreen, name) as u64,
         size_of::<SdkScreenInfo>() as u64,
         offset_of!(SdkScreenInfo, pens) as u64,
+        size_of::<SdkDisplayMode>() as u64,
+        offset_of!(SdkDisplayMode, name) as u64,
     ]
 }
 
@@ -3191,6 +3209,119 @@ unsafe extern "C" {
         info: *mut SdkScreenInfo,
         error: *mut SdkError,
     ) -> c_int;
+    /// Limits drawing in the window to `count` rectangles of left, top, right and bottom edge, inclusive.
+    /// A null pointer takes the limit away; so does closing the window. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` and `layers` must be the open libraries, or anything for null `rectangles`. Otherwise
+    /// `rectangles` must be valid for reads of four times `count` values. `error` must be null or valid for a
+    /// write.
+    pub fn sdk_intui_window_clip(
+        context: u64,
+        window: u64,
+        graphics: *mut c_void,
+        layers: *mut c_void,
+        rectangles: *const i16,
+        count: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the `struct Screen *` on which the window is.
+    ///
+    /// # Safety
+    ///
+    /// `window` must be null or an open window.
+    pub fn sdk_intui_window_screen(window: *const c_void) -> *mut c_void;
+    /// Returns the `struct BitMap *` in which the screen is shown.
+    ///
+    /// # Safety
+    ///
+    /// `screen` must be null or an open screen.
+    pub fn sdk_intui_screen_bitmap(screen: *const c_void) -> *mut c_void;
+    /// Gives a screen of the program a second bitmap to draw in, or takes it away when `graphics` is
+    /// null. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be null or the open `graphics.library`. Nothing may use the rastport of
+    /// [`sdk_intui_screen_back`] after the bitmap is gone. `error` must be null or valid for a write.
+    pub fn sdk_intui_screen_buffers(
+        context: u64,
+        screen: u64,
+        graphics: *mut c_void,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the rastport of the bitmap that is not shown, or null. It stays the same after a swap.
+    pub fn sdk_intui_screen_back(context: u64, screen: u64) -> *mut c_void;
+    /// Shows the bitmap that was drawn in and waits until the other one is free. Returns 0, or -1 with the
+    /// error.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_intui_screen_swap(context: u64, screen: u64, error: *mut SdkError) -> c_int;
+    /// Obtains a pen of the palette of `screen` for the colour `rgb` (`0xRRGGBB`): a shared one that comes
+    /// close, or with `exclusive` one that only this program uses. Returns a handle, or 0 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be the open `graphics.library` and `screen` an open screen that stays open until
+    /// the pen is released. `pen` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_gfx_pen_obtain(
+        context: u64,
+        graphics: *mut c_void,
+        screen: *mut c_void,
+        rgb: u32,
+        exclusive: c_int,
+        pen: *mut u32,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Gives a pen back. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// The screen of the pen must still be open. `error` must be null or valid for a write.
+    pub fn sdk_gfx_pen_release(context: u64, pen: u64, error: *mut SdkError) -> c_int;
+    /// Changes the colour of an exclusive pen. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// The screen of the pen must still be open. `error` must be null or valid for a write.
+    pub fn sdk_gfx_pen_color(context: u64, pen: u64, rgb: u32, error: *mut SdkError) -> c_int;
+    /// Reads the colour of the pen with the number `pen` as `0xRRGGBB`. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be the open `graphics.library`, `screen` an open screen, `rgb` valid for a write, and
+    /// `error` null or valid for a write.
+    pub fn sdk_gfx_color(
+        context: u64,
+        graphics: *mut c_void,
+        screen: *const c_void,
+        pen: u32,
+        rgb: *mut u32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Describes the display mode after `previous` (`0xffff_ffff` starts). Returns 1, 0 at the end, or -1
+    /// with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be the open `graphics.library`, `mode` valid for a write, and `error` null or valid for
+    /// a write.
+    pub fn sdk_gfx_mode_next(
+        context: u64,
+        graphics: *mut c_void,
+        previous: u32,
+        mode: *mut SdkDisplayMode,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the display mode that fits best, or `0xffff_ffff`.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be null or the open `graphics.library`.
+    pub fn sdk_gfx_mode_best(graphics: *mut c_void, width: u32, height: u32, depth: u32) -> u32;
     /// Describes a locked public screen. Returns 0, or -1 with the error.
     ///
     /// # Safety

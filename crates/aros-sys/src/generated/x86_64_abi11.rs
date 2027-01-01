@@ -1092,7 +1092,7 @@ pub mod exec {
     }
 }
 
-/// Raw calls through the Graphics vector table: 31 functions, each an `unsafe` call
+/// Raw calls through the Graphics vector table: 34 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod graphics {
     use super::*;
@@ -1878,6 +1878,98 @@ pub mod graphics {
                 in("r12") base,
                 in("rdi") rastport as usize,
                 in("rsi") tags as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `TextFit` call through Graphics vector 116 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn text_fit(
+        base: *mut Library,
+        rp: *mut c_void,
+        string: *const c_char,
+        str_len: u16,
+        text_extent: *mut c_void,
+        constraining_extent: *mut c_void,
+        str_direction: i16,
+        constraining_bit_width: u16,
+        constraining_bit_height: u16,
+    ) -> u32 {
+        let function = unsafe { vector(base, 116) };
+        let result: u32;
+        let stack_arguments: [usize; 2] = [
+            constraining_bit_width as usize,
+            constraining_bit_height as usize,
+        ];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 16",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "mov r11, [{stack} + 8]",
+                "mov [rsp + 8], r11",
+                "call {function}",
+                "add rsp, 16",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rp as usize,
+                in("rsi") string as usize,
+                in("rdx") str_len as usize,
+                in("rcx") text_extent as usize,
+                in("r8") constraining_extent as usize,
+                in("r9") str_direction as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `TextExtent` call through Graphics vector 115 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn text_extent(
+        base: *mut Library,
+        rp: *mut c_void,
+        string: *const c_char,
+        count: i16,
+        text_extent: *mut c_void,
+    ) {
+        let function = unsafe { vector(base, 115) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rp as usize,
+                in("rsi") string as usize,
+                in("rdx") count as usize,
+                in("rcx") text_extent as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `WaitTOF` call through Graphics vector 45 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn wait_tof(base: *mut Library) {
+        let function = unsafe { vector(base, 45) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
                 clobber_abi("C"),
             );
         }

@@ -172,7 +172,7 @@ impl<'t> ScreenBuilder<'t> {
         self
     }
 
-    /// The display mode, a number of `graphics.library`. If the system does not have it, the
+    /// The display mode, a number from [`Graphics::display_modes`](aros_graphics::Graphics::display_modes). If the system does not have it, the
     /// screen gets that of Workbench.
     #[must_use]
     pub const fn mode(mut self, mode: u32) -> Self {
@@ -260,7 +260,7 @@ impl<'t> ScreenBuilder<'t> {
 /// it. When such a screen is dropped, it stays until the end of the program, which waits for
 /// those windows. Use [`try_close`](Self::try_close) to tell the user.
 pub struct Screen<'i, 'ctx> {
-    intuition: &'i Intuition<'ctx>,
+    pub(crate) intuition: &'i Intuition<'ctx>,
     token: u64,
     screen: *mut c_void,
     _task_affine: PhantomData<*mut ()>,
@@ -269,6 +269,10 @@ pub struct Screen<'i, 'ctx> {
 impl<'i, 'ctx> Screen<'i, 'ctx> {
     pub(crate) const fn intuition(&self) -> &'i Intuition<'ctx> {
         self.intuition
+    }
+
+    pub(crate) const fn token(&self) -> u64 {
+        self.token
     }
 
     /// Returns the native `struct Screen *`, for other safe wrappers. It is valid while the

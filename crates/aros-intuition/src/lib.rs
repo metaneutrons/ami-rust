@@ -44,14 +44,20 @@
 //! A title is at most 127 bytes and a public screen name at most 63 bytes. The
 //! builder sets at most 24 tags. Coordinates are 16-bit.
 
+mod buffer;
+mod clip;
 mod gadget;
 mod menu;
+mod pen;
 mod pointer;
 mod requester;
 mod screen;
 
+pub use buffer::DoubleBuffer;
+pub use clip::{ClippedRastPort, Rect};
 pub use gadget::{Gadget, LabelPlace, MAX_STRING_BYTES, Text};
 pub use menu::MenuLine;
+pub use pen::{Pen, Rgb};
 pub use pointer::{MAX_POINTER_SIZE, Pointer, PointerImage};
 pub use screen::{DrawPens, Screen, ScreenBuilder, ScreenInfo};
 

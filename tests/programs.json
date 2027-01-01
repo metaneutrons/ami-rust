@@ -143,6 +143,12 @@
         "name": "interface-forgotten"
       },
       {
+        "name": "painting"
+      },
+      {
+        "name": "painting-forgotten"
+      },
+      {
         "name": "churn"
       },
       {
