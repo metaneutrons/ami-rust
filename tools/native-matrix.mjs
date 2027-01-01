@@ -22,12 +22,14 @@
 // pinned AROS images from its cache, or downloads them and checks their digest
 // (`image` in tests/programs.json). Build it with tools/build-maintainer-task.sh and name it with
 // --maintainer-task. It prints `IMAGE_SHA256=DIGEST` and writes `serial.log` and `screen.png`.
-// A run on another image than the one the manifest pins for the platform is refused. A boot that
+// A run on another image than the one the manifest pins for the platform is refused. With --nightly
+// the newest nightly builds of AROS take the place of the pinned ones (tools/nightly-images.mjs); the
+// results are no release evidence, so --output must name another file. A boot that
 // dies in the kernel before the script finishes is
 // repeated up to three times and the attempts are recorded.
 //
 // usage: native-matrix.mjs --toolchain NAME [--maintainer-task PATH] [--image-cache DIR]
-//          [--output FILE] [--work DIR] [--only fixture,applications,compile-fail,host-checks]
+//          [--nightly] [--output FILE] [--work DIR] [--only fixture,applications,compile-fail,host-checks]
 //          [--application PATH,...] [--platform NAME,...] [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
 //
 // With --only the other groups of an existing output file are kept, and with --platform the
@@ -36,8 +38,10 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+
+import { withNightlyImages } from './nightly-images.mjs';
 
 const repository = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const GROUPS = ['fixture', 'applications', 'compile-fail', 'host-checks'];
@@ -81,14 +85,16 @@ const options = () => {
   const unknown = only.filter((group) => !GROUPS.includes(group));
   const toolchain = value('--toolchain');
   const maintainerTask = value('--maintainer-task');
+  const nightly = argv.includes('--nightly');
   if (!toolchain || unknown.length || strangers.length || (only.some((g) => g === 'fixture' || g === 'applications') && !maintainerTask)) {
-    console.error(`usage: native-matrix.mjs --toolchain NAME [--maintainer-task PATH] [--image-cache DIR] [--output FILE] [--work DIR] [--only ${GROUPS.join(',')}] [--platform ${known.map((platform) => platform.name).join(',')}]
+    console.error(`usage: native-matrix.mjs --toolchain NAME [--maintainer-task PATH] [--image-cache DIR] [--nightly] [--output FILE] [--work DIR] [--only ${GROUPS.join(',')}] [--platform ${known.map((platform) => platform.name).join(',')}]
           [--abi1-source CHECKOUT --abi11-source CHECKOUT --abi11-sdk INCLUDE_DIR]
 The native groups need --maintainer-task: the ami-rust-xtask that tools/build-maintainer-task.sh builds.`);
     process.exit(2);
   }
+  if (nightly && !value('--output')) throw new Error('--nightly needs --output: its results are no release evidence');
   return {
-    version, toolchain, maintainerTask, imageCache: value('--image-cache'), boots: 0, clockPrograms: {}, only, applications, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
+    version, toolchain, maintainerTask, nightly, imageSource: repository, imageCache: value('--image-cache'), boots: 0, clockPrograms: {}, only, applications, platforms: known.filter((platform) => names.includes(platform.name)), images: {},
     output: path.resolve(value('--output') ?? path.join(repository, `docs/evidence/native-${version}.json`)),
     work: path.resolve(value('--work') ?? mkdtempSync(path.join(tmpdir(), 'ami-rust-native-matrix-'))),
     mui: { abi1Source: value('--abi1-source'), abi11Source: value('--abi11-source'), abi11Sdk: value('--abi11-sdk') },
@@ -181,7 +187,7 @@ const boot = (context, { platform, binary, lines, marker, add = [], stack, cwd, 
     context.boots += 1;
     outDirectory = path.join(work, `boot-${context.boots}`);
     const run = spawnSync(context.maintainerTask, [
-      'native-run', '--repository', repository, '--platform', platform.name, '--output', outDirectory, '--timeout', String(timeout),
+      'native-run', '--repository', context.imageSource, '--platform', platform.name, '--output', outDirectory, '--timeout', String(timeout),
       ...(context.imageCache ? ['--cache', context.imageCache] : []), ...(rtc ? ['--rtc', rtc, ...clockProgram(context, platform)] : []),
       ...add.flatMap((entry) => ['--add', entry]), '--script', script, binary,
     ], { encoding: 'utf8' });
@@ -330,9 +336,15 @@ const runHostChecks = ({ toolchain, work, mui }) => {
   });
 };
 
-const main = () => {
+const main = async () => {
   const context = options();
   mkdirSync(context.work, { recursive: true });
+  if (context.nightly) {
+    context.imageCache ??= path.join(homedir(), '.cache/ami-rust/native-run');
+    context.imageSource = path.join(context.work, 'nightly');
+    context.platforms = await withNightlyImages(context.platforms, context.imageCache, context.imageSource);
+    for (const { name, image } of context.platforms) console.log(`image ${name}: ${image.sources[0]}`);
+  }
   const git = (...args) => spawnSync('git', ['-C', repository, ...args], { encoding: 'utf8' }).stdout.trim();
   const head = {
     schema: 'ami-rust-native-evidence-v1',
@@ -340,6 +352,7 @@ const main = () => {
     toolchain: context.toolchain,
     source_commit: git('rev-parse', 'HEAD'),
     source_clean: git('status', '--porcelain', '--untracked-files=no') === '',
+    ...(context.nightly ? { nightly: true } : {}),
   };
   mkdirSync(path.dirname(context.output), { recursive: true });
   // Each group is saved when it is done, so a failure later does not lose an hour of boots.
@@ -357,4 +370,4 @@ const main = () => {
   console.log(`wrote ${context.output}`);
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) await main();

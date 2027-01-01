@@ -68,7 +68,8 @@ A test program or script that nothing builds, runs or checks looks like coverage
 
   The output directory gets `serial.log` and `screen.png`. The exit status is 124 when the time ran out, 125 when AROS restarted the machine and 126 when AROS stopped with a fault.
 
-  The command downloads an image from the addresses in `tests/programs.json`, checks its SHA-256 and keeps it in `~/.cache/ami-rust/native-run` (`--cache` names another place). AROS removes its nightly builds after some days, so an address can stop working. The command then names the file and the place where a copy with the right SHA-256 is accepted.
+  The command downloads an image from the addresses in `tests/programs.json`, checks its SHA-256 and keeps it in `~/.cache/ami-rust/native-run` (`--cache` names another place). SourceForge keeps a nightly build of AROS for about a day. A copy of every pinned nightly build is therefore in a release of this repository named `aros-images-<date>`, with the licences, the AROS commit and the source code of the GPL and LGPL parts. When no address works, the command names the file and the place where a copy with the right SHA-256 is accepted.
+- **Moving the pinned AROS images.** Do it before each release of the toolchain, so that the evidence is about a current AROS. First test the newest builds: `node tools/native-matrix.mjs --nightly --output FILE ...` downloads them and runs the programs on them without a change of the pins. Its results are no release evidence. Only ABI-v1 and AArch64 have nightly builds, ABI-v11 keeps the image of its release. When the results are good, put the same two files into a new `aros-images-<date>` release, and then change the addresses, the file name and the SHA-256 in `tests/programs.json`. Each image names its AROS commit in `System/About`; the two can come from different commits. The `aros-images` releases are not releases of the toolchain and are never marked as the latest one.
 
 ## Documentation
 
