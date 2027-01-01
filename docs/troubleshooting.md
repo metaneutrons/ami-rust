@@ -119,6 +119,7 @@ The native start-up refuses to run when one of its checks fails, and it prints n
 
 1. **`exec.library` and `dos.library` versions.** `exec.library` must be version 51 and `dos.library` version 50. `Version exec.library` and `Version dos.library` report them. A different version usually means an AROS build that this release was not qualified against.
 2. **Stack size, for programs built with 0.5.0 or earlier.** On ABI-v1 their stack must be exactly 128 KiB. Build the program again with a later version, or run `Stack 131072` in the shell before you start it. Later versions take care of their stack themselves, and print a message if there is no memory for it.
+3. **`Resident`, for programs built with 0.6.0 or earlier.** They run only once from memory, and every later start returns 20. Build the program again with a later version, or start it by its path. See [Keep a program in memory](/run-on-aros/#keep-a-program-in-memory).
 
 Return code 20 is also what `AppStatus::Fatal` and a panic produce. If your program does start, look for those too.
 

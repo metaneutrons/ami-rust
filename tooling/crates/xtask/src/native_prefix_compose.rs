@@ -77,9 +77,9 @@ const SOURCE_PINS: &[SourcePin] = source_pins! {
     "tooling/crates/aros-native-build/pins/portable-view-v3.json"
         => "6e66ae822018cc1c6559175f50050961336e92d8af5504c93de9d0da7a87d134",
     "tooling/crates/aros-native-build/src/build.rs"
-        => "4480248506300bba7fbb240c81fa39a6d5f9a2aa0c915e660074a6e6b3fb5497",
+        => "873560b42943675245a560f7199cbb38da8ad476dca9c7ecd38b46e8ad9c4dd5",
     "tooling/crates/aros-native-build/src/link.rs"
-        => "457185a1a74a969d839fad9b5d1007514c86a816c505c56805390b63e3089820",
+        => "24e45ef2d11e69bc27f0701e7c1d448e45b68ca31f2b57f66593f829301c0fb7",
     "tooling/crates/aros-native-build/pins/macos-aarch64/rust-runtime-v2.json"
         => "02eecb396c56bd134cb4dc732d30898b03ab9a84ad1143f5d09c0a6b25fc466e",
     "tooling/crates/aros-native-build/pins/macos-aarch64/cargo.json"
