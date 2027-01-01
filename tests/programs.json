@@ -9,10 +9,11 @@
       "machine": "QEMU pc-i440fx",
       "image": {
         "sources": [
-          "https://downloads.sourceforge.net/project/aros/nightly2/20261211/Binaries/AROS-20261211-pc-x86_64-boot-iso.zip"
+          "https://github.com/metaneutrons/ami-rust/releases/download/aros-images-20270101/AROS-20270101-pc-x86_64-boot-iso.zip",
+          "https://downloads.sourceforge.net/project/aros/nightly2/20270101/Binaries/AROS-20270101-pc-x86_64-boot-iso.zip"
         ],
         "file": "aros-pc-x86_64.iso",
-        "sha256": "0dadb8fb9030cb68570bbb6f4cc350ed0f0eae146afd0117ecf8b2631c8ae33e"
+        "sha256": "f4e3e5e31abb0ec68e851c07f776f139bd77ef222ba684a1c91229a09f6adf27"
       }
     },
     {
@@ -35,10 +36,11 @@
       "machine": "QEMU raspi4b",
       "image": {
         "sources": [
-          "https://downloads.sourceforge.net/project/aros/nightly2/20261229/Binaries/AROS-20261229-raspi-aarch64-system.tar.bz2"
+          "https://github.com/metaneutrons/ami-rust/releases/download/aros-images-20270101/AROS-20270101-raspi-aarch64-system.tar.bz2",
+          "https://downloads.sourceforge.net/project/aros/nightly2/20270101/Binaries/AROS-20270101-raspi-aarch64-system.tar.bz2"
         ],
-        "file": "AROS-20261229-raspi-aarch64-system.tar.bz2",
-        "sha256": "da0266686b5a5001879c066824bd0737a107ebce8794520a3eea0ec91e68e62b"
+        "file": "AROS-20270101-raspi-aarch64-system.tar.bz2",
+        "sha256": "9064163ecfb1ab20e605303cdf94c4fe1451d5823f8d6da115153e193591508c"
       },
       "note": "The runner makes an SD card image from the archive. It leaves out the drivers for the sound hardware of the Raspberry Pi, which stop in QEMU, and enables the silent VOID mode of AHI instead."
     }
