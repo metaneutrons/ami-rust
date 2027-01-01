@@ -217,6 +217,41 @@ fn with_data(context: &Context) -> Result<(), Error> {
 A name has at most 30 bytes (`MAX_ASSIGN_NAME_BYTES`), because DOS does not find
 longer ones in a path. An assign cannot take the name of a device or volume.
 
+### Starting programs
+
+`Program` runs another program and waits for its end. `run` returns the return
+code of the program, or an error with the code of DOS if it could not run. These
+functions are available since 0.7.0.
+
+| Item | Use |
+| --- | --- |
+| `Program::new(path)` | Names the file of the program, such as `C:List`. |
+| `arguments(bytes)` | The argument string, as it would follow the command in a shell. |
+| `input(file)`, `output(file)`, `error_output(file)` | A file or `NIL:` instead of the stream of this program. |
+| `run(context)` | Runs the program and returns its return code. |
+| `restart_machine(context)` | Restarts the machine. It returns only if the system cannot do it. |
+
+```rust
+use aros::{BytePath, Context, Error, Program};
+
+fn refresh_datatypes(context: &Context) -> Result<bool, Error> {
+    let program = BytePath::new(b"C:AddDataTypes")?;
+    let nil = BytePath::new(b"NIL:")?;
+    let code = Program::new(&program)
+        .arguments(b"REFRESH")
+        .output(&nil)
+        .run(context)?;
+    Ok(code < 10)
+}
+```
+
+No shell reads the command: DOS does not search the command path, and `>` or a
+pattern in the arguments goes to the program as it is. A script needs a shell and
+does not run this way, not even with `C:Execute`.
+
+`restart_machine` saves nothing. Call `flush_volume` for each volume that was
+written to before it.
+
 ### Argument templates
 
 `Template` follows `ReadArgs`. `FROM/A/M,TO/K,ALL/S,COUNT/N`, for example, has a

@@ -196,6 +196,10 @@ pub enum Operation {
     VolumeInfo = 61,
     /// Making a file system write what it holds in memory.
     FlushVolume = 62,
+    /// Running another program.
+    ProgramRun = 63,
+    /// Restarting the machine.
+    Restart = 64,
 }
 
 /// Allocation-free error returned by a safe SDK operation.
@@ -1468,10 +1472,12 @@ mod assign;
 mod device;
 mod env;
 mod fs;
+mod program;
 mod watch;
 pub use args::*;
 pub use assign::*;
 pub use device::*;
 pub use env::*;
 pub use fs::*;
+pub use program::*;
 pub use watch::*;

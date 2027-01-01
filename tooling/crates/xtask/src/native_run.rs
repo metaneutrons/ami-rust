@@ -21,6 +21,7 @@ use std::{
 
 const USAGE: &str = "usage: native-run --repository DIR --platform NAME --output FRESH_DIR [--cache DIR] [--timeout SECONDS] [--cpu MODEL] [--rtc base=YYYY-MM-DDTHH:MM:SS[,clock=vm]] [--clock-program FILE] [--add FILE=NAME]... [--script FILE] PROGRAM [ARGUMENT]...";
 const TIMEOUT: u8 = 124;
+const RESTARTED: u8 = 125;
 const GUEST_FAULT: u8 = 126;
 const DEBUG_DEVICE: &str = "Handler = debug-handler\nPriority = 5\nGlobVec = -1\nStartup = 0\n";
 
@@ -82,6 +83,9 @@ pub(super) fn run(arguments: impl Iterator<Item = OsString>) -> Result<()> {
             run.timeout.as_secs()
         ))
         .with_exit_code(TIMEOUT)),
+        session::End::Restarted => {
+            Err(Refusal::new("AROS restarted the machine").with_exit_code(RESTARTED))
+        }
         session::End::GuestFault => {
             Err(Refusal::new("AROS stopped with a fault").with_exit_code(GUEST_FAULT))
         }

@@ -178,6 +178,7 @@ const boot = (context, { platform, binary, lines, marker, add = [], stack, cwd, 
   let outDirectory;
   let returnCode = null;
   let timedOut = false;
+  let restarted = false;
   let output = '';
   while (attempts < ATTEMPTS) {
     attempts += 1;
@@ -191,10 +192,11 @@ const boot = (context, { platform, binary, lines, marker, add = [], stack, cwd, 
       ...add.flatMap((entry) => ['--add', entry]), '--script', script, binary,
     ], { encoding: 'utf8' });
     if (run.error) throw run.error;
-    // 124 is a timeout and 126 a fault of the guest. Anything else went wrong on the host.
-    if (![0, 124, 126].includes(run.status)) console.error(run.stderr.trim());
+    // 124 is a timeout, 125 a restart of the machine and 126 a fault of the guest. Anything else went wrong on the host.
+    if (![0, 124, 125, 126].includes(run.status)) console.error(run.stderr.trim());
     images[platform.name] = checkedImage(platform, `${run.stdout}${run.stderr}`);
     timedOut = run.status === 124;
+    restarted = run.status === 125;
     const serial = existsSync(path.join(outDirectory, 'serial.log')) ? readFileSync(path.join(outDirectory, 'serial.log'), 'latin1') : '';
     output = guestOutput(serial);
     const code = new RegExp(`${marker}=(-?\\d+)`, 'g');
@@ -207,7 +209,7 @@ const boot = (context, { platform, binary, lines, marker, add = [], stack, cwd, 
     ? readFileSync(serialLog, 'latin1').split('\n').filter((line) => line.includes('qualification-failure')).slice(0, 2).join('; ')
     : '';
   return {
-    returnCode, attempts, timedOut, output, serialSha: serialLog ? sha256(serialLog) : null,
+    returnCode, attempts, timedOut, restarted, output, serialSha: serialLog ? sha256(serialLog) : null,
     screenshotSha: outDirectory ? sha256(path.join(outDirectory, 'screen.png')) : null, failures,
   };
 };
@@ -244,7 +246,8 @@ const runFixture = (context) => {
 // every regular expression of `expect_pattern` and has no RESULT line that says FAIL (unless
 // `allow_fail`). `add` of the block lists extra files for the delivery volume (see `addArguments`). `before` lists shell lines that run first, `{host-seconds}` in `arguments` is the
 // host's Unix time. A mode with `expect_timeout` passes when the boot ran into its timeout (a
-// mode that waits for a person by design).
+// mode that waits for a person by design), one with `expect_restart` when AROS restarted the machine
+// and the output is as expected.
 export const modeRows = (context, application, platform, binary) => {
   const { run } = application;
   const { abi, name } = platform;
@@ -255,16 +258,21 @@ export const modeRows = (context, application, platform, binary) => {
       timeout: mode.timeout ?? run.timeout,
       lines: [...(mode.before ?? []), `NATIVERUN:prog ${(mode.arguments ?? mode.name).replace('{host-seconds}', () => String(Math.floor(Date.now() / 1000)))} >NRDBG:`, `Echo "${marker}=$RC" >NRDBG:`],
     });
+    const unexpectedEnd = () => {
+      if (mode.expect_restart) return result.restarted ? [] : ['the machine was expected to restart and did not'];
+      return result.returnCode === mode.expected_return_code ? [] : [`return code ${result.returnCode ?? 'none'}, expected ${mode.expected_return_code}`];
+    };
     const problems = mode.expect_timeout
       ? (result.timedOut ? [] : ['the mode was expected to wait and ended'])
       : [
-        ...(result.returnCode === mode.expected_return_code ? [] : [`return code ${result.returnCode ?? 'none'}, expected ${mode.expected_return_code}`]),
+        ...unexpectedEnd(),
         ...outputProblems(result.output, { expect: mode.expect, pattern: mode.expect_pattern, allowFail: mode.allow_fail }),
       ];
-    console.log(`application ${name} ${application.path} ${mode.name}: ${mode.expect_timeout ? (result.timedOut ? 'timeout (expected)' : 'ended') : (result.returnCode ?? 'no return code')} ${problems.length ? `PROBLEM ${problems[0]}` : 'ok'}`);
+    const end = result.restarted ? 'restart' : (result.returnCode ?? 'no return code');
+    console.log(`application ${name} ${application.path} ${mode.name}: ${mode.expect_timeout ? (result.timedOut ? 'timeout (expected)' : 'ended') : end} ${problems.length ? `PROBLEM ${problems[0]}` : 'ok'}`);
     return {
       abi: name, path: application.path, mode: mode.name, return_code: result.returnCode, attempts: result.attempts,
-      timed_out: result.timedOut, output_matched: problems.length === 0, ...(problems.length ? { problems: problems.slice(0, 3) } : {}),
+      timed_out: result.timedOut, ...(mode.expect_restart ? { restarted: result.restarted } : {}), output_matched: problems.length === 0, ...(problems.length ? { problems: problems.slice(0, 3) } : {}),
       binary_sha256: sha256(binary), serial_log_sha256: result.serialSha,
       output_sha256: createHash('sha256').update(result.output).digest('hex'), output_tail: result.output.slice(-400),
     };

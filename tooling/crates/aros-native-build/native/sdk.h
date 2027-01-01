@@ -197,6 +197,9 @@ int sdk_volume_flush(uint64_t,const uint8_t *,SdkError *);
 uint64_t sdk_watch_new(uint64_t,const uint8_t *,uint32_t *,SdkError *);
 int sdk_watch_changed(uint64_t,uint64_t,SdkError *);
 int sdk_watch_end(uint64_t,uint64_t,SdkError *);
+#define SDK_PROGRAM_ARGUMENTS_MAX 32768
+int sdk_program_run(uint64_t,const uint8_t *,const uint8_t *,size_t,const uint8_t *,const uint8_t *,const uint8_t *,int32_t *,SdkError *);
+int sdk_restart(uint64_t,SdkError *);
 #define SDK_ASSIGN_SET 0
 #define SDK_ASSIGN_LATE 1
 #define SDK_ASSIGN_PATH 2

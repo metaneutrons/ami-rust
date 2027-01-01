@@ -1965,6 +1965,40 @@ int sdk_watch_end(uint64_t key,uint64_t token,SdkError *e) {
  watch_release(slot);return 0;
 }
 
+/* Runs a program to its end with sdk_proc_run. A stream without a name is the one of this program. */
+int sdk_program_run(uint64_t key,const uint8_t *path,const uint8_t *args,size_t length,const uint8_t *in,
+                    const uint8_t *out,const uint8_t *err,int32_t *rc,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!byte_name(path) || !*path || !rc || (!args && length) || (in && !byte_name(in)) || (out && !byte_name(out)) ||
+  (err && !byte_name(err)))return refuse(e,2,0);
+ if(length>SDK_PROGRAM_ARGUMENTS_MAX)return refuse(e,3,0);
+ /* DOS reads the arguments up to the line feed. */
+ for(size_t i=0;i<length;i++)if(!args[i] || args[i]=='\n')return refuse(e,2,0);
+ char *line=(char *)AllocVec(length+2,MEMF_ANY);
+ if(!line)return refuse(e,1,ERROR_NO_FREE_STORE);
+ if(length)memcpy(line,args,length);
+ line[length]='\n';line[length+1]=0;
+ /* What this program wrote comes before what the other one writes. */
+ if(main_streams[1])Flush(main_streams[1]);
+ if(main_streams[2])Flush(main_streams[2]);
+ long error=sdk_proc_run((const char *)path,line,(const char *)in,(const char *)out,(const char *)err,
+  (uintptr_t)main_streams[0],(uintptr_t)main_streams[1],(uintptr_t)main_streams[2],rc);
+ FreeVec(line);
+ return error?refuse(e,1,error):0;
+}
+/* Restarts the machine, cold if the system can. Returns only when it cannot. ABI-v11 has no
+   SD_ACTION_REBOOT, which makes this choice itself. */
+int sdk_restart(uint64_t key,SdkError *e) {
+ if(own(key,e))return -1;
+#ifdef SD_ACTION_REBOOT
+ ShutdownA(SD_ACTION_REBOOT);
+#else
+ ShutdownA(SD_ACTION_COLDREBOOT);
+ ColdReboot();
+#endif
+ return refuse(e,1,ERROR_ACTION_NOT_KNOWN);
+}
+
 /* Assigns. AssignLock() and AssignAdd() keep the lock if they succeed. */
 static struct DosList *assign_find(const uint8_t *name) {
  return FindDosEntry(LockDosList(LDF_ASSIGNS|LDF_READ),(CONST_STRPTR)name,LDF_ASSIGNS);

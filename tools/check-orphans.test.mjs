@@ -349,7 +349,7 @@ describe('release evidence', () => {
       const m = manifest();
       m.applications.push({
         path: 'examples/modes',
-        run: { stack: 131072, cwd: 'RAM:ami-rust-m1', modes: [{ name: 'one', expected_return_code: 0, expect: ['RESULT x ok'] }, { name: 'wait', expect_timeout: true }, { name: 'late', expected_return_code: 3, abis: ['abi11'] }] },
+        run: { stack: 131072, cwd: 'RAM:ami-rust-m1', modes: [{ name: 'one', expected_return_code: 0, expect: ['RESULT x ok'] }, { name: 'wait', expect_timeout: true }, { name: 'boot', expect_restart: true }, { name: 'late', expected_return_code: 3, abis: ['abi11'] }] },
       });
       put('tests/programs.json', JSON.stringify(m));
       program('examples/modes');
@@ -357,6 +357,7 @@ describe('release evidence', () => {
       for (const abi of ['abi1', 'abi11']) {
         value.applications.push({ abi, path: 'examples/modes', mode: 'one', return_code: 0, output_matched: true });
         value.applications.push({ abi, path: 'examples/modes', mode: 'wait', return_code: null, timed_out: true, output_matched: true });
+        value.applications.push({ abi, path: 'examples/modes', mode: 'boot', return_code: null, restarted: true, output_matched: true });
       }
       value.applications.push({ abi: 'abi11', path: 'examples/modes', mode: 'late', return_code: 3, output_matched: true });
       return value;
@@ -379,13 +380,15 @@ describe('release evidence', () => {
       assert.match(list, /examples\/modes mode late on abi11 returned 0, expected 3/);
     });
 
-    it('counter-probe: a mode that must wait but ended, and a result for a mode the manifest lacks, are refused', () => {
+    it('counter-probe: a mode that must wait but ended, one that must restart and did not, and a result for a mode the manifest lacks, are refused', () => {
       const value = withModes();
       value.applications.find((row) => row.mode === 'wait' && row.abi === 'abi1').timed_out = false;
+      value.applications.find((row) => row.mode === 'boot' && row.abi === 'abi11').restarted = false;
       value.applications.push({ abi: 'abi1', path: 'examples/modes', mode: 'late', return_code: 3, output_matched: true });
       writeEvidence(value);
       const list = problems({ evidence: true }).join('\n');
       assert.match(list, /mode wait on abi1 returned null, expected a timeout/);
+      assert.match(list, /mode boot on abi11 returned null, expected a restart/);
       assert.match(list, /stale result for examples\/modes on abi1/);
     });
   });
