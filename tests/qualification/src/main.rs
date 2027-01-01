@@ -21,6 +21,7 @@ mod m13;
 mod m14;
 mod m15;
 mod m16;
+mod m17;
 mod m2;
 mod m3;
 mod m4;
@@ -2817,6 +2818,34 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-requester", 9)
             } else {
                 fatal(context, 131)
+            }
+        }
+        Some("menus") => {
+            if m17::menus(context) {
+                success(context, b"qualification-menus", 20)
+            } else {
+                fatal(context, 132)
+            }
+        }
+        Some("gadgets") => {
+            if m17::gadgets(context) {
+                success(context, b"qualification-gadgets", 40)
+            } else {
+                fatal(context, 133)
+            }
+        }
+        Some("screens") => {
+            if m17::screens(context) {
+                success(context, b"qualification-screens", 22)
+            } else {
+                fatal(context, 134)
+            }
+        }
+        Some("interface-forgotten") => {
+            if m17::forgotten(context) {
+                success(context, b"qualification-interface-forgotten", 1)
+            } else {
+                fatal(context, 135)
             }
         }
         Some("clipboard-forgotten") => {

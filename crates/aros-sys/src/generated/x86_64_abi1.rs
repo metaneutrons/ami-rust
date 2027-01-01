@@ -1366,7 +1366,7 @@ pub mod icon {
     }
 }
 
-/// Raw calls through the Intuition vector table: 21 functions, each an `unsafe` call
+/// Raw calls through the Intuition vector table: 23 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod intuition {
     use super::*;
@@ -1669,6 +1669,30 @@ pub mod intuition {
         type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
         // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
         let function: Function = unsafe { mem::transmute(vector(base, 16)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(screen, base) }
+    }
+
+    /// Raw `ScreenToFront` call through Intuition vector 42 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn screen_to_front(base: *mut Library, screen: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 42)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(screen, base) }
+    }
+
+    /// Raw `ScreenToBack` call through Intuition vector 41 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn screen_to_back(base: *mut Library, screen: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 41)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(screen, base) }
     }

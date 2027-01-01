@@ -2070,7 +2070,7 @@ pub mod icon {
     }
 }
 
-/// Raw calls through the Intuition vector table: 21 functions, each an `unsafe` call
+/// Raw calls through the Intuition vector table: 23 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod intuition {
     use super::*;
@@ -2526,6 +2526,42 @@ pub mod intuition {
     /// `base` and every pointer argument must satisfy the native AROS contract.
     pub unsafe fn display_beep(base: *mut Library, screen: *mut c_void) {
         let function = unsafe { vector(base, 16) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") screen as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `ScreenToFront` call through Intuition vector 42 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn screen_to_front(base: *mut Library, screen: *mut c_void) {
+        let function = unsafe { vector(base, 42) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") screen as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `ScreenToBack` call through Intuition vector 41 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn screen_to_back(base: *mut Library, screen: *mut c_void) {
+        let function = unsafe { vector(base, 41) };
         // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
         unsafe {
             asm!(

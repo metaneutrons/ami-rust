@@ -68,7 +68,10 @@ static const size_t c_intui_layout[]={
  WA_ReportMouse,WA_Borderless,WA_Activate,WA_SimpleRefresh,WA_SmartRefresh,WA_GimmeZeroZero,
  IDCMP_NEWSIZE,IDCMP_REFRESHWINDOW,IDCMP_MOUSEBUTTONS,IDCMP_MOUSEMOVE,IDCMP_CLOSEWINDOW,IDCMP_RAWKEY,
  IDCMP_VANILLAKEY,IDCMP_ACTIVEWINDOW,IDCMP_INACTIVEWINDOW,
- SELECTDOWN,SELECTUP,MENUDOWN,MENUUP,MIDDLEDOWN,MIDDLEUP
+ SELECTDOWN,SELECTUP,MENUDOWN,MENUUP,MIDDLEDOWN,MIDDLEUP,
+ IDCMP_GADGETUP,IDCMP_MENUPICK,WA_CustomScreen,OFF(SdkIntuiEvent,value),
+ sizeof(SdkMenuLine),OFF(SdkMenuLine,text),sizeof(SdkGadget),OFF(SdkGadget,label),OFF(SdkGadget,item_count),
+ sizeof(SdkScreen),OFF(SdkScreen,name),sizeof(SdkScreenInfo),OFF(SdkScreenInfo,pens)
 };
 size_t sdk_intui_layout(uint64_t *out,size_t cap) {
  const size_t count=sizeof(c_intui_layout)/sizeof(*c_intui_layout);

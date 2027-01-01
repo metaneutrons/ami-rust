@@ -10,7 +10,11 @@ description: "Windows on a public screen with typed IDCMP events and drawing int
 | `Intuition::open(context)` | Opens `intuition.library` (version 39 or newer) and owns the reference. |
 | `PubScreen::lock(&intuition, name)` | Locks the default public screen (`None`) or one by name; `width()` and `height()`. Unlocks when dropped. |
 | `WindowBuilder` | Title, position, inner size, size limits, gadgets, refresh mode, mouse reporting and the `Idcmp` set. A tag list on the stack; `open(&intuition, Some(&screen))`. |
-| `Window::next_event()`, `wait_event()` | Typed `Event`s: `CloseWindow`, `NewSize`, `Refresh`, `MouseButton`, `MouseMove`, `RawKey`, `Key`, `Activated`, `Deactivated`, `Other`. |
+| `Window::next_event()`, `wait_event()` | Typed `Event`s: `CloseWindow`, `NewSize`, `Refresh`, `MouseButton`, `MouseMove`, `RawKey`, `Key`, `Activated`, `Deactivated`, `Menu`, `Gadget`, `Other`. |
+| `Window::set_menus(&[…])` | Menus with shortcuts, check marks and submenus, see [Menus](#menus). |
+| `Window::set_gadgets(&[…])` | Buttons, lists, text fields and more, see [Gadgets](#gadgets). |
+| `Window::set_pointer(…)` | The busy pointer or an image of the program. |
+| `ScreenBuilder` → `Screen` | A screen of the program, see [Screens](#screens). |
 | `Window::signal_mask()` | The signal set of the window's port, for `aros::wait_signals` together with timers and other sources. |
 | `Window::info()` | Position, outer size, borders and inner size, pointer position and screen size. |
 | `Window::rastport(&graphics)` | The window's rastport as an `aros-graphics` `RastPortRef` tied to the window. |
@@ -63,6 +67,100 @@ fn may_overwrite(intuition: &Intuition<'_>, window: &Window<'_, '_>) -> Result<b
 The text can have several lines and at most 1023 bytes, the row of buttons at most 255, a title 127. They are shown as they are: a `%` is a percent sign. A button cannot contain `|`. If the requester does not fit on the screen, the result is an error and never an answer.
 
 `Intuition::beep` flashes the screens and plays the alert sound of the user.
+
+## Menus
+
+`Window::set_menus` takes the lines of all menus in the order in which they are seen: a menu, its entries, each followed by the entries of its submenu, then the next menu. Choosing an entry gives an `Event::Menu` with its number, with the mouse as well as with the right Amiga key. If the user chooses several entries while the menu is open, each one gives an event. Available since 0.7.0.
+
+```rust
+use aros_intuition::{Error, Event, MenuLine, Window};
+
+const OPEN: u32 = 1;
+const GRID: u32 = 2;
+const QUIT: u32 = 3;
+
+fn run(window: &mut Window<'_, '_>) -> Result<(), Error> {
+    window.set_menus(&[
+        MenuLine::menu(0, b"Project"),
+        MenuLine::item(OPEN, b"Open...").key(b'O'),
+        MenuLine::bar(),
+        MenuLine::item(QUIT, b"Quit").key(b'Q'),
+        MenuLine::menu(0, b"View"),
+        MenuLine::item(GRID, b"Grid").checked(true),
+    ])?;
+    loop {
+        match window.wait_event()? {
+            Event::Menu { id: GRID, checked } => window.set_title(if checked { b"Grid" } else { b"No grid" })?,
+            Event::Menu { id: QUIT, .. } | Event::CloseWindow => return Ok(()),
+            _ => {}
+        }
+    }
+}
+```
+
+`set_menu_enabled` greys a menu or an entry out, `set_menu_checked` and `is_menu_checked` are for the check mark. `excludes` makes a group of which one entry has the mark. All texts are copied, so they may be temporary.
+
+## Gadgets
+
+`Window::set_gadgets` gives the window gadgets of `gadtools.library` and draws them. A gadget has a number, a label and a place that counts from the inside of the borders. Using it gives an `Event::Gadget` with its number and its value. Available since 0.7.0.
+
+| Gadget | Value of the event |
+| --- | --- |
+| `button` | 0 |
+| `check_box` | 1 or 0 |
+| `cycle`, `radio` | Place of the choice, from 0 |
+| `list` | Line that was chosen; -1 from `gadget_value` if there is none |
+| `string` | 0 at the end of typing; read it with `gadget_text` |
+| `integer` | The number, at the end of typing |
+| `slider`, `scroller` | The new value, with each change |
+| `text` | No event; the program changes it with `set_gadget_text` |
+
+```rust
+use aros_intuition::{Error, Event, Gadget, Text, Window};
+
+const NAME: u32 = 1;
+const SIZE: u32 = 2;
+const DONE: u32 = 3;
+
+fn ask(window: &mut Window<'_, '_>, name: &mut [u8]) -> Result<(usize, i32), Error> {
+    let sizes = [Text::new(b"Small"), Text::new(b"Large")];
+    window.set_gadgets(&[
+        Gadget::string(NAME, b"Name", b"", 30).area(60, 10, 160, 20),
+        Gadget::cycle(SIZE, b"Size", &sizes, 0).area(60, 36, 160, 20),
+        Gadget::button(DONE, b"Done").area(60, 62, 160, 20),
+    ])?;
+    while !matches!(window.wait_event()?, Event::Gadget { id: DONE, .. }) {}
+    let answer = (window.gadget_text(NAME, name)?, window.gadget_value(SIZE)?);
+    window.clear_gadgets()?;
+    Ok(answer)
+}
+```
+
+The program decides the places itself and has to leave room for the labels; `Screen::info` and `PubScreen::info` have the height of the font. For windows that arrange themselves and follow the settings of the user, use [`aros-mui`](/api/aros-mui/).
+
+## Screens
+
+`ScreenBuilder` opens a screen of the program. What is not set is as on the Workbench screen. A window opened with `open_on` borrows the screen, so the compiler sees to it that the window closes first. With `public_name` other programs can open windows on it too; then it may be that it cannot close, see `Screen::try_close`. Available since 0.7.0.
+
+```rust
+use aros_intuition::{Error, Event, Intuition, ScreenBuilder, WindowBuilder};
+
+fn own_screen(intuition: &Intuition<'_>) -> Result<(), Error> {
+    let screen = ScreenBuilder::new().title(b"Viewer").open(intuition)?;
+    let info = screen.info()?;
+    let mut window = WindowBuilder::new()
+        .borderless(true)
+        .drag_bar(false)
+        .depth_gadget(false)
+        .position(0, info.bar_height as i16)
+        .inner_size(info.width, info.height - info.bar_height)
+        .open_on(&screen)?;
+    while window.wait_event()? != Event::CloseWindow {}
+    Ok(())
+}
+```
+
+`info().pens` has the pens that the system uses for text, edges and fills on this screen. A program that draws with them looks right with any settings of the user.
 
 ## Waiting for a window and a timer together
 

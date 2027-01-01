@@ -44,7 +44,16 @@
 //! A title is at most 127 bytes and a public screen name at most 63 bytes. The
 //! builder sets at most 24 tags. Coordinates are 16-bit.
 
+mod gadget;
+mod menu;
+mod pointer;
 mod requester;
+mod screen;
+
+pub use gadget::{Gadget, LabelPlace, MAX_STRING_BYTES, Text};
+pub use menu::MenuLine;
+pub use pointer::{MAX_POINTER_SIZE, Pointer, PointerImage};
+pub use screen::{DrawPens, Screen, ScreenBuilder, ScreenInfo};
 
 pub use requester::{MAX_REQUESTER_BUTTON_BYTES, MAX_REQUESTER_TEXT_BYTES, Requester};
 
@@ -241,6 +250,22 @@ pub enum Event {
         /// Qualifier bits, see [`qualifier`].
         qualifier: u16,
     },
+    /// A menu entry was chosen; see [`Window::set_menus`]. Choosing several entries at once
+    /// gives one event for each.
+    Menu {
+        /// The number of the entry.
+        id: u32,
+        /// Whether the entry has a check mark now.
+        checked: bool,
+    },
+    /// A gadget was used; see [`Window::set_gadgets`].
+    Gadget {
+        /// The number of the gadget.
+        id: u32,
+        /// Its value now: 1 or 0 for a check box, the place of the choice for a cycle, radio or
+        /// list gadget, the number for an integer gadget, slider or scroller, and 0 otherwise.
+        value: i32,
+    },
     /// The window became active.
     Activated,
     /// The window became inactive.
@@ -253,6 +278,14 @@ impl Event {
     fn decode(raw: SdkIntuiEvent) -> Self {
         match raw.class {
             idcmp::CLOSE_WINDOW => Self::CloseWindow,
+            idcmp::MENU_PICK => Self::Menu {
+                id: raw.id,
+                checked: raw.value != 0,
+            },
+            idcmp::GADGET_UP => Self::Gadget {
+                id: raw.id,
+                value: raw.value,
+            },
             idcmp::NEW_SIZE => Self::NewSize,
             idcmp::REFRESH_WINDOW => Self::Refresh,
             idcmp::ACTIVE_WINDOW => Self::Activated,
@@ -417,6 +450,30 @@ impl<'i, 'ctx> PubScreen<'i, 'ctx> {
     /// Returns the screen height in pixels.
     pub const fn height(&self) -> u16 {
         self.height
+    }
+
+    /// Returns what there is to know about the screen, such as its depth and pens.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Aros`] if the bridge no longer knows the screen.
+    pub fn info(&self) -> Result<ScreenInfo, Error> {
+        let mut raw = sys::SdkScreenInfo::default();
+        let mut native_error = no_error();
+        // SAFETY: valid key, token and writable record.
+        let read = unsafe {
+            sys::sdk_intui_screen_info(
+                self.intuition.context.key(),
+                self.token,
+                &mut raw,
+                &mut native_error,
+            )
+        };
+        if read == 0 {
+            Ok(ScreenInfo::from_raw(&raw))
+        } else {
+            Err(refusal(native_error))
+        }
     }
 }
 
@@ -601,6 +658,32 @@ impl<'t> WindowBuilder<'t> {
         intuition: &'i Intuition<'ctx>,
         screen: Option<&PubScreen<'i, 'ctx>>,
     ) -> Result<Window<'i, 'ctx>, Error> {
+        self.open_at(
+            intuition,
+            screen.map(|screen| (wa::PUB_SCREEN, screen.screen)),
+        )
+    }
+
+    /// Opens the window on a screen of this program. The screen stays open while the window is.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`open`](Self::open).
+    pub fn open_on<'i, 'ctx>(
+        &self,
+        screen: &'i Screen<'_, 'ctx>,
+    ) -> Result<Window<'i, 'ctx>, Error> {
+        self.open_at(
+            screen.intuition(),
+            Some((wa::CUSTOM_SCREEN, screen.as_raw())),
+        )
+    }
+
+    fn open_at<'i, 'ctx>(
+        &self,
+        intuition: &'i Intuition<'ctx>,
+        screen: Option<(u32, *mut c_void)>,
+    ) -> Result<Window<'i, 'ctx>, Error> {
         if self.title.len() > MAX_TITLE_BYTES || self.title.contains(&0) {
             return Err(Error::Invalid);
         }
@@ -656,6 +739,7 @@ impl<'t> WindowBuilder<'t> {
         push(wa::SIZE_GADGET, usize::from(self.size_gadget));
         push(wa::ACTIVATE, usize::from(self.activate));
         push(wa::REPORT_MOUSE, usize::from(self.report_mouse));
+        push(wa::NEW_LOOK_MENUS, 1);
         push(wa::BORDERLESS, usize::from(self.borderless));
         push(
             if self.smart_refresh {
@@ -666,7 +750,7 @@ impl<'t> WindowBuilder<'t> {
             1,
         );
         if let Some(screen) = screen {
-            push(wa::PUB_SCREEN, screen.screen as usize);
+            push(screen.0, screen.1 as usize);
         }
 
         // SAFETY: the tag list is terminated and lives through the call; the
@@ -817,6 +901,8 @@ impl<'i, 'ctx> Window<'i, 'ctx> {
             y: 0,
             seconds: 0,
             micros: 0,
+            id: 0,
+            value: 0,
         };
         let mut native_error = no_error();
         // SAFETY: valid key, token and writable event record.

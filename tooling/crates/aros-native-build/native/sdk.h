@@ -14,7 +14,36 @@ typedef struct { int32_t kind, stack_size, x, y; const char *default_tool; const
 /* One Workbench application message, decoded and replied to. */
 typedef struct { uint32_t type, class_, num_args; int32_t total_args; int16_t mouse_x, mouse_y; uint32_t seconds, micros; uint64_t id, user_data; } SdkAppMessage;
 /* One IDCMP message, decoded and replied to. */
-typedef struct { uint32_t class_; uint16_t code, qualifier; int16_t x, y; uint32_t seconds, micros; } SdkIntuiEvent;
+typedef struct { uint32_t class_; uint16_t code, qualifier; int16_t x, y; uint32_t seconds, micros, id; int32_t value; } SdkIntuiEvent;
+/* A text that need not end with a NUL byte. */
+typedef struct { const uint8_t *text; size_t length; } SdkText;
+/* A line of a menu: kind 1 is a menu, 2 an entry of it, 3 an entry of the entry before. */
+typedef struct { uint8_t kind, flags, key; uint32_t id, exclude; SdkText text; } SdkMenuLine;
+#define SDK_MENU_DISABLED 1
+#define SDK_MENU_CHECKABLE 2
+#define SDK_MENU_CHECKED 4
+#define SDK_MENU_BAR 8
+/* A gadget; which of the numbers counts depends on the kind (SDK_GADGET_*). */
+typedef struct { int32_t kind, left, top, width, height; uint32_t id, flags; int32_t value, minimum, maximum, visible; SdkText label, text; const SdkText *items; size_t item_count; } SdkGadget;
+#define SDK_GADGET_BUTTON 0
+#define SDK_GADGET_CHECKBOX 1
+#define SDK_GADGET_CYCLE 2
+#define SDK_GADGET_RADIO 3
+#define SDK_GADGET_LIST 4
+#define SDK_GADGET_STRING 5
+#define SDK_GADGET_INTEGER 6
+#define SDK_GADGET_SLIDER 7
+#define SDK_GADGET_SCROLLER 8
+#define SDK_GADGET_TEXT 9
+#define SDK_GADGET_DISABLED 1
+#define SDK_GADGET_READ_ONLY 2
+#define SDK_GADGET_VERTICAL 4
+#define SDK_GADGET_PLACE_SHIFT 4   /* then 0 as usual, 1 left, 2 right, 3 above, 4 below */
+typedef struct { int32_t width, height, depth; uint32_t mode, flags; SdkText title, name; } SdkScreen;
+#define SDK_SCREEN_BEHIND 1
+#define SDK_SCREEN_QUIET 2
+#define SDK_SCREEN_AUTOSCROLL 4
+typedef struct { int32_t width, height, depth, bar_height, font_height, mouse_x, mouse_y; uint16_t pens[9]; } SdkScreenInfo;
 /* One directory entry; the layout is checked against the Rust declaration. */
 typedef struct { uint64_t size;uint32_t protection,name_length;int32_t entry_type,directory_type,days,minutes,ticks;uint32_t size_exact,comment_length;uint8_t name[108],comment[80]; } SdkEntry;
 /* What a file system reports about its volume. */
@@ -295,6 +324,17 @@ uint64_t sdk_intui_screen_register(uint64_t,void *,void *,SdkError *);
 int sdk_intui_screen_size(uint64_t,uint64_t,int32_t *,int32_t *,SdkError *);
 int sdk_intui_screen_release(uint64_t,uint64_t,SdkError *);
 size_t sdk_intui_layout(uint64_t *,size_t);
+int sdk_intui_window_menus(uint64_t,uint64_t,void *,const SdkMenuLine *,size_t,SdkError *);
+int sdk_intui_menu_change(uint64_t,uint64_t,uint32_t,int,int,SdkError *);
+int sdk_intui_window_gadgets(uint64_t,uint64_t,void *,const SdkGadget *,size_t,SdkError *);
+int sdk_intui_gadget_value(uint64_t,uint64_t,uint32_t,int32_t *,SdkError *);
+int sdk_intui_gadget_text(uint64_t,uint64_t,uint32_t,uint8_t *,size_t,size_t *,SdkError *);
+int sdk_intui_gadget_set(uint64_t,uint64_t,uint32_t,int32_t,const SdkGadget *,SdkError *);
+int sdk_intui_window_pointer(uint64_t,uint64_t,int,const uint8_t *,int32_t,int32_t,int32_t,int32_t,SdkError *);
+uint64_t sdk_intui_own_screen_open(uint64_t,void *,const SdkScreen *,void **,SdkError *);
+int sdk_intui_own_screen_close(uint64_t,uint64_t,SdkError *);
+int sdk_intui_own_screen_info(uint64_t,uint64_t,SdkScreenInfo *,SdkError *);
+int sdk_intui_screen_info(uint64_t,uint64_t,SdkScreenInfo *,SdkError *);
 uint64_t sdk_asl_register(uint64_t,void *,void *,SdkError *);
 int sdk_asl_release(uint64_t,uint64_t,SdkError *);
 int sdk_asl_count(uint64_t,uint64_t,int32_t *,SdkError *);
