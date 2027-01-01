@@ -1597,6 +1597,98 @@
           }
         ]
       }
+    },
+    {
+      "path": "tests/resident",
+      "run": {
+        "stack": 131072,
+        "modes": [
+          {
+            "name": "again",
+            "arguments": "run loaded <NIL:",
+            "expected_return_code": 0,
+            "before": [
+              "Resident again NATIVERUN:prog PURE ADD",
+              "again run one two <NIL: >NRDBG:",
+              "Echo \"START-1=$RC\" >NRDBG:",
+              "again run \"three four\" <NIL: >NRDBG:",
+              "Echo \"START-2=$RC\" >NRDBG:",
+              "again exit <NIL: >NRDBG:",
+              "Echo \"START-3=$RC\" >NRDBG:",
+              "again run five <NIL: >NRDBG:",
+              "Echo \"START-4=$RC\" >NRDBG:",
+              "again abort <NIL: >NRDBG:",
+              "Echo \"START-5=$RC\" >NRDBG:",
+              "again run six <NIL: >NRDBG:",
+              "Echo \"START-6=$RC\" >NRDBG:",
+              "again panic <NIL: >NRDBG:",
+              "Echo \"START-7=$RC\" >NRDBG:",
+              "again run seven <NIL: >NRDBG:",
+              "Echo \"START-8=$RC\" >NRDBG:"
+            ],
+            "expect": [
+              "RESULT run [\"one\", \"two\"]: fresh",
+              "RESULT run std: ok",
+              "START-1=0",
+              "RESULT run [\"three four\"]: fresh",
+              "RESULT run std: ok",
+              "START-2=0",
+              "RESULT exit []: fresh",
+              "RESULT exit std: ok",
+              "START-3=5",
+              "RESULT run [\"five\"]: fresh",
+              "RESULT run std: ok",
+              "START-4=0",
+              "RESULT abort []: fresh",
+              "RESULT abort std: ok",
+              "START-5=20",
+              "RESULT run [\"six\"]: fresh",
+              "RESULT run std: ok",
+              "START-6=0",
+              "RESULT panic []: fresh",
+              "RESULT panic std: ok",
+              "START-7=20",
+              "RESULT run [\"seven\"]: fresh",
+              "RESULT run std: ok",
+              "START-8=0",
+              "RESULT run [\"loaded\"]: fresh",
+              "RESULT run std: ok"
+            ]
+          },
+          {
+            "name": "at-once",
+            "arguments": "run loaded <NIL:",
+            "expected_return_code": 0,
+            "before": [
+              "Resident again NATIVERUN:prog PURE ADD",
+              "Echo \"again hold <NIL: >RAM:held\" >RAM:hold",
+              "Run >NIL: Execute RAM:hold",
+              "Wait 2",
+              "again run second <NIL: >NRDBG:",
+              "Echo \"START-1=$RC\" >NRDBG:",
+              "NATIVERUN:prog run path <NIL: >NRDBG:",
+              "Wait 5",
+              "Type RAM:held >NRDBG:",
+              "again run third <NIL: >NRDBG:",
+              "Echo \"START-2=$RC\" >NRDBG:"
+            ],
+            "expect": [
+              "This program is resident and still running. Start it again when it has ended.",
+              "START-1=20",
+              "RESULT run [\"path\"]: fresh",
+              "RESULT run std: ok",
+              "RESULT hold []: fresh",
+              "RESULT hold std: ok",
+              "RESULT held: undisturbed",
+              "RESULT run [\"third\"]: fresh",
+              "RESULT run std: ok",
+              "START-2=0",
+              "RESULT run [\"loaded\"]: fresh",
+              "RESULT run std: ok"
+            ]
+          }
+        ]
+      }
     }
   ],
   "in_development": [],

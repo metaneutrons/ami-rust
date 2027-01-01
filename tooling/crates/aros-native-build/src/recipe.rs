@@ -121,13 +121,11 @@ pub struct NativeBuildRecipe {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ArosAbi {
-    /// Target `x86_64-unknown-aros-abi1`. Adds `entry.o` to the build and link,
-    /// renames `__startup_entry` to `ami_sdk_startup_entry` in `startup.o`, and
-    /// uses its own library list.
+    /// Targets `x86_64-unknown-aros-abi1` and `aarch64-unknown-aros-abi1`. Uses
+    /// its own library list.
     Abi1,
     /// Target `x86_64-unknown-aros-abi11`. Defines `AMI_RUST_ABI11=1` for C
-    /// units, builds no `entry.o`, leaves the startup symbol unchanged, and uses
-    /// its own SDK root and a longer library list.
+    /// units and uses its own SDK root and a longer library list.
     Abi11,
 }
 
@@ -169,16 +167,8 @@ impl CSourceUnit {
     }
 }
 
-pub(crate) fn c_source_units(
-    abi: ArosAbi,
-    testing: bool,
-    compiler: NativeCompiler,
-) -> Vec<CSourceUnit> {
-    let mut units = Vec::new();
-    if abi == ArosAbi::Abi1 {
-        units.push(CSourceUnit::Entry);
-    }
-    units.extend([CSourceUnit::Sdk, CSourceUnit::Layout]);
+pub(crate) fn c_source_units(testing: bool, compiler: NativeCompiler) -> Vec<CSourceUnit> {
+    let mut units = vec![CSourceUnit::Entry, CSourceUnit::Sdk, CSourceUnit::Layout];
     if compiler == NativeCompiler::Llvm {
         units.push(CSourceUnit::EhFrameStart);
     }
@@ -295,17 +285,12 @@ impl NativeBuildRecipe {
         validate_explicit_path(&self.paths.sdk_root)?;
         validate_explicit_path(native_objects)?;
 
-        let mut arguments = Vec::new();
-        if self.abi == ArosAbi::Abi1 {
-            arguments.extend([
-                OsString::from("--redefine-sym"),
-                OsString::from("__startup_entry=ami_sdk_startup_entry"),
-            ]);
-        }
-        arguments.extend([
+        let arguments = vec![
+            OsString::from("--redefine-sym"),
+            OsString::from("__startup_entry=ami_sdk_startup_entry"),
             self.paths.sdk_root.join("lib/startup.o").into_os_string(),
             native_objects.join("startup.o").into_os_string(),
-        ]);
+        ];
         Ok(CommandRecipe {
             program: self.paths.toolchain_root.join(match self.compiler {
                 NativeCompiler::Llvm => "bin/llvm-objcopy".to_owned(),
@@ -341,10 +326,8 @@ impl NativeBuildRecipe {
             OsString::from("-o"),
             output.as_os_str().to_os_string(),
         ];
-        if self.abi == ArosAbi::Abi1 {
-            arguments.push(native_objects.join("entry.o").into_os_string());
-        }
         arguments.extend([
+            native_objects.join("entry.o").into_os_string(),
             native_objects.join("startup.o").into_os_string(),
             native_objects.join("sdk.o").into_os_string(),
             native_objects.join("layout.o").into_os_string(),
@@ -432,6 +415,41 @@ impl NativeBuildRecipe {
         Ok(CommandRecipe {
             program: self.paths.collector.clone(),
             arguments,
+        })
+    }
+
+    /// Describe the relocatable link that follows the collector. With
+    /// `native/restart.ld` as `script` it puts all variables of the program in
+    /// `.data` and `.bss`, so that `entry.o` can set them back when a resident
+    /// program starts again.
+    pub fn variables_spec_for_paths(
+        &self,
+        script: &Path,
+        input: &Path,
+        output: &Path,
+    ) -> Result<CommandRecipe> {
+        self.validate_combination()?;
+        validate_explicit_path(&self.paths.toolchain_root)?;
+        validate_explicit_path(script)?;
+        validate_explicit_path(input)?;
+        validate_explicit_path(output)?;
+        if self.compiler == NativeCompiler::Llvm {
+            return Err(Refusal::new(
+                "the variables of a program are collected with the GNU linker",
+            ));
+        }
+        Ok(CommandRecipe {
+            program: self.paths.toolchain_root.join(self.arch.gnu_tool("ld")),
+            arguments: vec![
+                OsString::from("-r"),
+                OsString::from("-m"),
+                OsString::from(self.arch.emulation()),
+                OsString::from("-T"),
+                script.as_os_str().to_os_string(),
+                OsString::from("-o"),
+                output.as_os_str().to_os_string(),
+                input.as_os_str().to_os_string(),
+            ],
         })
     }
 
@@ -716,7 +734,7 @@ mod tests {
         assert_eq!(compile.program, Path::new("/target tools/x86_64-aros-gcc"));
         assert_eq!(compile.arguments[0], OsStr::new("--sysroot=/sdk root"));
         assert_eq!(
-            c_source_units(gnu.abi, gnu.testing, gnu.compiler),
+            c_source_units(gnu.testing, gnu.compiler),
             [CSourceUnit::Entry, CSourceUnit::Sdk, CSourceUnit::Layout]
         );
         assert!(
@@ -753,6 +771,23 @@ mod tests {
             .strip_spec_for_paths(output, Path::new("/output/AMIRUST.stripped"))
             .unwrap();
         assert_eq!(strip.program, Path::new("/target tools/x86_64-aros-strip"));
+        let variables = gnu
+            .variables_spec_for_paths(Path::new("/output/restart.ld"), output, map)
+            .unwrap();
+        assert_eq!(variables.program, Path::new("/target tools/x86_64-aros-ld"));
+        assert_eq!(
+            strings(&variables.arguments),
+            [
+                "-r",
+                "-m",
+                "elf_x86_64",
+                "-T",
+                "/output/restart.ld",
+                "-o",
+                "/output/AMIRUST.map",
+                "/output/AMIRUST",
+            ]
+        );
 
         let fixed = OsString::from("-ffixed-r12");
         assert!(!compile.arguments.contains(&fixed));

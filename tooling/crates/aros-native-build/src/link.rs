@@ -19,6 +19,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+const RESTART_SCRIPT: &[u8] = include_bytes!("../native/restart.ld");
+
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
 /// Run the fixed native linker recipe and atomically publish its audited ELF.
@@ -87,7 +89,16 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
     run_collector_recipe(&collector, toolchain.source_date_epoch())?;
     require_regular_file(&raw, "collector output")?;
 
-    let strip = recipe.strip_spec_for_paths(&raw, &stripped)?;
+    let script = staging.path.join("restart.ld");
+    let collected = staging.path.join("linked.collected");
+    fs::write(&script, RESTART_SCRIPT)
+        .map_err(|error| Refusal::new(format!("cannot stage the variable script: {error}")))?;
+    let variables = recipe.variables_spec_for_paths(&script, &raw, &collected)?;
+    run_recipe(&variables, toolchain.source_date_epoch())?;
+    require_regular_file(&collected, "variable link output")?;
+    keep_aros_identification(&raw, &collected)?;
+
+    let strip = recipe.strip_spec_for_paths(&collected, &stripped)?;
     run_recipe(&strip, toolchain.source_date_epoch())?;
     require_regular_file(&stripped, "stripped linker output")?;
 
@@ -118,6 +129,22 @@ pub fn link(arguments: &[OsString]) -> Result<()> {
     check_output_slot(&output)?;
     output_temp.publish(&output)?;
     Ok(())
+}
+
+/// The collector marks its output as an AROS file (`EI_OSABI` and
+/// `EI_ABIVERSION`); a plain link afterwards writes the values of its emulation.
+fn keep_aros_identification(from: &Path, to: &Path) -> Result<()> {
+    const IDENTIFICATION: std::ops::Range<usize> = 7..9;
+    let failed =
+        |error: std::io::Error| Refusal::new(format!("cannot mark the linked program: {error}"));
+    let source = fs::read(from).map_err(failed)?;
+    let mut target = fs::read(to).map_err(failed)?;
+    let (Some(source), Some(slot)) = (source.get(IDENTIFICATION), target.get_mut(IDENTIFICATION))
+    else {
+        return Err(Refusal::new("the linked program has no ELF header"));
+    };
+    slot.copy_from_slice(source);
+    fs::write(to, target).map_err(failed)
 }
 
 fn check_object_toolchain(

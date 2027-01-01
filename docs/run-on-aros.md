@@ -7,7 +7,7 @@ description: Get an ami-rust executable onto an AROS system, start it, and read 
 
 ## What the target system must provide
 
-The native start-up code checks its environment before it runs any Rust code. If a check fails the program returns immediately, with return code 20 (or 10 for too many or too long arguments), and prints nothing, except when the memory for its stack is missing.
+The native start-up code checks its environment before it runs any Rust code. If a check fails the program returns immediately, with return code 20 (or 10 for too many or too long arguments), and prints nothing. Two refusals do print a line: when the memory for the stack is missing, and when a [resident program](#keep-a-program-in-memory) is still running.
 
 | Requirement | Why |
 | --- | --- |
@@ -36,13 +36,29 @@ Programs built with 0.5.0 or earlier are different: on ABI-v1 they start only wh
 
 Arguments reach the program as raw bytes through `Context::args`. The native start-up accepts at most 32 arguments, counting the program name, and at most 4096 argument bytes in total, counting a terminating NUL for each argument. More than that makes the program return code 10 before it runs.
 
+## Keep a program in memory
+
+`Resident` loads a program once and the shell starts it from memory from then on:
+
+```text
+Resident hello SYS:Work/hello-aros PURE ADD
+hello
+```
+
+`PURE` is needed because the file does not have the `p` protection bit. Do not set the bit: it promises that several shells can run the same copy at the same time, and a program built with ami-rust cannot do that.
+
+- Every start finds all variables of the program, of `std` and of the C library as the file has them. Nothing is left from the run before, also when that run ended with a panic or `process::exit`. The exception is a `static` that you put into a section with a name of your own (`#[link_section]`): it keeps its value.
+- Only one run at a time can use the copy. While one is running, another start prints `This program is resident and still running. Start it again when it has ended.` and returns 20. To run a program several times at once, start it by its path: the shell then loads a copy for each run.
+
+Programs built with 0.6.0 or earlier run only once from memory. Every later start returns 20 and prints nothing.
+
 ## Return codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | The application function returned `AppStatus::Success`. |
 | 10 | `AppStatus::Error`, or too many or too long arguments (more than 32, or more than 4096 bytes). |
-| 20 | `AppStatus::Fatal`, a panic, or a refused start-up (wrong `exec.library` or `dos.library` version, or no memory for the stack). |
+| 20 | `AppStatus::Fatal`, a panic, or a refused start-up (wrong `exec.library` or `dos.library` version, no memory for the stack, or a resident program that is still running). |
 
 A panic never unwinds into AROS. The runtime enters its native fatal path and the program ends with `AppStatus::Fatal`. After the application function returns, the runtime releases every tracked resource, including handles whose Rust owners were forgotten.
 

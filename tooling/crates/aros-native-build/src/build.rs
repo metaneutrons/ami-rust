@@ -1,7 +1,7 @@
 use crate::{
     Refusal, Result,
     inputs::{ArosTarget, Toolchain},
-    recipe::{ArosAbi, CommandRecipe, NativeCompiler, c_source_units},
+    recipe::{CommandRecipe, NativeCompiler, c_source_units},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -176,7 +176,6 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
         .ok()
         .and_then(|name| ArosTarget::from_name(&name))
         .ok_or_else(|| Refusal::new("native bridge requires a supported AROS target"))?;
-    let abi = target.abi();
     let host = native_host_triple(crate::inputs::current_host()?)?;
     if env::var("HOST").ok().as_deref() != Some(host) {
         return Err(Refusal::new(
@@ -239,14 +238,14 @@ fn prepare_checked(options: BuildOptions) -> Result<()> {
     stage_sources(&source_root)?;
     let recipe = tc.recipe(target, source_root, options.testing);
     run_recipe(&recipe.startup_spec_into(&objects)?, tc.source_date_epoch())?;
-    for unit in c_source_units(abi, options.testing, recipe.compiler) {
+    for unit in c_source_units(options.testing, recipe.compiler) {
         run_recipe(
             &recipe.c_compile_spec_into(unit, &objects)?,
             tc.source_date_epoch(),
         )?;
     }
     let mut identities = Vec::new();
-    for name in object_names(abi, options.testing, recipe.compiler) {
+    for name in object_names(options.testing, recipe.compiler) {
         let (bytes, sha256) = file_identity(&objects.join(name))?;
         identities.push(FileIdentity {
             path: name.to_owned(),
@@ -424,10 +423,10 @@ fn cargo_path(path: &Path) -> Result<&str> {
     Ok(value)
 }
 
-fn object_names(abi: ArosAbi, testing: bool, compiler: NativeCompiler) -> Vec<&'static str> {
+fn object_names(testing: bool, compiler: NativeCompiler) -> Vec<&'static str> {
     std::iter::once("startup.o")
         .chain(
-            c_source_units(abi, testing, compiler)
+            c_source_units(testing, compiler)
                 .into_iter()
                 .map(|unit| unit.output_name()),
         )
@@ -655,7 +654,7 @@ pub(crate) fn verify_native_objects(
             "selected target linker bytes changed after native preparation",
         ));
     }
-    let names = object_names(record.target.abi(), record.testing, compiler);
+    let names = object_names(record.testing, compiler);
     if record.objects.len() != names.len() {
         return Err(Refusal::new("incomplete native object record"));
     }
@@ -926,7 +925,7 @@ mod tests {
     fn fixture(root: &Path) -> NativeObjects {
         prepare_directory(root).unwrap();
         stage_sources(&root.join("source")).unwrap();
-        let objects = object_names(ArosAbi::Abi1, false, NativeCompiler::Llvm)
+        let objects = object_names(false, NativeCompiler::Llvm)
             .into_iter()
             .map(|name| {
                 fs::write(root.join(name), name.as_bytes()).unwrap();
