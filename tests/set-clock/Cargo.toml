@@ -1,0 +1,22 @@
+[package]
+name = "ami-rust-set-clock"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autobins = false
+autolib = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "ami-rust-set-clock"
+path = "src/main.rs"
+
+[dependencies]
+aros = { version = "=0.6.0", path = "../../crates/aros", default-features = false }
+aros-timer = { version = "=0.6.0", path = "../../crates/aros-timer" }
+
+[build-dependencies]
+aros-native-build = { version = "=0.6.0", path = "../../tooling/crates/aros-native-build" }
+
+[workspace]
+resolver = "3"

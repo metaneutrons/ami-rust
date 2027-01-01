@@ -181,7 +181,7 @@ and a protected-workflow dispatch, and the maintainer did not ask for a pin chan
 **Open points.**
 
 - The five dead `no_threads` edits are still in the committed patch. Remove them with the next change of the patch.
-- The regenerated patch for `nightly-2026-11-08` and the scratch trees are outside the repository (`/Volumes/Dev/m10-run/a4/`);
+- The regenerated patch for `nightly-2026-11-08` and the scratch trees are outside the repository;
   they are not committed because the pin is not being changed.
 - Not tested: running the new `std` on AROS, the producer with the new inputs, the target vendor archive, and any nightly
   other than `2026-11-08`. A nightly further away may drift differently.

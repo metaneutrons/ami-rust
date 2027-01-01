@@ -147,6 +147,7 @@ const platformProblems = (manifest) => {
     if (!['abi1', 'abi11'].includes(abi)) problems.push(`${label} needs the abi abi1 or abi11`);
     if (typeof target !== 'string' || !target.endsWith(`-unknown-aros-${abi}`)) problems.push(`${label} names the target ${target}, which is not one of ${abi}`);
     if (!/^[0-9a-f]{64}$/.test(image?.sha256 ?? '')) problems.push(`${label} does not pin its AROS image by SHA-256`);
+    if (!image?.sources?.length || !image.sources.every((source) => /^https:\/\/\S+$/.test(source))) problems.push(`${label} does not say where its AROS image can be downloaded`);
   }
   return problems;
 };
