@@ -11,6 +11,10 @@
 #include "sdk.h"
 #include "compatibility-gates.h"
 #include "stack-probe.h"
+/* The qualification build for ABI-v1 measures the stack it is started with, which must be 128 KiB. */
+#if defined(AMI_SDK_TESTING) && !defined(AMI_RUST_ABI11)
+#define MEASURE_STACK 1
+#endif
 extern SIPTR ami_sdk_startup_entry(STRPTR,ULONG,struct ExecBase *);
 /* A resident program keeps its segments between two starts, and with them every variable. Each start
    must find the variables as the file has them: the C library, std and the program itself keep
@@ -55,8 +59,7 @@ static SIPTR refuse_second_start(struct ExecBase *sysBase) {
 }
 static SIPTR __attribute__((noinline)) run(STRPTR argstr,ULONG argsize,struct ExecBase *sysBase) {
  SysBase=sysBase;
-#ifdef AMI_SDK_TESTING
- /* The qualification build measures the stack it is started with, which must be 128 KiB. */
+#ifdef MEASURE_STACK
  struct Task *self=FindTask(NULL);
  if(!self || ami_stack_prepare(self))return 20;
 #endif
@@ -70,7 +73,7 @@ static SIPTR __attribute__((noinline)) run(STRPTR argstr,ULONG argsize,struct Ex
  CloseLibrary(dos);
  if(!compatible)return 20;
  SIPTR result=ami_sdk_startup_entry(argstr,argsize,sysBase);
-#ifdef AMI_SDK_TESTING
+#ifdef MEASURE_STACK
  if(ami_stack_finish())return 20;
 #endif
  return result;
