@@ -1,7 +1,7 @@
 {
   "schema": "ami-rust-aros-api-provenance-v1",
   "generator": "0.1.0",
-  "manifest_sha256": "d30d342fe49fbad61a7ac25676f149d23791f47051c6ce0d308e8f23138f12c1",
+  "manifest_sha256": "6e31bd98b7bf6850fe035cf459a8e52909da94a56b05ca034782dc864fec2a26",
   "inputs": [
     {
       "abi": "abi1",
@@ -102,6 +102,16 @@
       "abi": "abi1",
       "path": "defines/locale.h",
       "sha256": "373da0daea7a4123c1fab08b84381906213be5a713a06491037c9e2ad5ea84eb"
+    },
+    {
+      "abi": "abi1",
+      "path": "clib/lowlevel_protos.h",
+      "sha256": "64b84c92ad6c2164dc9ba3138e913a3a8b4c6775d6fbf71ead17a3b3608edd2e"
+    },
+    {
+      "abi": "abi1",
+      "path": "defines/lowlevel.h",
+      "sha256": "9cf63f4d6b84bed8b754be400a01d263e9901837bff34e1f3f25b241f8887ba5"
     },
     {
       "abi": "abi1",
@@ -242,6 +252,16 @@
       "abi": "abi11",
       "path": "defines/locale.h",
       "sha256": "f3729338bbaef628430806157048ec6cae3ddcf5904f51f2b17d209a902ff0c2"
+    },
+    {
+      "abi": "abi11",
+      "path": "clib/lowlevel_protos.h",
+      "sha256": "21e660ddace31d9ce23b74219fcc283aadcf8c123695dfd10d8bd7c44c24c459"
+    },
+    {
+      "abi": "abi11",
+      "path": "defines/lowlevel.h",
+      "sha256": "72e0f990670c920a6b410e7698ee772529d0d512de5c2da862f74b39e2512a2b"
     },
     {
       "abi": "abi11",

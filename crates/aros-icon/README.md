@@ -6,7 +6,7 @@ or drawer (`DiskObject::open` reads `<name>.info`, `default_for` and `new` make
 one of a given type), with its type, default tool, tool types and stack size;
 `put` writes it back. Tool types are read as plain `&[u8]` entries or looked up
 with `find_tool_type`, and `Icons::match_tool_value` matches a value against a
-`A|B|C` list.
+`A|B|C` list. `DiskObject::on_screen` draws an icon on a canvas.
 
 The crate is `no_std`, allocates nothing on the Rust heap and is the same on
 ABI-v1 and ABI-v11. Replaced default tools and tool types are owned by the

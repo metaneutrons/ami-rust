@@ -107,6 +107,12 @@
         "name": "audio-forgotten"
       },
       {
+        "name": "record"
+      },
+      {
+        "name": "record-forgotten"
+      },
+      {
         "name": "datatypes"
       },
       {
@@ -147,6 +153,24 @@
       },
       {
         "name": "painting-forgotten"
+      },
+      {
+        "name": "iff"
+      },
+      {
+        "name": "pictures"
+      },
+      {
+        "name": "draw-icon"
+      },
+      {
+        "name": "open"
+      },
+      {
+        "name": "hardware"
+      },
+      {
+        "name": "hardware-forgotten"
       },
       {
         "name": "churn"

@@ -64,9 +64,9 @@ use core::{
 };
 
 use aros::{BytePath, Context, Library};
-use aros_icon::DiskObject;
+use aros_icon::{DiskObject, Kind};
 use aros_intuition::Window;
-use aros_sys::{self as sys, SdkAppMessage, SdkError, wb};
+use aros_sys::{self as sys, SdkAppMessage, SdkError, TagItem, wb};
 
 const LIBRARY_NAME: &[u8] = b"workbench.library";
 const MINIMUM_VERSION: u16 = 45;
@@ -93,6 +93,8 @@ pub enum Error {
     /// Workbench refused the registration or the message, for example because
     /// it is not running or the window has no application window.
     Refused,
+    /// There is nothing at the path.
+    NotFound,
     /// A path of a message did not fit [`MAX_PATH_BYTES`].
     PathTooLong,
     /// A window operation failed; see the [`aros_intuition::Error`].
@@ -136,6 +138,32 @@ fn refusal(error: SdkError) -> Error {
     }
 }
 
+const fn no_tag() -> TagItem {
+    TagItem {
+        tag: sys::TAG_DONE,
+        data: 0,
+    }
+}
+
+/// A NUL-terminated copy of a path.
+struct Path {
+    bytes: [u8; MAX_TEXT + 1],
+}
+
+impl Path {
+    fn new(path: &[u8]) -> Result<Self, Error> {
+        // The bounded path type checks the length and the NUL bytes.
+        let checked = BytePath::new(path).map_err(|_| Error::Invalid)?;
+        let mut bytes = [0u8; MAX_TEXT + 1];
+        bytes[..checked.len()].copy_from_slice(path);
+        Ok(Self { bytes })
+    }
+
+    const fn as_ptr(&self) -> *const c_char {
+        self.bytes.as_ptr().cast()
+    }
+}
+
 fn no_error() -> SdkError {
     SdkError { kind: 0, native: 0 }
 }
@@ -159,6 +187,139 @@ impl<'ctx> Workbench<'ctx> {
         let name = BytePath::new(LIBRARY_NAME)?;
         let library = Library::open(context, &name, MINIMUM_VERSION)?;
         Ok(Self { context, library })
+    }
+
+    /// Opens what is at `path` as a double click does: a drawer gets a window, a program starts,
+    /// and a file opens in the program for its type.
+    ///
+    /// The call does not wait for a program that it starts. Available since 0.7.0.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for a path that is empty, too long or has a NUL byte,
+    /// [`Error::NotFound`] if there is nothing at `path`, and [`Error::Refused`] if Workbench cannot
+    /// open it.
+    pub fn open_object(&self, path: &[u8]) -> Result<(), Error> {
+        // The library crashes on some names of nothing and reports success for others.
+        self.with_lock(path, |_, _| self.open_tags(path, &mut [no_tag()]))?
+    }
+
+    /// Starts the program `tool` and passes it a file or drawer.
+    ///
+    /// This is also the way to show help: pass an AmigaGuide file to `SYS:Utilities/MultiView`. The
+    /// call does not wait for the program. Available since 0.7.0.
+    ///
+    /// # Errors
+    ///
+    /// As for [`open_object`](Self::open_object), for both paths.
+    pub fn open_with(&self, tool: &[u8], file: &[u8]) -> Result<(), Error> {
+        const WBA_BASE: u32 = sys::TAG_USER + 0xa000;
+        const WBOPENA_ARG_LOCK: u32 = WBA_BASE + 16;
+        const WBOPENA_ARG_NAME: u32 = WBA_BASE + 17;
+        let path = Path::new(file)?;
+        // A part after the last separator is a name within the directory before it.
+        let split = file
+            .iter()
+            .rposition(|byte| matches!(byte, b'/' | b':'))
+            .map_or(0, |at| at + 1);
+        self.with_lock(tool, |_, _| ())?;
+        self.with_lock(file, |dos, object| {
+            // SAFETY: the library is open and the lock valid.
+            let parent = unsafe { sys::dos::parent_dir(dos, object) };
+            // A volume has no parent: the lock alone names it.
+            let (lock, name) = if parent.is_null() {
+                (object, c"".as_ptr())
+            } else {
+                // SAFETY: `split` is within the path.
+                (parent, unsafe { path.as_ptr().add(split) })
+            };
+            let result = self.open_tags(
+                tool,
+                &mut [
+                    TagItem {
+                        tag: WBOPENA_ARG_LOCK,
+                        data: lock as usize,
+                    },
+                    TagItem {
+                        tag: WBOPENA_ARG_NAME,
+                        data: name as usize,
+                    },
+                    no_tag(),
+                ],
+            );
+            if !parent.is_null() {
+                // SAFETY: the lock is ours, and the library has made its own copies.
+                unsafe { sys::dos::unlock(dos, parent) };
+            }
+            result
+        })?
+    }
+
+    /// Calls `action` with `dos.library` and a lock on what is at `path`.
+    fn with_lock<R>(
+        &self,
+        path: &[u8],
+        action: impl FnOnce(*mut sys::Library, *mut c_void) -> R,
+    ) -> Result<R, Error> {
+        const ACCESS_READ: i32 = -2;
+        if path.is_empty() {
+            return Err(Error::Invalid);
+        }
+        let path = Path::new(path)?;
+        let dos = Library::open(self.context, &BytePath::new(b"dos.library")?, 36)?;
+        // SAFETY: the pointer is this open library's base, used by the owner task while it is open.
+        let base = unsafe { dos.raw_base() }.ok_or(Error::Invalid)?.cast();
+        // SAFETY: the library is open and the path is NUL-terminated.
+        let lock = unsafe { sys::dos::lock(base, path.as_ptr(), ACCESS_READ) };
+        if lock.is_null() {
+            return Err(Error::NotFound);
+        }
+        let result = action(base, lock);
+        // SAFETY: the lock is ours.
+        unsafe { sys::dos::unlock(base, lock) };
+        Ok(result)
+    }
+
+    fn open_tags(&self, path: &[u8], tags: &mut [TagItem]) -> Result<(), Error> {
+        let path = Path::new(path)?;
+        // SAFETY: the library is open, and the path and the closed tag list live through the call.
+        let opened = unsafe {
+            sys::workbench::open_workbench_object_a(
+                self.base()?,
+                path.as_ptr().cast_mut(),
+                tags.as_mut_ptr(),
+            )
+        };
+        if opened == 0 {
+            Err(Error::Refused)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Tells Workbench that the file, drawer or icon at `path` is new or has changed, so that it
+    /// shows it. `kind` is the type of its icon. Available since 0.7.0.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for a path that is too long or has a NUL byte, and
+    /// [`Error::Refused`] if the library cannot send the message.
+    pub fn object_changed(&self, path: &[u8], kind: Kind) -> Result<(), Error> {
+        let path = Path::new(path)?;
+        // SAFETY: the library is open, and the path and the closed tag list live through the call.
+        let told = unsafe {
+            sys::workbench::update_workbench_object_a(
+                self.base()?,
+                path.as_ptr().cast_mut(),
+                kind as i32,
+                &mut no_tag(),
+            )
+        };
+        if told == 0 {
+            Err(Error::Refused)
+        } else {
+            Ok(())
+        }
     }
 
     fn base(&self) -> Result<*mut sys::Library, Error> {

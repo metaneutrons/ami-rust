@@ -364,3 +364,31 @@ impl Drop for Screen<'_, '_> {
         }
     }
 }
+
+mod sealed {
+    pub trait Sealed {}
+}
+
+/// A screen of this program or a locked public screen, for functions that take both.
+///
+/// The trait is sealed.
+pub trait AnyScreen: sealed::Sealed {
+    #[doc(hidden)]
+    fn pointer(&self) -> *mut c_void;
+}
+
+impl sealed::Sealed for Screen<'_, '_> {}
+
+impl AnyScreen for Screen<'_, '_> {
+    fn pointer(&self) -> *mut c_void {
+        self.screen
+    }
+}
+
+impl sealed::Sealed for crate::PubScreen<'_, '_> {}
+
+impl AnyScreen for crate::PubScreen<'_, '_> {
+    fn pointer(&self) -> *mut c_void {
+        self.screen
+    }
+}

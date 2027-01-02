@@ -152,9 +152,11 @@ device that you forget is aborted and closed when the program finishes. A
 uses it.
 
 The `IORequest` layout never leaves the native bridge, including the difference
-in `timerequest` between the two ABIs. Two request shapes exist: standard
-(`IOStdReq`, with up to 64 KiB of data) and timer (`timerequest`). A device error
-is reported in the `IoOutcome`, not as an `Err`.
+in `timerequest` between the two ABIs. A request has one of these shapes
+(`RequestKind`): standard (`IOStdReq`, with up to 64 KiB of data), timer
+(`timerequest`), clipboard, and since 0.7.0 serial (`IOExtSer`). Use
+[`aros-clipboard`](/api/aros-clipboard/) and [`aros-devices`](/api/aros-devices/)
+for the last two. A device error is reported in the `IoOutcome`, not as an `Err`.
 
 ## Directories, variables and arguments
 

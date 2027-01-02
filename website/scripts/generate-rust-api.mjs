@@ -15,7 +15,7 @@ import { buildMuiRelations } from './rustdoc/relations.mjs';
 
 const REPOSITORY = 'https://github.com/metaneutrons/ami-rust';
 // Every crate with a public reference.
-const CRATES = ['aros', 'aros_mui', 'aros_timer', 'aros_graphics', 'aros_intuition', 'aros_asl', 'aros_locale', 'aros_icon', 'aros_workbench', 'aros_clipboard', 'aros_cybergraphics', 'aros_font', 'aros_rexx', 'aros_commodities', 'aros_audio', 'aros_datatypes'];
+const CRATES = ['aros', 'aros_mui', 'aros_timer', 'aros_graphics', 'aros_intuition', 'aros_asl', 'aros_locale', 'aros_icon', 'aros_workbench', 'aros_clipboard', 'aros_cybergraphics', 'aros_font', 'aros_rexx', 'aros_commodities', 'aros_audio', 'aros_datatypes', 'aros_iff', 'aros_devices'];
 const [outputArgument, revision, ...inputs] = process.argv.slice(2);
 if (!outputArgument || !/^[0-9a-f]{40}$/.test(revision || '') || inputs.length !== 2 * CRATES.length) {
   throw new Error(`usage: generate-rust-api.mjs OUTPUT_DIR 40_HEX_REVISION JSON... (${CRATES.length} files for ABI-v1, then ${CRATES.length} for ABI-v11: ${CRATES.join(' ')})`);

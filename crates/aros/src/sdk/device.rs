@@ -27,6 +27,29 @@ pub enum RequestKind {
     /// A request of `clipboard.device` (`IOClipReq`): a standard request that
     /// also carries a clip identifier, read with [`Request::clip_id`].
     Clipboard = sys::IO_KIND_CLIP,
+    /// A request of `serial.device` (`IOExtSer`): a standard request that
+    /// also carries the settings of the port; see
+    /// [`Request::set_serial`]. Available since 0.7.0.
+    Serial = sys::IO_KIND_SERIAL,
+}
+
+/// The settings of a serial port; see [`Request::set_serial`].
+///
+/// Available since 0.7.0.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SerialSettings {
+    /// The size of the input buffer in bytes.
+    pub buffer: u32,
+    /// Bits per second.
+    pub baud: u32,
+    /// The length of a break in microseconds.
+    pub break_time: u32,
+    /// The bits of a character, 5 to 8.
+    pub data_bits: u8,
+    /// The stop bits after a character, 1 or 2.
+    pub stop_bits: u8,
+    /// The `SERF_` bits of `serial.device`.
+    pub flags: u8,
 }
 
 /// Result of a finished device request.
@@ -407,6 +430,53 @@ impl<'dev, 'ctx> Request<'dev, 'ctx> {
         };
         self.checked(Operation::RequestResult, result, native_error)
             .map(|()| id)
+    }
+
+    /// Writes the settings of a serial port into an idle request. The command
+    /// 11 (`SDCMD_SETPARAMS`) sends them to the device.
+    ///
+    /// The crate `aros-devices` has a safe type for a serial port.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::State`] for a pending request or one that is not
+    /// of [`RequestKind::Serial`], or an ownership error.
+    pub fn set_serial(&mut self, settings: &SerialSettings) -> Result<(), Error> {
+        let mut native_error = fresh_sys_error();
+        let set = sys::SdkSerial {
+            buffer: settings.buffer,
+            baud: settings.baud,
+            break_time: settings.break_time,
+            data_bits: settings.data_bits,
+            stop_bits: settings.stop_bits,
+            flags: settings.flags,
+            pad: 0,
+        };
+        let result = unsafe {
+            sys::sdk_io_serial_set(self.context().key(), self.token, &set, &mut native_error)
+        };
+        self.checked(Operation::RequestPrepare, result, native_error)
+    }
+
+    /// Returns the status bits (`io_Status`) that the command 9
+    /// (`SDCMD_QUERY`) of `serial.device` left in the request.
+    ///
+    /// # Errors
+    ///
+    /// As for [`set_serial`](Self::set_serial).
+    pub fn serial_status(&self) -> Result<u16, Error> {
+        let mut status = 0u32;
+        let mut native_error = fresh_sys_error();
+        let result = unsafe {
+            sys::sdk_io_serial_status(
+                self.context().key(),
+                self.token,
+                &mut status,
+                &mut native_error,
+            )
+        };
+        self.checked(Operation::RequestResult, result, native_error)
+            .map(|()| status as u16)
     }
 
     /// Runs the request synchronously with `DoIO` and returns its result.

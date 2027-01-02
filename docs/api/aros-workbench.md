@@ -13,6 +13,9 @@ description: "Workbench application windows, icons and menu items with message r
 | `AppWindow::add(&port, &window, id, user_data)` | Makes an `aros-intuition` window accept dropped icons. |
 | `AppIcon::add(&port, &disk_object, text, id, user_data)` | Puts an `aros-icon` disk object on the Workbench desktop. |
 | `AppMenuItem::add(&port, text, id, user_data)` | Adds an item to the Workbench Tools menu. |
+| `Workbench::open_object(path)` | Opens a drawer, program or file as a double click does (since 0.7.0). |
+| `Workbench::open_with(tool, file)` | Starts a program with a file (since 0.7.0). |
+| `Workbench::object_changed(path, kind)` | Tells Workbench about a new or changed file (since 0.7.0). |
 
 ```rust
 use aros::{Context, Error};
@@ -39,6 +42,20 @@ fn accept_drops(context: &Context) -> Result<(), aros_workbench::Error> {
 }
 ```
 
+## Opening files and showing help
+
+`open_object` and `open_with` do what the user does on the desktop, and do not wait for a program they start. An AmigaGuide file with help texts opens in MultiView:
+
+```rust
+use aros_workbench::{Error, Workbench};
+
+fn help(workbench: &Workbench<'_>) -> Result<(), Error> {
+    workbench.open_with(b"SYS:Utilities/MultiView", b"PROGDIR:Example.guide")
+}
+```
+
+There is no function for help inside a window of your own, because `amigaguide.library` is not complete in AROS.
+
 ## Messages
 
 `AppPort::next` takes the message from the port, copies its paths and returns the message to Workbench at once, so the value you get owns everything and nothing is left to reply to. A path is the drawer and the name Workbench gave, joined by the DOS path rules; because Workbench gives a lock on the drawer, the volume is named by the lock, for example `RAM Disk:Work/notes.txt` for a file dropped from `RAM:Work`. A message carries at most 8 paths of 256 bytes; further ones are counted in `total_paths()` and not copied. Icon and menu messages arrive the same way with their own `kind()`; they need the user to open an icon or choose the item.
@@ -53,7 +70,7 @@ A registration borrows the port and, for a window or an icon, the window or disk
 
 ## Limits
 
-An icon or menu item text is at most 127 bytes, with no NUL byte. The crate wraps application windows, icons and menu items; the other application and Workbench calls (`WorkbenchControlA`, `OpenWorkbenchObjectA`, drop zones and so on) are not wrapped.
+An icon or menu item text is at most 127 bytes, with no NUL byte. The crate wraps application windows, icons and menu items; the other application and Workbench calls (`WorkbenchControlA`, drop zones and so on) are not wrapped.
 
 ## Tested on AROS
 

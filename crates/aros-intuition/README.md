@@ -8,7 +8,8 @@ and movement, refresh, resize) from the window's IDCMP port, and
 `Window::signal_mask` lets a program wait for them in `aros::wait_signals`
 together with other signal sources such as timers. `Window::rastport` lends the
 window's rastport to `aros-graphics` as a `RastPortRef` that cannot outlive the
-window.
+window. Menus, gadgets, requesters, pointers and screens of the program's own
+are covered as well.
 
 The crate is `no_std`, allocates nothing on the Rust heap and is the same on
 ABI-v1 and ABI-v11. The native bridge owns each window's title text and

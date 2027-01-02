@@ -33,6 +33,8 @@ export const collections = {
         'api/aros-commodities.md',
         'api/aros-audio.md',
         'api/aros-datatypes.md',
+        'api/aros-iff.md',
+        'api/aros-devices.md',
         'api/aros-sys.md',
         'api/aros-mui-sys.md',
         'api/aros-native-build.md',

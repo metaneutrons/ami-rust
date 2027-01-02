@@ -157,23 +157,24 @@ static int test_hit(uint32_t site) {return site==fault_site && ++fault_seen==fau
 /* Independent backend observer: records native acquisition/release effects,
    distinct from the product ownership registry and its statistics. */
 struct BackendRecord { uintptr_t value;size_t bytes;unsigned kind,count; };
-static struct BackendRecord backend[128];
+#define BACKEND_RECORDS 512
+static struct BackendRecord backend[BACKEND_RECORDS];
 static uint64_t backend_errors;
 static ULONG initial_signal_mask;
 static void backend_acquire(unsigned kind,uintptr_t value,size_t bytes) {
- for(size_t i=0;i<128;i++)if(backend[i].kind==kind&&backend[i].value==value){++backend[i].count;return;}
- for(size_t i=0;i<128;i++)if(!backend[i].count){backend[i]=(struct BackendRecord){value,bytes,kind,1};return;}
+ for(size_t i=0;i<BACKEND_RECORDS;i++)if(backend[i].kind==kind&&backend[i].value==value){++backend[i].count;return;}
+ for(size_t i=0;i<BACKEND_RECORDS;i++)if(!backend[i].count){backend[i]=(struct BackendRecord){value,bytes,kind,1};return;}
  ++backend_errors;
 }
 static int backend_release(unsigned kind,uintptr_t value,size_t bytes) {
- for(size_t i=0;i<128;i++)if(backend[i].count&&backend[i].kind==kind&&backend[i].value==value){
+ for(size_t i=0;i<BACKEND_RECORDS;i++)if(backend[i].count&&backend[i].kind==kind&&backend[i].value==value){
   if(kind==1&&backend[i].bytes!=bytes){++backend_errors;return 0;}
   if(!--backend[i].count)backend[i]=(struct BackendRecord){0};
   return 1;
  }
  ++backend_errors;return 0;
 }
-static uint64_t backend_live(void){uint64_t n=0;for(size_t i=0;i<128;i++)n+=backend[i].count;return n;}
+static uint64_t backend_live(void){uint64_t n=0;for(size_t i=0;i<BACKEND_RECORDS;i++)n+=backend[i].count;return n;}
 static TEST_NOINLINE APTR test_allocmem(IPTR n,ULONG flags) {APTR p=test_hit(1)?NULL:AllocMem(n,flags);if(p)backend_acquire(1,(uintptr_t)p,n);return p;}
 static TEST_NOINLINE void test_freemem(APTR p,IPTR n){if(backend_release(1,(uintptr_t)p,n))FreeMem(p,n);}
 static TEST_NOINLINE BPTR test_open(CONST_STRPTR name,LONG mode) {if(test_hit(2)){SetIoErr((SIPTR)UINT64_C(0x123456789));return BNULL;}BPTR f=Open(name,mode);if(f)backend_acquire(2,(uintptr_t)f,0);return f;}

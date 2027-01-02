@@ -374,7 +374,7 @@ pub mod cybergraphics {
     }
 }
 
-/// Raw calls through the DataTypes vector table: 5 functions, each an `unsafe` call
+/// Raw calls through the DataTypes vector table: 7 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod datatypes {
     use super::*;
@@ -494,6 +494,78 @@ pub mod datatypes {
         }
         result
     }
+
+    /// Raw `SaveDTObjectA` call through DataTypes vector 49 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn save_dt_object_a(
+        base: *mut Library,
+        o: *mut c_void,
+        win: *mut Window,
+        req: *mut c_void,
+        file: *mut c_char,
+        mode: u32,
+        saveicon: i16,
+        attrs: *mut TagItem,
+    ) -> u32 {
+        let function = unsafe { vector(base, 49) };
+        let result: u32;
+        let stack_arguments: [usize; 1] = [attrs as usize];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 16",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "call {function}",
+                "add rsp, 16",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") o as usize,
+                in("rsi") win as usize,
+                in("rdx") req as usize,
+                in("rcx") file as usize,
+                in("r8") mode as usize,
+                in("r9") saveicon as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `SetDTAttrsA` call through DataTypes vector 10 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_dt_attrs_a(
+        base: *mut Library,
+        o: *mut c_void,
+        win: *mut Window,
+        req: *mut c_void,
+        attrs: *mut TagItem,
+    ) -> u32 {
+        let function = unsafe { vector(base, 10) };
+        let result: u32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") o as usize,
+                in("rsi") win as usize,
+                in("rdx") req as usize,
+                in("rcx") attrs as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
 }
 
 /// Raw calls through the Diskfont vector table: 2 functions, each an `unsafe` call
@@ -551,7 +623,7 @@ pub mod diskfont {
     }
 }
 
-/// Raw calls through the Dos vector table: 13 functions, each an `unsafe` call
+/// Raw calls through the Dos vector table: 14 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod dos {
     use super::*;
@@ -843,6 +915,27 @@ pub mod dos {
             );
         }
         result as BOOL
+    }
+
+    /// Raw `ParentDir` call through Dos vector 35 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn parent_dir(base: *mut Library, lock: *mut c_void) -> *mut c_void {
+        let function = unsafe { vector(base, 35) };
+        let result: usize;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") lock as usize,
+                lateout("rax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as *mut c_void
     }
 }
 
@@ -1976,7 +2069,7 @@ pub mod graphics {
     }
 }
 
-/// Raw calls through the Icon vector table: 8 functions, each an `unsafe` call
+/// Raw calls through the Icon vector table: 11 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod icon {
     use super::*;
@@ -2159,6 +2252,105 @@ pub mod icon {
             );
         }
         result as *mut c_void
+    }
+
+    /// Raw `DrawIconStateA` call through Icon vector 27 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn draw_icon_state_a(
+        base: *mut Library,
+        rp: *mut c_void,
+        icon: *mut c_void,
+        label: *mut c_char,
+        left_edge: i32,
+        top_edge: i32,
+        state: u32,
+        tags: *mut TagItem,
+    ) {
+        let function = unsafe { vector(base, 27) };
+        let stack_arguments: [usize; 1] = [tags as usize];
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "sub rsp, 16",
+                "mov r11, [{stack} + 0]",
+                "mov [rsp + 0], r11",
+                "call {function}",
+                "add rsp, 16",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rp as usize,
+                in("rsi") icon as usize,
+                in("rdx") label as usize,
+                in("rcx") left_edge as usize,
+                in("r8") top_edge as usize,
+                in("r9") state as usize,
+                stack = in(reg) stack_arguments.as_ptr(),
+                out("r11") _,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `GetIconRectangleA` call through Icon vector 28 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn get_icon_rectangle_a(
+        base: *mut Library,
+        rp: *mut c_void,
+        icon: *mut c_void,
+        label: *mut c_char,
+        rectangle: *mut c_void,
+        tags: *mut TagItem,
+    ) -> i16 {
+        let function = unsafe { vector(base, 28) };
+        let result: i32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") rp as usize,
+                in("rsi") icon as usize,
+                in("rdx") label as usize,
+                in("rcx") rectangle as usize,
+                in("r8") tags as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as i16
+    }
+
+    /// Raw `LayoutIconA` call through Icon vector 32 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn layout_icon_a(
+        base: *mut Library,
+        icon: *mut c_void,
+        screen: *mut c_void,
+        tags: *mut TagItem,
+    ) -> i16 {
+        let function = unsafe { vector(base, 32) };
+        let result: i32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") icon as usize,
+                in("rsi") screen as usize,
+                in("rdx") tags as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as i16
     }
 }
 
@@ -2839,6 +3031,33 @@ pub mod locale {
     }
 }
 
+/// Raw calls through the LowLevel vector table: 1 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod lowlevel {
+    use super::*;
+
+    /// Raw `ReadJoyPort` call through LowLevel vector 5 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn read_joy_port(base: *mut Library, port: u32) -> u32 {
+        let function = unsafe { vector(base, 5) };
+        let result: u32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") port as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+}
+
 /// Raw calls through the Timer vector table: 3 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod timer {
@@ -2983,7 +3202,7 @@ pub mod utility {
     }
 }
 
-/// Raw calls through the Workbench vector table: 7 functions, each an `unsafe` call
+/// Raw calls through the Workbench vector table: 9 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod workbench {
     use super::*;
@@ -3200,5 +3419,59 @@ pub mod workbench {
             );
         }
         result as BOOL
+    }
+
+    /// Raw `OpenWorkbenchObjectA` call through Workbench vector 16 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn open_workbench_object_a(
+        base: *mut Library,
+        name: *mut c_char,
+        tags: *mut TagItem,
+    ) -> i16 {
+        let function = unsafe { vector(base, 16) };
+        let result: i32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") name as usize,
+                in("rsi") tags as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as i16
+    }
+
+    /// Raw `UpdateWorkbenchObjectA` call through Workbench vector 25 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn update_workbench_object_a(
+        base: *mut Library,
+        name: *mut c_char,
+        kind: i32,
+        tags: *mut TagItem,
+    ) -> i16 {
+        let function = unsafe { vector(base, 25) };
+        let result: i32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") name as usize,
+                in("rsi") kind as usize,
+                in("rdx") tags as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as i16
     }
 }

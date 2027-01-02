@@ -5,6 +5,7 @@
 #include <exec/ports.h>
 #include <exec/tasks.h>
 #include <exec/io.h>
+#include <exec/interrupts.h>
 #include <devices/timer.h>
 #include <dos/var.h>
 #include <graphics/gfx.h>
@@ -63,6 +64,8 @@
 #define KIND_MATCH 24UL
 #define KIND_OWN_SCREEN 25UL
 #define KIND_PEN 26UL
+#define KIND_MIDI 27UL
+#define KIND_CAPTURE 28UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -71,6 +74,7 @@
 #define IO_KIND_STANDARD 0
 #define IO_KIND_TIMER 1
 #define IO_KIND_CLIP 2
+#define IO_KIND_SERIAL 3
 #define IO_IDLE 0
 #define IO_PENDING 1
 #define IO_MAX_DATA 65536
@@ -151,7 +155,7 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches,ownscreens,pens;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches,ownscreens,pens,midis,captures;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -1641,7 +1645,22 @@ int sdk_message_reply(uint64_t key,uint64_t message_token,SdkError *e) {
  msg->queued=1;msg->state=3;msg->queued_port=msg->reply_port;ReplyMsg(&msg->native);return 0;
 }
 
-#define IO_OPEN_SIZE (sizeof(struct IOStdReq)>sizeof(struct timerequest)?sizeof(struct IOStdReq):sizeof(struct timerequest))
+/* The request of serial.device. The pinned ABI-v11 C SDK has no header for it, so it is declared here;
+   on ABI-v1 it is checked against the SDK header. */
+struct AmiSerialReq {
+ struct IOStdReq standard;ULONG control,buffer,extended,baud,break_time,terminators[2];
+ UBYTE read_bits,write_bits,stop_bits,flags;UWORD status;
+};
+#ifndef AMI_RUST_ABI11
+#include <devices/serial.h>
+_Static_assert(sizeof(struct AmiSerialReq)==sizeof(struct IOExtSer),"serial size");
+_Static_assert(offsetof(struct AmiSerialReq,baud)==offsetof(struct IOExtSer,io_Baud),"serial rate");
+_Static_assert(offsetof(struct AmiSerialReq,flags)==offsetof(struct IOExtSer,io_SerFlags),"serial flags");
+_Static_assert(offsetof(struct AmiSerialReq,status)==offsetof(struct IOExtSer,io_Status),"serial status");
+#endif
+/* Some devices want their own, longer request already when they are opened. This is the longest one. */
+#define IO_OPEN_SIZE sizeof(struct AmiSerialReq)
+_Static_assert(IO_OPEN_SIZE>=sizeof(struct timerequest),"open request");
 static struct DeviceSlot *device_find(uint64_t token) {return (struct DeviceSlot *)record_find(&devices,token,KIND_DEVICE);}
 static struct IoSlot *io_find(uint64_t token) {return (struct IoSlot *)record_find(&requests,token,KIND_REQUEST);}
 static void *io_alloc(size_t size) {return AllocMem(size,MEMF_PUBLIC|MEMF_CLEAR);}
@@ -1700,6 +1719,7 @@ static size_t io_request_size(int32_t kind) {
   case IO_KIND_STANDARD:return sizeof(struct IOStdReq);
   case IO_KIND_TIMER:return sizeof(struct timerequest);
   case IO_KIND_CLIP:return sizeof(struct AmiClipReq);
+  case IO_KIND_SERIAL:return sizeof(struct AmiSerialReq);
   default:return 0;
  }
 }
@@ -1788,6 +1808,22 @@ int sdk_io_clip_id(uint64_t key,uint64_t token,int32_t *id,SdkError *e) {
  struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || slot->kind!=IO_KIND_CLIP)return refuse(e,5,0);
  if(!id)return refuse(e,2,0);
  *id=((struct AmiClipReq *)slot->request)->clip_id;return 0;
+}
+/* The settings that the command SDCMD_SETPARAMS sends. */
+int sdk_io_serial_set(uint64_t key,uint64_t token,const SdkSerial *set,SdkError *e) {
+ if(own(key,e))return -1;
+ struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || slot->kind!=IO_KIND_SERIAL)return refuse(e,5,0);
+ if(!set)return refuse(e,2,0);
+ struct AmiSerialReq *request=(struct AmiSerialReq *)slot->request;
+ request->control=0x11130000UL;request->buffer=set->buffer;request->extended=0;request->baud=set->baud;request->break_time=set->break_time;
+ request->read_bits=request->write_bits=set->data_bits;request->stop_bits=set->stop_bits;request->flags=set->flags;return 0;
+}
+/* The status that SDCMD_QUERY left in the request. */
+int sdk_io_serial_status(uint64_t key,uint64_t token,uint32_t *status,SdkError *e) {
+ if(own(key,e))return -1;
+ struct IoSlot *slot=io_find(token);if(!slot || slot->state!=IO_IDLE || slot->kind!=IO_KIND_SERIAL)return refuse(e,5,0);
+ if(!status)return refuse(e,2,0);
+ *status=((struct AmiSerialReq *)slot->request)->status;return 0;
 }
 int sdk_io_do(uint64_t key,uint64_t token,int32_t *device_error,SdkError *e) {
  if(own(key,e))return -1;
@@ -2998,6 +3034,170 @@ int sdk_audio_close(uint64_t key,uint64_t token,SdkError *e) {
  audio_release(slot);return 0;
 }
 
+/* Recording from ahi.device. The device has no queue of reads: two that wait both get the same sound. So a
+   software interrupt takes each finished read and sends the next one at once, and the program empties the
+   parts later. Without a free part the sound goes to one more part that nobody reads, and is counted.
+
+   A read ends within a buffer of the device, and the next one has to start there. The device returns the
+   place in io_Offset, but on 64-bit systems it counts the last frames with 8 in place of 4 bytes. The first
+   read shows which size it uses; from that the place is known.
+
+   The device stops to record when it finds no reader twice in a row, which short reads cause all the time.
+   So one more read waits. At 10 frames a second it takes almost nothing out of each buffer and lasts. */
+/* At least four parts and a fifth of a second: the device gives a whole buffer of its own at once. */
+#define CAPTURE_PARTS(frequency,frames) ((frequency)/5/(frames)<4?4:(frequency)/5/(frames)+1)
+#define CAPTURE_IDLE 2
+/* The trial read must end within one buffer of the device: about a millisecond. */
+#define CAPTURE_TRIAL(frequency) ((frequency)/1000)
+#define AHI_M8S 0
+#define AHI_M16S 1
+#define AHI_S16S 3
+struct CaptureSlot {
+ uint64_t token;struct MsgPort port;struct Interrupt interrupt;struct Task *task;BYTE bit;
+ struct AmiAhiRequest *open,*requests[3];uint8_t *data;
+ size_t bytes,frame,skip,offset;uint32_t frequency,start,length;unsigned parts,turn,unit,target,first,full;
+ int running,idling,stop;int32_t error;uint64_t lost;int8_t idle[64];
+};
+static struct CaptureSlot *capture_find(uint64_t token) {return (struct CaptureSlot *)record_find(&captures,token,KIND_CAPTURE);}
+/* Called with interrupts off, or in the software interrupt. The two requests are used in turn, because the
+   device still looks at one that it has just returned. */
+static void capture_send(struct CaptureSlot *slot) {
+ struct AmiAhiRequest *request=slot->requests[slot->turn];struct IOStdReq *standard=&request->standard;
+ size_t length=slot->bytes;
+ slot->target=slot->skip || slot->full==slot->parts?slot->parts:(slot->first+slot->full)%slot->parts;
+ if(!slot->unit)length=CAPTURE_TRIAL(slot->frequency)*slot->frame;
+ if(slot->skip && length>slot->skip)length=slot->skip;
+ slot->length=(uint32_t)(length/slot->frame);
+ standard->io_Command=CMD_READ;standard->io_Flags=0;standard->io_Error=0;standard->io_Actual=0;
+ standard->io_Data=slot->data+slot->target*slot->bytes;standard->io_Length=(ULONG)length;standard->io_Offset=slot->start;
+ request->type=slot->frame==4?AHI_S16S:AHI_M16S;request->frequency=slot->frequency;request->link=NULL;
+ slot->running=1;SendIO((struct IORequest *)request);
+}
+static void capture_idle(struct CaptureSlot *slot) {
+ struct AmiAhiRequest *request=slot->requests[CAPTURE_IDLE];struct IOStdReq *standard=&request->standard;
+ standard->io_Command=CMD_READ;standard->io_Flags=0;standard->io_Error=0;standard->io_Actual=0;
+ standard->io_Data=slot->idle;standard->io_Length=sizeof(slot->idle);standard->io_Offset=0;
+ request->type=AHI_M8S;request->frequency=10;request->link=NULL;
+ slot->idling=1;SendIO((struct IORequest *)request);
+}
+/* Where in its buffer the device stopped. It leaves the ratio of the frequencies in the request. */
+static void capture_place(struct CaptureSlot *slot,const struct AmiAhiRequest *request) {
+ uint32_t end=(uint32_t)request->standard.io_Offset;
+ uint32_t taken=(uint32_t)(((uint64_t)slot->length*request->frequency)>>16);
+ if(!slot->unit)slot->unit=taken && end>=taken*8?8:4;
+ slot->start=end==slot->start+taken*slot->unit?slot->start+taken*4:end/slot->unit*4;
+}
+AROS_INTH1(capture_done,struct CaptureSlot *,slot) {
+ AROS_INTFUNC_INIT
+ struct AmiAhiRequest *request;
+ while((request=(struct AmiAhiRequest *)GetMsg(&slot->port))){
+  if(request==slot->requests[CAPTURE_IDLE]){
+   slot->idling=0;
+   if(!slot->stop && !request->standard.io_Error && !slot->error)capture_idle(slot);
+   continue;
+  }
+  slot->running=0;
+  if(slot->stop || request->standard.io_Error){
+   if(!slot->stop && !slot->error)slot->error=(int32_t)(BYTE)request->standard.io_Error;
+   Signal(slot->task,1UL<<slot->bit);continue;
+  }
+  capture_place(slot,request);
+  if(slot->target<slot->parts){++slot->full;Signal(slot->task,1UL<<slot->bit);}
+  else if(slot->skip)slot->skip-=slot->length*slot->frame;
+  else slot->lost+=slot->length;
+  slot->turn^=1;capture_send(slot);
+ }
+ return 0;
+ AROS_INTFUNC_EXIT
+}
+/* What the device recorded last may be old. It gives that out first, so the first tenth of a second is
+   not used. */
+static void capture_start(struct CaptureSlot *slot) {
+ slot->stop=0;slot->error=0;slot->unit=0;slot->start=0;slot->skip=(size_t)(slot->frequency/10)*slot->frame;
+ Disable();capture_send(slot);if(!slot->idling)capture_idle(slot);Enable();
+}
+static void capture_stop(struct CaptureSlot *slot) {
+ Disable();slot->stop=1;Enable();
+ while(*(volatile int *)&slot->running){
+  AbortIO((struct IORequest *)slot->requests[slot->turn]);
+  if(*(volatile int *)&slot->running)Delay(1);
+ }
+ while(*(volatile int *)&slot->idling){
+  AbortIO((struct IORequest *)slot->requests[CAPTURE_IDLE]);
+  if(*(volatile int *)&slot->idling)Delay(1);
+ }
+}
+static void capture_free(struct CaptureSlot *slot) {
+ if(slot->data)FreeMem(slot->data,(slot->parts+1)*slot->bytes);
+ for(size_t i=0;i<3;i++)if(slot->requests[i])FreeMem(slot->requests[i],sizeof(*slot->requests[i]));
+ if(slot->open)FreeMem(slot->open,sizeof(*slot->open));
+ if(slot->bit>=0){SetSignal(0,1UL<<slot->bit);FreeSignal(slot->bit);}
+ record_release(&captures,slot,sizeof(*slot));
+}
+static void capture_release(struct CaptureSlot *slot) {
+ capture_stop(slot);CloseDevice((struct IORequest *)slot->open);capture_free(slot);--object_count;
+}
+uint64_t sdk_capture_open(uint64_t key,uint32_t unit,uint32_t frequency,uint32_t channels,size_t frames,SdkError *e) {
+ if(own(key,e))return 0;
+ size_t frame=channels*2;
+ if(channels<1 || channels>2 || frames<256 || frames>IO_MAX_DATA/frame || frequency<1000 || frequency>192000){refuse(e,2,0);return 0;}
+ struct CaptureSlot *slot=(struct CaptureSlot *)record_new(&captures,KIND_CAPTURE,sizeof(*slot),e);if(!slot)return 0;
+ slot->bytes=frames*frame;slot->parts=(unsigned)CAPTURE_PARTS(frequency,frames);slot->frame=frame;slot->frequency=frequency;slot->task=FindTask(NULL);slot->bit=AllocSignal(-1);
+ slot->open=(struct AmiAhiRequest *)io_alloc(sizeof(*slot->open));
+ int good=slot->bit>=0 && slot->open;
+ for(size_t i=0;i<3 && good;i++)good=(slot->requests[i]=(struct AmiAhiRequest *)io_alloc(sizeof(*slot->open)))!=NULL;
+ if(good)good=(slot->data=(uint8_t *)io_alloc((slot->parts+1)*slot->bytes))!=NULL;
+ if(!good){capture_free(slot);refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ slot->interrupt.is_Node.ln_Type=NT_INTERRUPT;slot->interrupt.is_Node.ln_Name=(char *)"ami-rust capture";
+ slot->interrupt.is_Data=slot;slot->interrupt.is_Code=(VOID_FUNC)(uintptr_t)capture_done;
+ slot->port.mp_Node.ln_Type=NT_MSGPORT;slot->port.mp_Flags=PA_SOFTINT;slot->port.mp_SigTask=&slot->interrupt;NEWLIST(&slot->port.mp_MsgList);
+ struct IORequest *open=(struct IORequest *)slot->open;
+ open->io_Message.mn_Node.ln_Type=NT_REPLYMSG;open->io_Message.mn_ReplyPort=&slot->port;open->io_Message.mn_Length=sizeof(*slot->open);
+ slot->open->version=AHI_REQUEST_VERSION;
+ BYTE error=OpenDevice((CONST_STRPTR)"ahi.device",unit,open,0);
+ if(error){capture_free(slot);refuse(e,1,error);return 0;}
+ for(size_t i=0;i<3;i++)CopyMem(slot->open,slot->requests[i],sizeof(*slot->open));
+ ++object_count;capture_start(slot);return slot->token;
+}
+uint32_t sdk_capture_mask(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct CaptureSlot *slot=capture_find(token);return slot?1UL<<slot->bit:0;
+}
+/* Takes recorded bytes, as many as there are and fit, and returns their number. If there are none and the
+   device has stopped, device_error is its error, and the next call starts the device again. */
+int64_t sdk_capture_read(uint64_t key,uint64_t token,void *out,size_t size,int32_t *device_error,SdkError *e) {
+ if(own(key,e))return -1;
+ struct CaptureSlot *slot=capture_find(token);if(!slot)return refuse(e,5,0);
+ if(!device_error || (size && !out) || size%slot->frame)return refuse(e,2,0);
+ size_t done=0;*device_error=0;
+ while(done<size && *(volatile unsigned *)&slot->full){
+  size_t length=slot->bytes-slot->offset;if(length>size-done)length=size-done;
+  memcpy((uint8_t *)out+done,slot->data+slot->first*slot->bytes+slot->offset,length);done+=length;slot->offset+=length;
+  if(slot->offset==slot->bytes){Disable();slot->offset=0;slot->first=(slot->first+1)%slot->parts;--slot->full;Enable();}
+ }
+ if(!done && !*(volatile int *)&slot->running){
+  if(slot->error){*device_error=slot->error;slot->error=0;}else capture_start(slot);
+ }
+ return (int64_t)done;
+}
+/* Returns how many frames were lost since the last call because no part was free. */
+uint64_t sdk_capture_lost(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct CaptureSlot *slot=capture_find(token);if(!slot)return 0;
+ Disable();uint64_t lost=slot->lost;slot->lost=0;Enable();return lost;
+}
+/* Forgets what has been recorded. The part that the device fills now stays the next one. */
+int sdk_capture_clear(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct CaptureSlot *slot=capture_find(token);if(!slot)return refuse(e,5,0);
+ Disable();slot->first=(slot->first+slot->full)%slot->parts;slot->full=0;slot->offset=0;slot->lost=0;Enable();return 0;
+}
+int sdk_capture_close(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct CaptureSlot *slot=capture_find(token);if(!slot)return refuse(e,5,0);
+ capture_release(slot);return 0;
+}
+
 /* A library call with up to six register arguments and a result. */
 static void *lib_call(void *base,unsigned vector,unsigned count,const IPTR *a) {
  void *function=((void **)base)[-(long)vector];
@@ -3030,6 +3230,116 @@ static void *lib_call(void *base,unsigned vector,unsigned count,const IPTR *a) {
 #endif
 }
 #define CALL(base,vector,...) lib_call(base,vector,sizeof((IPTR[]){__VA_ARGS__})/sizeof(IPTR),(IPTR[]){__VA_ARGS__})
+
+/* camd.library. A port of the program is one MidiNode with at most one link that receives and one that
+   sends. The library keeps a pointer to the name of the node. */
+#define CAMD_LOCK_VECTOR 5
+#define CAMD_UNLOCK_VECTOR 6
+#define CAMD_CREATE_MIDI_VECTOR 7
+#define CAMD_DELETE_MIDI_VECTOR 8
+#define CAMD_ADD_LINK_VECTOR 14
+#define CAMD_REMOVE_LINK_VECTOR 15
+#define CAMD_NEXT_CLUSTER_VECTOR 21
+#define CAMD_PUT_MIDI_VECTOR 23
+#define CAMD_GET_MIDI_VECTOR 24
+#define CAMD_PUT_SYSEX_VECTOR 26
+#define CAMD_GET_SYSEX_VECTOR 27
+#define CAMD_TAG_BASE (TAG_USER+65)
+#define CAMD_MIDI_NAME (CAMD_TAG_BASE+0)
+#define CAMD_MIDI_RECV_SIGNAL (CAMD_TAG_BASE+4)
+#define CAMD_MIDI_MSG_QUEUE (CAMD_TAG_BASE+6)
+#define CAMD_MIDI_SYSEX_SIZE (CAMD_TAG_BASE+7)
+#define CAMD_LINK_LOCATION (CAMD_TAG_BASE+0)
+struct MidiSlot { uint64_t token;void *base,*node,*links[2];BYTE bit;ULONG sysex;char name[64]; };
+static struct MidiSlot *midi_find(uint64_t token) {return (struct MidiSlot *)record_find(&midis,token,KIND_MIDI);}
+static int midi_text(char *out,const uint8_t *text,size_t length) {
+ if(!text || !length || length>63)return 0;
+ for(size_t i=0;i<length;i++)if(!text[i])return 0;
+ CopyMem((APTR)text,out,length);out[length]=0;return 1;
+}
+static void midi_release(struct MidiSlot *slot) {
+ void *base=slot->base,*node=slot->node;
+ for(int i=0;i<2;i++)if(slot->links[i]){void *link=slot->links[i];slot->links[i]=NULL;CALL(base,CAMD_REMOVE_LINK_VECTOR,(IPTR)link);}
+ slot->node=NULL;if(node)CALL(base,CAMD_DELETE_MIDI_VECTOR,(IPTR)node);
+ if(slot->bit>=0){SetSignal(0,1UL<<slot->bit);FreeSignal(slot->bit);}
+ record_release(&midis,slot,sizeof(*slot));--object_count;library_let(base);
+}
+uint64_t sdk_midi_new(uint64_t key,void *base,const uint8_t *name,size_t length,uint32_t messages,uint32_t sysex,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!base || !messages || messages>65535 || !sysex || sysex>1048576){refuse(e,2,0);return 0;}
+ struct MidiSlot *slot=(struct MidiSlot *)record_new(&midis,KIND_MIDI,sizeof(*slot),e);if(!slot)return 0;
+ slot->bit=-1;
+ if(!midi_text(slot->name,name,length)){record_release(&midis,slot,sizeof(*slot));refuse(e,2,0);return 0;}
+ slot->base=library_hold(base);
+ if(!slot->base){record_release(&midis,slot,sizeof(*slot));refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ ++object_count;slot->bit=AllocSignal(-1);slot->sysex=sysex;
+ struct TagItem tags[]={{CAMD_MIDI_NAME,(IPTR)slot->name},{CAMD_MIDI_RECV_SIGNAL,(IPTR)slot->bit},{CAMD_MIDI_MSG_QUEUE,messages},{CAMD_MIDI_SYSEX_SIZE,sysex},{TAG_DONE,0}};
+ if(slot->bit>=0)slot->node=CALL(slot->base,CAMD_CREATE_MIDI_VECTOR,(IPTR)tags);
+ if(!slot->node){midi_release(slot);refuse(e,1,ERROR_NO_FREE_STORE);return 0;}
+ return slot->token;
+}
+/* Connects the port with a cluster, in place of the one before; no name only disconnects it. */
+int sdk_midi_link(uint64_t key,uint64_t token,int32_t sends,const uint8_t *cluster,size_t length,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MidiSlot *slot=midi_find(token);if(!slot)return refuse(e,5,0);
+ char name[64];int which=sends?1:0;
+ if(length && !midi_text(name,cluster,length))return refuse(e,2,0);
+ if(slot->links[which]){void *link=slot->links[which];slot->links[which]=NULL;CALL(slot->base,CAMD_REMOVE_LINK_VECTOR,(IPTR)link);}
+ if(!length)return 0;
+ struct TagItem tags[]={{CAMD_LINK_LOCATION,(IPTR)name},{TAG_DONE,0}};
+ slot->links[which]=CALL(slot->base,CAMD_ADD_LINK_VECTOR,(IPTR)slot->node,(IPTR)which,(IPTR)tags);
+ return slot->links[which]?0:refuse(e,1,ERROR_NO_FREE_STORE);
+}
+uint32_t sdk_midi_mask(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return 0;
+ struct MidiSlot *slot=midi_find(token);return slot?1UL<<slot->bit:0;
+}
+/* Returns 1 with the next message, its first byte on top, or 0. */
+int sdk_midi_next(uint64_t key,uint64_t token,uint32_t *message,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MidiSlot *slot=midi_find(token);if(!slot)return refuse(e,5,0);
+ if(!message)return refuse(e,2,0);
+ ULONG got[2]={0,0};
+ if(!(BOOL)(IPTR)CALL(slot->base,CAMD_GET_MIDI_VECTOR,(IPTR)slot->node,(IPTR)got))return 0;
+ *message=got[0];return 1;
+}
+int sdk_midi_send(uint64_t key,uint64_t token,uint32_t message,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MidiSlot *slot=midi_find(token);if(!slot || !slot->links[1])return refuse(e,5,0);
+ uint32_t status=message>>24;
+ if(status<0x80 || status==0xf0 || status==0xf7)return refuse(e,2,0);
+ CALL(slot->base,CAMD_PUT_MIDI_VECTOR,(IPTR)slot->links[1],message);return 0;
+}
+/* The library reads up to the closing byte. */
+int sdk_midi_sysex_send(uint64_t key,uint64_t token,const uint8_t *data,size_t length,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MidiSlot *slot=midi_find(token);if(!slot || !slot->links[1])return refuse(e,5,0);
+ if(!data || length<2 || data[0]!=0xf0 || data[length-1]!=0xf7)return refuse(e,2,0);
+ for(size_t i=1;i<length-1;i++)if(data[i]&0x80)return refuse(e,2,0);
+ CALL(slot->base,CAMD_PUT_SYSEX_VECTOR,(IPTR)slot->links[1],(IPTR)data);return 0;
+}
+/* After a message with the status 0xf0: its bytes. */
+int64_t sdk_midi_sysex_read(uint64_t key,uint64_t token,uint8_t *out,size_t size,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MidiSlot *slot=midi_find(token);if(!slot)return refuse(e,5,0);
+ if(!out || !size)return refuse(e,2,0);
+ if(size>slot->sysex)size=slot->sysex;
+ return (int64_t)(ULONG)(IPTR)CALL(slot->base,CAMD_GET_SYSEX_VECTOR,(IPTR)slot->node,(IPTR)out,(ULONG)size);
+}
+int sdk_midi_drop(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct MidiSlot *slot=midi_find(token);if(!slot)return refuse(e,5,0);
+ midi_release(slot);return 0;
+}
+/* Copies the name of a cluster and returns its full length, or -1 after the last one. */
+int64_t sdk_midi_cluster(uint64_t key,void *base,size_t index,uint8_t *out,size_t size) {
+ if(own(key,NULL) || !base)return -1;
+ int64_t length=-1;void *lock=CALL(base,CAMD_LOCK_VECTOR,0);
+ struct Node *cluster=(struct Node *)CALL(base,CAMD_NEXT_CLUSTER_VECTOR,0);
+ while(cluster && index--)cluster=(struct Node *)CALL(base,CAMD_NEXT_CLUSTER_VECTOR,(IPTR)cluster);
+ if(cluster){length=0;for(const char *c=cluster->ln_Name;c && *c;c++,length++)if((size_t)length<size)out[length]=(uint8_t)*c;}
+ CALL(base,CAMD_UNLOCK_VECTOR,(IPTR)lock);return length;
+}
 
 /* Intuition windows and public screens. Window structure access and message
    decoding stay here, where the SDK headers of the selected ABI are in scope. */
@@ -4100,10 +4410,12 @@ static int cleanup_remaining(void) {
  for(size_t i=0;i<matches.capacity;i++){struct MatchSlot *slot=(struct MatchSlot *)matches.items[i];if(slot)match_release(slot);}
  cwd_restore();
  for(size_t i=0;i<watches.capacity;i++){struct WatchSlot *slot=(struct WatchSlot *)watches.items[i];if(slot)watch_release(slot);}
+ for(size_t i=0;i<captures.capacity;i++){struct CaptureSlot *slot=(struct CaptureSlot *)captures.items[i];if(slot)capture_release(slot);}
  for(size_t i=0;i<audios.capacity;i++){struct AudioSlot *slot=(struct AudioSlot *)audios.items[i];if(slot)audio_release(slot);}
  for(size_t i=0;i<brokers.capacity;i++){struct BrokerSlot *slot=(struct BrokerSlot *)brokers.items[i];if(slot)broker_release(slot);}
  for(size_t i=0;i<rexxhosts.capacity;i++){struct RexxHostSlot *slot=(struct RexxHostSlot *)rexxhosts.items[i];if(slot)rexx_host_release(slot);}
  for(size_t i=0;i<rexxcalls.capacity;i++){struct RexxCallSlot *slot=(struct RexxCallSlot *)rexxcalls.items[i];if(slot)rexx_call_release(slot);}
+ for(size_t i=0;i<midis.capacity;i++){struct MidiSlot *slot=(struct MidiSlot *)midis.items[i];if(slot)midi_release(slot);}
  for(size_t i=0;i<objects.capacity;i++){struct ObjectSlot *slot=(struct ObjectSlot *)objects.items[i];if(slot)object_free_registered(slot);}
  for(size_t i=0;i<wbobjects.capacity;i++){struct WbObjectSlot *slot=(struct WbObjectSlot *)wbobjects.items[i];if(slot)wbobject_remove(slot);}
  for(size_t i=0;i<wbports.capacity;i++){struct WbPortSlot *slot=(struct WbPortSlot *)wbports.items[i];if(slot)wbport_release(slot);}
@@ -4129,7 +4441,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};ownscreens=(struct Registry){0};pens=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  captures=(struct Registry){0};rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};ownscreens=(struct Registry){0};pens=(struct Registry){0};midis=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING

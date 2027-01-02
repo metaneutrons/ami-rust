@@ -58,6 +58,8 @@ const crates = [
   { directory: 'crates/aros-commodities/src', error: 'aros_commodities::Error' },
   { directory: 'crates/aros-audio/src', error: 'aros_audio::Error' },
   { directory: 'crates/aros-datatypes/src', error: 'aros_datatypes::Error' },
+  { directory: 'crates/aros-iff/src', error: 'aros_iff::Error' },
+  { directory: 'crates/aros-devices/src', error: 'aros_devices::Error' },
 ];
 
 const sourceFiles = (directory) => readdirSync(directory, { withFileTypes: true })
@@ -94,7 +96,7 @@ for (const { directory, error } of crates) {
   }
 }
 
-const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md', 'docs/api/aros-cybergraphics.md', 'docs/api/aros-font.md', 'docs/api/aros-rexx.md', 'docs/api/aros-commodities.md', 'docs/api/aros-audio.md', 'docs/api/aros-datatypes.md'];
+const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md', 'docs/api/aros-cybergraphics.md', 'docs/api/aros-font.md', 'docs/api/aros-rexx.md', 'docs/api/aros-commodities.md', 'docs/api/aros-audio.md', 'docs/api/aros-datatypes.md', 'docs/api/aros-iff.md', 'docs/api/aros-devices.md'];
 const withAttributes = (code) => (code.includes('#![no_main]') ? code : `#![no_main]\n#![no_std]\n${code}`);
 const programs = sourcePrograms.map(({ label, code }) => ({ label, code: withAttributes(code) }));
 let buildScript = null;
@@ -141,6 +143,8 @@ aros-rexx = { path = "${repository}/crates/aros-rexx" }
 aros-commodities = { path = "${repository}/crates/aros-commodities" }
 aros-audio = { path = "${repository}/crates/aros-audio" }
 aros-datatypes = { path = "${repository}/crates/aros-datatypes" }
+aros-iff = { path = "${repository}/crates/aros-iff" }
+aros-devices = { path = "${repository}/crates/aros-devices" }
 
 [build-dependencies]
 aros-native-build = { path = "${repository}/tooling/crates/aros-native-build" }
