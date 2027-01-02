@@ -1836,6 +1836,29 @@
           }
         ]
       }
+    },
+    {
+      "path": "tests/ndk",
+      "run": {
+        "stack": 131072,
+        "modes": [
+          {
+            "name": "calls",
+            "before": [
+              "Wait 5"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT exec: ok",
+              "RESULT dos: ok",
+              "RESULT utility: ok",
+              "RESULT graphics: ok",
+              "RESULT intuition: ok",
+              "RESULT others: ok"
+            ]
+          }
+        ]
+      }
     }
   ],
   "in_development": [],

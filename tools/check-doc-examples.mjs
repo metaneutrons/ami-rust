@@ -96,7 +96,7 @@ for (const { directory, error } of crates) {
   }
 }
 
-const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md', 'docs/api/aros-cybergraphics.md', 'docs/api/aros-font.md', 'docs/api/aros-rexx.md', 'docs/api/aros-commodities.md', 'docs/api/aros-audio.md', 'docs/api/aros-datatypes.md', 'docs/api/aros-iff.md', 'docs/api/aros-devices.md'];
+const guides = ['docs/consumer-guide.md', 'docs/std.md', 'docs/api.md', 'docs/api/aros.md', 'docs/api/aros-mui.md', 'docs/api/aros-timer.md', 'docs/api/aros-graphics.md', 'docs/api/aros-intuition.md', 'docs/api/aros-asl.md', 'docs/api/aros-locale.md', 'docs/api/aros-icon.md', 'docs/api/aros-workbench.md', 'docs/api/aros-clipboard.md', 'docs/api/aros-cybergraphics.md', 'docs/api/aros-font.md', 'docs/api/aros-rexx.md', 'docs/api/aros-commodities.md', 'docs/api/aros-audio.md', 'docs/api/aros-datatypes.md', 'docs/api/aros-iff.md', 'docs/api/aros-devices.md', 'docs/api/aros-sys.md'];
 const withAttributes = (code) => (code.includes('#![no_main]') ? code : `#![no_main]\n#![no_std]\n${code}`);
 const programs = sourcePrograms.map(({ label, code }) => ({ label, code: withAttributes(code) }));
 let buildScript = null;
@@ -128,6 +128,7 @@ publish = false
 
 [dependencies]
 aros = { path = "${repository}/crates/aros", features = ["alloc"] }
+aros-sys = { path = "${repository}/crates/aros-sys", features = ["ndk"] }
 aros-mui = { path = "${repository}/crates/aros-mui" }
 aros-timer = { path = "${repository}/crates/aros-timer" }
 aros-graphics = { path = "${repository}/crates/aros-graphics" }

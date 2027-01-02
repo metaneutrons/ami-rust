@@ -53,6 +53,15 @@ test('counter-probe: a source that allows the lint is refused', () => {
   }
 });
 
+test('only the generated C names may allow the lint', () => {
+  const attribute = '#![allow(missing_docs)]\n';
+  const manifest = { crates: { 'aros-sys': crate('aros-sys') } };
+  const generated = tree({ ...manifest, sources: { 'crates/aros-sys/src/ndk/mod.rs': attribute } });
+  assert.deepEqual(check(generated).filter((problem) => problem.includes('weakens')), []);
+  const other = tree({ ...manifest, sources: { 'crates/aros-sys/src/lib.rs': attribute } });
+  assert.match(check(other).join('\n'), /aros-sys\/src\/lib.rs: weakens the missing_docs lint/);
+});
+
 test('a crate of the tooling workspace sets the lint in its own manifest', () => {
   const own = '[lints.rust]\nmissing_docs = "deny"\n';
   const root = tree({ tooling: { tool: crate('tool', { lints: own }) }, sources: { 'tooling/crates/tool/src/lib.rs': '' } });

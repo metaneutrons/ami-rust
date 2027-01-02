@@ -11,9 +11,10 @@ Most programs should not use it. [`aros`](/api/aros/) and the crates built on it
 
 | Part | What it is |
 | --- | --- |
-| Library modules | `asl`, `dos`, `exec`, `graphics`, `icon`, `intuition`, `locale`, `timer`, `utility` and `workbench`: 100 raw library calls in all, one function per vector (3, 13, 12, 27, 8, 17, 7, 3, 3 and 7). They are generated from the pinned SDK headers and are the same set on both ABIs. |
+| Library modules | `asl`, `dos`, `exec`, `graphics`, `intuition` and others: the library calls that the safe crates use, one function per vector. They are generated from the pinned SDK headers and are the same set on both ABIs. |
+| `ndk` | The whole C interface of AROS under its C names, with the Cargo feature `ndk` (since 0.7.0). See [below](#the-whole-c-interface). |
 | Records | The AROS structures the safe crates read: `Node`, `List`, `Library`, `Message`, `MsgPort`, `FileInfoBlock`, `IoRequest`, the timer types, and the BOOPSI `Hook` and `IClass`. |
-| Native bridge | 118 `sdk_*` functions, the Rust declarations of the C bridge that starts the program, owns its resources and calls AROS on behalf of the safe crates. |
+| Native bridge | The `sdk_*` functions, the Rust declarations of the C bridge that starts the program, owns its resources and calls AROS on behalf of the safe crates. |
 | Tags and codes | The window (`wa`), IDCMP (`idcmp`), file requester (`aslfr`) and catalog (`oc`) tags, and the Workbench types (`wb`) that the safe crates use. |
 | Layout oracles | `layout_values` and the `*_layout_values` functions: the sizes and offsets that the Rust declarations assume, in the order of the tables that the C bridge reports from the real headers. The qualification compares them value by value. |
 
@@ -23,6 +24,45 @@ Every public item has documentation. The site's generated reference covers the s
 RUSTDOCFLAGS="-Zunstable-options" cargo +"$toolchain" doc -p aros-sys \
   --no-deps --target x86_64-unknown-aros-abi11 --open
 ```
+
+## The whole C interface
+
+The feature `ndk` adds a module with everything that the AROS headers declare for 42 libraries, devices and resources: about 1470 functions, 750 structures and 9000 constants. The names are those of C, so that C code and the AROS documentation can be followed line by line.
+
+```toml
+[dependencies]
+aros = { version = "=0.6.0", registry = "metaneutrons" }
+aros-sys = { version = "=0.6.0", registry = "metaneutrons", features = ["ndk"] }
+```
+
+Structures and constants are in `aros_sys::ndk`, and the functions in a module for each library. A function takes the library base as its first argument:
+
+```rust
+use aros::{BytePath, Context, Library};
+use aros_sys::ndk::{self, ClockData, utility};
+
+fn year(context: &Context, seconds: u32) -> Option<u16> {
+    let name = BytePath::new(b"utility.library").ok()?;
+    let library = Library::open(context, &name, 36).ok()?;
+    let mut clock: ClockData = unsafe { core::mem::zeroed() };
+    // SAFETY: the library is open until the end of the function, and the structure is writable.
+    unsafe {
+        let base = library.raw_base()?.cast::<ndk::Library>();
+        utility::Amiga2Date(base, seconds, &mut clock);
+    }
+    Some(clock.year)
+}
+```
+
+`ndk` is not checked by the compiler in any way that C would not be. It differs from C in these points:
+
+- Macros with arguments are missing, and so are constants whose value is neither a number nor a string.
+- Functions with `double` arguments or a `va_list` are missing, and with them the mathematical libraries.
+- A function that the headers of one ABI lack is missing there, for example `dos64` on ABI-v11.
+- Some arguments have a different width in the headers of the two ABIs. The wider type is declared, which is right for both.
+- Members of a union inside a structure need the name of the union, such as `__bindgen_anon_1`.
+
+OpenGL, AHI and the C library are not part of it.
 
 ## How library calls reach AROS
 
