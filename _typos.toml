@@ -14,3 +14,7 @@ extend-exclude = [
 Dropable = "Dropable"
 # `.rela` is the prefix of an ELF relocation section.
 rela = "rela"
+
+[default.extend-identifiers]
+# The request structure of `serial.device`.
+IOExtSer = "IOExtSer"
