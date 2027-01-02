@@ -1756,7 +1756,7 @@ mod tests {
             ),
             (
                 "target libraries",
-                "33c59dc2b461073e1e2721d7dba4967add873c451d5f217f2b92b179da03f92b",
+                "5a189ff992726f184c255b36b0ac9dfb3027a6bf701743ca1dbaa4d494f64e97",
                 arm.target_libraries[0],
             ),
         ];
@@ -1796,7 +1796,7 @@ mod tests {
         let linux_x86 = embedded_pins_for_host("linux-x86_64").unwrap();
         assert_eq!(
             digest_text(linux_x86.target_libraries[0]),
-            "42fd7e1d6260db936c9a8c54ccf6072abded758d00add6303a195b189bae9c34"
+            "732c025ede6242ff207707caaa299c152b97c1a17389d13539710dc9914a8bf6"
         );
         assert_eq!(
             mac.rust
