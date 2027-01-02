@@ -183,6 +183,7 @@ name = "aros-mui"
 version = "0.6.0"
 dependencies = [
  "aros",
+ "aros-graphics",
  "aros-mui-sys",
  "aros-sys",
 ]

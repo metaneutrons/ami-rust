@@ -1,4 +1,4 @@
-use crate::{Error, Scope, allocation::try_box};
+use crate::{Arena, Error, Scope, allocation::try_box};
 use alloc::boxed::Box;
 use aros_sys::{Hook as RawHook, MinNode};
 use core::{
@@ -50,13 +50,13 @@ pub struct HookCall {
 /// ```
 pub struct Hook<'scope> {
     raw: NonNull<RawHook>,
-    scope: *const Scope,
-    _lifetime: PhantomData<&'scope Scope>,
+    scope: *const Arena,
+    _lifetime: PhantomData<&'scope Arena>,
     _task_affine: PhantomData<*mut ()>,
 }
 
 impl Hook<'_> {
-    pub(crate) fn raw(&self, scope: &Scope) -> Result<NonNull<RawHook>, Error> {
+    pub(crate) fn raw(&self, scope: &Arena) -> Result<NonNull<RawHook>, Error> {
         if core::ptr::eq(scope, self.scope) {
             Ok(self.raw)
         } else {
@@ -112,7 +112,7 @@ impl RetainedHook {
         })
     }
 
-    fn handle<'scope>(&self, scope: &'scope Scope) -> Hook<'scope> {
+    fn handle<'scope>(&self, scope: &'scope Arena) -> Hook<'scope> {
         Hook {
             raw: NonNull::from(self.hook.as_ref()),
             scope,
@@ -178,7 +178,7 @@ where
     result as usize
 }
 
-impl Scope {
+impl<'scope> Scope<'scope, '_> {
     /// Retains a non-reentrant callback until the complete object scope ends.
     ///
     /// Use the returned handle with [`Notification::call`](crate::Notification::call).
@@ -186,17 +186,32 @@ impl Scope {
     /// returns the pointer-sized result expected by `MUIM_CallHook`. A nested
     /// invocation of this same hook returns zero without calling the closure.
     /// The hook must be used only with objects from this scope.
-    pub fn hook<'scope, F>(&'scope self, callback: F) -> Result<Hook<'scope>, Error>
+    ///
+    /// The callback may borrow what is declared outside of the scope. It cannot borrow a variable
+    /// of the closure of [`Mui::scope`](crate::Mui::scope), because that is gone when the scope
+    /// disposes of its objects:
+    ///
+    /// ```compile_fail,E0373
+    /// # use core::cell::Cell;
+    /// fn example(mui: &aros_mui::Mui<'_>) -> Result<(), aros_mui::Error> {
+    ///     mui.scope(|scope| {
+    ///         let clicks = Cell::new(0);
+    ///         scope.hook(|_| { clicks.set(clicks.get() + 1); 0 })?;
+    ///         Ok(())
+    ///     })
+    /// }
+    /// ```
+    pub fn hook<F>(&'scope self, callback: F) -> Result<Hook<'scope>, Error>
     where
         F: FnMut(HookCall) -> isize + 'scope,
     {
+        let arena = self.arena();
+        arena.open()?;
         let retained = RetainedHook::new(callback)?;
-        let mut hooks = self.hooks.try_borrow_mut().map_err(|_| Error::Busy)?;
+        let mut hooks = arena.hooks.try_borrow_mut().map_err(|_| Error::Busy)?;
         hooks.try_reserve(1).map_err(|_| Error::Allocation)?;
+        let handle = retained.handle(arena);
         hooks.push(retained);
-        Ok(hooks
-            .last()
-            .expect("retained hook was just inserted")
-            .handle(self))
+        Ok(handle)
     }
 }

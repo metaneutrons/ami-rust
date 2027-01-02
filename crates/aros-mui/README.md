@@ -6,24 +6,19 @@ owns explicit `muimaster.library` and `intuition.library` references.
 only native roots; MUI parents recursively dispose children after ownership
 transfer.
 
-The M4 core provides sealed class and attribute traits, typed builders,
-safe strings, retained string arrays, booleans, numbers, enums and reviewed
-object references, plus typed get, set, adopt, upcast and method operations. M5
-generates the complete public standard class surface, inherited relations,
-valid attributes, method descriptors and values from the canonical ABI1/ABI11
-model. Foreign pointers and incomplete or unproven native contracts remain
-behind explicit unsafe raw operations. Raw tags, native pointers and vector
-calls remain in aros-mui-sys.
+Builders, attributes and methods are typed: the compiler refuses an attribute
+that a class does not have or a value of the wrong kind. The crate covers the
+complete standard classes of MUI and the external classes that AROS installs,
+such as TextEditor and NList.
 
-M6 adds typed notifications, scope-retained non-reentrant hooks, the Application
-event loop, format-free synchronous requesters and a regular custom-class
-workflow with fallible Rust instance data. Safe callback and custom-class
-handles cannot outlive their scope. Arbitrary foreign dispatch messages remain
-an explicit raw boundary.
+- Notifications, hooks and an event loop that also waits for your own signals.
+- Lists whose lines are values of a Rust type.
+- Your own widgets, which draw themselves and react to the mouse and the keys.
+- Menus, requesters, saved settings and children that come and go.
 
-The generated docs/mui-safe-api.md file at the repository root records every
-operation's ABI availability and safe, typed-unsafe, raw, or unavailable
-classification.
+Values of a scope cannot outlive it, so MUI never calls a hook whose borrowed
+data is gone. Foreign pointers and message layouts that the crate does not know
+need explicit `unsafe` calls. Raw tags and library vectors are in `aros-mui-sys`.
 
 Use `aros-mui` with the `aros` application crate and the
 `aros-native-build` build dependency. The full consumer manifest and the

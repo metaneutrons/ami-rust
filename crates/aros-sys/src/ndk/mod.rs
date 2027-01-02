@@ -53,10 +53,10 @@ mod call;
 mod common;
 mod functions;
 
-#[cfg(target_abi = "abi11")]
-mod abi11;
 #[cfg(not(target_abi = "abi11"))]
 mod abi1;
+#[cfg(target_abi = "abi11")]
+mod abi11;
 #[cfg(all(not(target_abi = "abi11"), target_arch = "aarch64", target_os = "aros"))]
 #[path = "abi1_aarch64.rs"]
 mod machine;
@@ -67,10 +67,10 @@ mod machine;
 #[path = "abi1_x86_64.rs"]
 mod machine;
 
-#[cfg(not(target_abi = "abi11"))]
-pub use self::{abi1::*, machine::*};
 #[cfg(target_abi = "abi11")]
 pub use self::abi11::*;
+#[cfg(not(target_abi = "abi11"))]
+pub use self::{abi1::*, machine::*};
 pub use self::{common::*, functions::*};
 
 use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};

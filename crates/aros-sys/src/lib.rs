@@ -673,7 +673,7 @@ pub struct DateStamp {
     pub ticks: LONG,
 }
 
-/// The pinned M0 C profile leaves `__DOS64` undefined, so `dos/dos.h`
+/// The C profile of the bridge leaves `__DOS64` undefined, so `dos/dos.h`
 /// selects `FileInfoBlock32` and its LONG-sized file and block counts.
 #[repr(C)]
 pub struct FileInfoBlock {
@@ -1510,7 +1510,7 @@ pub const ERROR_KIND_EOF: i32 = 6;
 /// ever reports it, the safe layer maps it to the `ZeroProgress` error kind.
 pub const ERROR_KIND_ZERO_PROGRESS: i32 = 7;
 
-/// Layout oracle values in the exact order of the M0 C layout table:
+/// Layout oracle values in the exact order of the layout table in C:
 /// Node, Library, Message, List, MsgPort, FileInfoBlock, scalar ABI types,
 /// then the selected spinlock_t storage. No native call or allocation occurs.
 #[cfg(not(target_abi = "abi11"))]

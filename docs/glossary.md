@@ -56,3 +56,5 @@ description: Definitions of the AROS, MUI and ami-rust terms used in this docume
 **Toolchain** — The versioned rustup toolchain, `0.6.0`: compiler, Cargo, target libraries, C SDK, collector and `aros-link`.
 
 **TCG** — QEMU's Tiny Code Generator, its software CPU emulation. The release was qualified with single-threaded TCG.
+
+**Widget** — In `aros-mui`, a type of your own that draws itself and reacts to the mouse and the keyboard. It becomes a MUI object like any other.

@@ -11,9 +11,8 @@ contract.
 Applications normally use `aros-mui`. Direct use of this crate requires the
 caller to keep the library base and every pointer valid for the complete call.
 MUI message fields use `Stacked<T>` to preserve the native x86-64 field
-alignment. Both backends and the generated layout surface have completed the
-M3 native dual-ABI qualification recorded in
-[`docs/m3-qualification.md`](../../docs/m3-qualification.md).
+alignment. Every release runs programs that use both backends on AROS, and the
+layouts are compared with the C headers.
 
 The package-level license reference and `MODIFICATIONS.md` preserve the AROS
 Public License 1.1 scope and source history. Original ami-rust contributions

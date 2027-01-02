@@ -445,7 +445,7 @@ pub struct FileRequester<'a, 'ctx> {
 /// An accepted selection borrows the requester mutably until it is dropped, so
 /// the requester cannot be shown again while the paths are being read.
 ///
-/// ```compile_fail
+/// ```compile_fail,E0499
 /// use aros_asl::{Asl, FileRequestBuilder};
 ///
 /// fn twice(context: &aros::Context) {

@@ -29,6 +29,7 @@ impl Object<'_, Application> {
         }
         let window = window.map_or(core::ptr::null_mut(), |window| window.raw().as_ptr().cast());
         let title = title.map_or(core::ptr::null(), CStr::as_ptr);
+        let _call = self.scope().enter();
         // SAFETY: all object handles belong to the live scope, every string is
         // NUL terminated, and the validated message requires no parameter
         // array. MUI_RequestA is synchronous and retains none of these borrows.

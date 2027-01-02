@@ -5,7 +5,7 @@
 //! whose layouts are exposed to callers; dispatch through them is available
 //! only as [`Object::call_raw`](crate::Object::call_raw).
 
-use crate::{Attribute, Class, Error, Object, Scope, SetAttribute, ValueKind};
+use crate::{Arena, Attribute, Class, Error, Object, SetAttribute, ValueKind};
 use aros_mui_sys::{MUIM_NoNotifySet, MUIP_NoNotifySet, Stacked};
 use core::marker::PhantomData;
 
@@ -33,7 +33,7 @@ pub trait Method<C: Class>: sealed::Method<C> + 'static {
     /// descriptor's class and value contracts. Safe callers should use
     /// [`Object::call`](crate::Object::call).
     unsafe fn invoke<'scope>(
-        scope: &'scope Scope,
+        scope: &'scope Arena,
         object: Object<'scope, C>,
         arguments: Self::Arguments<'scope>,
     ) -> Self::Output;
@@ -71,11 +71,12 @@ where
     type Output = Result<(), Error>;
 
     unsafe fn invoke<'scope>(
-        scope: &'scope Scope,
+        scope: &'scope Arena,
         object: Object<'scope, C>,
         arguments: Self::Arguments<'scope>,
     ) -> Self::Output {
         let value = <A::Value as ValueKind>::encode(scope, arguments)?;
+        let (value, _call) = scope.keep(object.raw(), A::ID, value)?;
         let mut message = MUIP_NoNotifySet {
             MethodID: Stacked::new(MUIM_NoNotifySet),
             attr: Stacked::new(A::ID),

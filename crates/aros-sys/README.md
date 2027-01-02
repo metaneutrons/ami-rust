@@ -21,9 +21,8 @@ functions of the native C bridge. Every public item is documented.
 
 The generated vector backends support the ABI-v1 base-last contract and the
 ABI-v11 `r12` library-base contract. They are checked against both pinned SDKs;
-the BOOPSI `DoMethodA`, `DoSuperMethodA`, and `CoerceMethodA` adapters and both
-ABI paths have completed the native M3 qualification recorded in
-[`docs/m3-qualification.md`](../../docs/m3-qualification.md). The reviewed
+every release runs programs that use them, and the BOOPSI `DoMethodA`,
+`DoSuperMethodA` and `CoerceMethodA` adapters, on AROS. The reviewed
 allowlist, generator instructions and input hashes live in `bindings/` at the
 repository root.
 

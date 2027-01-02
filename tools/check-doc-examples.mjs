@@ -19,6 +19,8 @@
 // skipped, and `--require-std` turns the skip into a failure. The `build.rs`
 // snippet in the consumer guide is the build script of every crate built here. Any other Rust block is an
 // unchecked fragment and fails the run: rewrite it as one of the forms above.
+// A `compile_fail,E0000` block in the source comments is a module that the compiler must refuse
+// with exactly that error.
 //
 // Example convention for source-comment examples: the block is the body of a function that has a
 // `context: &aros::Context` in scope and returns `Result<(), aros::Error>`
@@ -73,7 +75,8 @@ function blocksOf(file) {
     const doc = /^\s*\/\/[/!] ?(.*)$/.exec(line);
     if (!doc) { current = null; return; }
     const text = doc[1];
-    if (!current && /^```(ignore|rust)\b/.test(text)) current = { start: index + 1, lines: [] };
+    const fence = /^```(ignore|rust|compile_fail)\b(?:,(E\d{4}))?/.exec(text);
+    if (!current && fence) current = { start: index + 1, lines: [], refused: fence[1] === 'compile_fail', code: fence[2] };
     else if (current && text.startsWith('```')) { blocks.push(current); current = null; }
     else if (current) current.lines.push(text);
   });
@@ -85,11 +88,13 @@ const unhide = (line) => line.replace(/^(\s*)#(?: (.*))?$/, (_, indent, rest) =>
 
 const functions = [];
 const sourcePrograms = [];
+const refusals = [];
 for (const { directory, error } of crates) {
   for (const file of sourceFiles(path.join(repository, directory))) {
     for (const block of blocksOf(file)) {
       const label = `${path.relative(repository, file)}:${block.start}`;
       const body = block.lines.map(unhide).join('\n');
+      if (block.refused) { refusals.push({ label, expected: block.code, body }); continue; }
       if (body.includes('entry!')) { sourcePrograms.push({ label, code: body }); continue; }
       functions.push({ label, error, body });
     }
@@ -251,4 +256,21 @@ for (const target of TARGETS) {
     if (!ok) { failed = true; console.error(result.stderr.split('\n').filter((line) => !/^\s*(Compiling|Finished)/.test(line)).join('\n')); }
   }
 }
+// The compiler must refuse these, each alone and with the error that its fence names.
+refusals.forEach(({ label, expected, body }, number) => {
+  if (!expected) { failed = true; console.error(`compile_fail without an error code: ${label}`); return; }
+  const directory = path.join(work, 'programs', `refused_${number}`);
+  mkdirSync(path.join(directory, 'src'), { recursive: true });
+  writeFileSync(path.join(directory, 'Cargo.toml'), manifest.replace('name = "doc-examples"', `name = "refused-${number}"`).replace(/\[build-dependencies\]\n.*\n/, ''));
+  writeFileSync(path.join(directory, 'src/lib.rs'), `#![no_std]\n${body}\n`);
+  const result = spawnSync('cargo', [`+${toolchain}`, 'check', '--release', '--target', TARGETS[0], '--manifest-path', path.join(directory, 'Cargo.toml')], {
+    encoding: 'utf8',
+    cwd: directory,
+    env: { ...process.env, CARGO_BUILD_RUSTC_WRAPPER: '', CARGO_TARGET_DIR: path.join(work, 'target') },
+  });
+  const codes = [...new Set([...result.stderr.matchAll(/^error\[(E\d{4})\]/gm)].map((match) => match[1]))];
+  const ok = result.status !== 0 && codes.length === 1 && codes[0] === expected;
+  console.log(`${ok ? 'PASS' : 'FAIL'} refused with ${expected}: ${label}`);
+  if (!ok) { failed = true; console.error(result.status === 0 ? 'it compiles' : result.stderr); }
+});
 process.exit(failed ? 1 : 0);

@@ -632,7 +632,7 @@ pub mod dos {
     }
 }
 
-/// Raw calls through the Exec vector table: 12 functions, each an `unsafe` call
+/// Raw calls through the Exec vector table: 13 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod exec {
     use super::*;
@@ -711,6 +711,18 @@ pub mod exec {
         let function: Function = unsafe { mem::transmute(vector(base, 56)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(signal, base) }
+    }
+
+    /// Raw `FreeVec` call through Exec vector 115 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn free_vec(base: *mut Library, memory: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 115)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(memory, base) }
     }
 
     /// Raw `CreateMsgPort` call through Exec vector 111 (minimum version 36).

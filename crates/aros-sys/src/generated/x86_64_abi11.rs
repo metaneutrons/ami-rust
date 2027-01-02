@@ -939,7 +939,7 @@ pub mod dos {
     }
 }
 
-/// Raw calls through the Exec vector table: 12 functions, each an `unsafe` call
+/// Raw calls through the Exec vector table: 13 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod exec {
     use super::*;
@@ -1062,6 +1062,24 @@ pub mod exec {
                 function = in(reg) function,
                 in("r12") base,
                 in("rdi") signal as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `FreeVec` call through Exec vector 115 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn free_vec(base: *mut Library, memory: *mut c_void) {
+        let function = unsafe { vector(base, 115) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") memory as usize,
                 clobber_abi("C"),
             );
         }

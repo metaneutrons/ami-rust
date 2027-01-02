@@ -1,5 +1,6 @@
 use crate::{
-    BuildAttribute, Class, Error, Object, RawBuildAttribute, Scope, ValueKind, allocation::try_box,
+    Arena, BuildAttribute, Class, Error, Kept, Object, RawBuildAttribute, Scope, ValueKind,
+    allocation::try_box,
 };
 use alloc::{boxed::Box, vec::Vec};
 use aros_mui_sys::{MuiCustomClass, Stacked, TagItem};
@@ -97,8 +98,8 @@ pub trait CustomClassSpec: 'static {
 
 /// Scope-owned registration of one native MUI custom class.
 pub struct CustomClass<'scope, S: CustomClassSpec> {
-    raw: NonNull<MuiCustomClass>,
-    scope: &'scope Scope,
+    class: NonNull<aros_sys::IClass>,
+    scope: &'scope Arena,
     _spec: PhantomData<fn() -> S>,
     _task_affine: PhantomData<*mut ()>,
 }
@@ -117,6 +118,7 @@ impl<'scope, S: CustomClassSpec> CustomClass<'scope, S> {
         CustomBuilder {
             class: self,
             tags: Vec::new(),
+            kept: Vec::new(),
         }
     }
 }
@@ -125,19 +127,25 @@ impl<'scope, S: CustomClassSpec> CustomClass<'scope, S> {
 pub struct CustomBuilder<'scope, S: CustomClassSpec> {
     class: CustomClass<'scope, S>,
     tags: Vec<TagItem>,
+    kept: Vec<(u32, Kept)>,
 }
 
 impl<'scope, S: CustomClassSpec> CustomBuilder<'scope, S> {
     /// Adds a typed construction attribute supported by the superclass.
     ///
     /// Scope-bound values must come from the class registration's scope.
-    pub fn with<A>(mut self, value: <A::Value as ValueKind>::Input<'scope>) -> Result<Self, Error>
+    pub fn with<'v, A>(mut self, value: <A::Value as ValueKind>::Input<'v>) -> Result<Self, Error>
     where
         A: BuildAttribute<S::Super>,
+        'scope: 'v,
     {
         let encoded = <A::Value as ValueKind>::encode(self.class.scope, value)?;
         self.tags.try_reserve(1).map_err(|_| Error::Allocation)?;
-        self.tags.push(TagItem::new(A::ID, encoded));
+        self.tags.push(TagItem::new(A::ID, encoded.word));
+        if let Some(kept) = encoded.kept {
+            self.kept.try_reserve(1).map_err(|_| Error::Allocation)?;
+            self.kept.push((A::ID, kept));
+        }
         Ok(self)
     }
 
@@ -161,12 +169,11 @@ impl<'scope, S: CustomClassSpec> CustomBuilder<'scope, S> {
     /// The scope retains the instance and registration until teardown. The
     /// returned handle is a copyable view and does not own native storage.
     pub fn build(self) -> Result<CustomObject<'scope, S>, Error> {
-        let class = unsafe { self.class.raw.as_ref().class };
-        let class = NonNull::new(class).ok_or(Error::CustomClassCreation)?;
+        let class = self.class.class;
         let object = self
             .class
             .scope
-            .create_from_class::<S::Super>(class, self.tags)?;
+            .create_from_class::<S::Super>(class, self.tags, self.kept)?;
         Ok(CustomObject {
             object,
             class,
@@ -213,6 +220,7 @@ impl<'scope, S: CustomClassSpec> CustomObject<'scope, S> {
             return Err(Error::InvalidCustomMethod);
         }
         let mut message = Stacked::new(method_id);
+        let _call = self.object.scope().enter();
         // SAFETY: this API admits only one method word and the dispatcher calls
         // `S` only for IDs decoded by the same safe specification. The class
         // registration and object are retained by the same owning scope.
@@ -231,6 +239,44 @@ pub(crate) struct RetainedCustomClass {
     raw: NonNull<MuiCustomClass>,
 }
 
+impl RetainedCustomClass {
+    /// Makes a class below the standard class `parent` that lives as long as the scope.
+    ///
+    /// The dispatcher must handle every message for objects with `instance_size` bytes of data.
+    pub(crate) fn create(
+        arena: &Arena,
+        parent: &core::ffi::CStr,
+        instance_size: u32,
+        dispatcher: *mut c_void,
+    ) -> Result<NonNull<aros_sys::IClass>, Error> {
+        arena.open()?;
+        let mut classes = arena
+            .custom_classes
+            .try_borrow_mut()
+            .map_err(|_| Error::Busy)?;
+        classes.try_reserve(1).map_err(|_| Error::Allocation)?;
+        // SAFETY: the identifier of the superclass is generated and live, and the scope retains
+        // the registration until all objects are gone.
+        let raw = unsafe {
+            aros_mui_sys::mui_create_custom_class(
+                arena.mui_base().as_ptr(),
+                core::ptr::null_mut(),
+                parent.as_ptr(),
+                core::ptr::null_mut(),
+                instance_size,
+                dispatcher,
+            )
+        };
+        let raw = NonNull::new(raw).ok_or(Error::CustomClassCreation)?;
+        classes.push(Self {
+            mui_base: arena.mui_base(),
+            raw,
+        });
+        // SAFETY: MUI has just filled in the structure.
+        NonNull::new(unsafe { raw.as_ref().class }).ok_or(Error::CustomClassCreation)
+    }
+}
+
 impl Drop for RetainedCustomClass {
     fn drop(&mut self) {
         // SAFETY: Scope drops every object before its retained class records.
@@ -243,43 +289,27 @@ struct Instance<S: CustomClassSpec> {
     data: UnsafeCell<S::Data>,
 }
 
-impl Scope {
+impl Scope<'_, '_> {
     /// Registers one custom class whose native lifetime is bounded by this
     /// complete object scope.
     ///
     /// The generated dispatcher stores a fresh `S::Data` value in each native
     /// instance. The registration remains live until all objects from this
     /// scope have been disposed.
-    pub fn custom_class<'scope, S>(&'scope self) -> Result<CustomClass<'scope, S>, Error>
+    pub fn custom_class<S>(&self) -> Result<CustomClass<'_, S>, Error>
     where
         S: CustomClassSpec,
     {
-        let mut classes = self
-            .custom_classes
-            .try_borrow_mut()
-            .map_err(|_| Error::Busy)?;
-        classes.try_reserve(1).map_err(|_| Error::Allocation)?;
-        // SAFETY: the standard superclass identifier is generated and live;
-        // the monomorphized dispatcher uses one pointer-sized native instance
-        // slot and the registration remains retained by this scope.
-        let raw = unsafe {
-            aros_mui_sys::mui_create_custom_class(
-                self.mui_base().as_ptr(),
-                core::ptr::null_mut(),
-                S::Super::ID.as_ptr(),
-                core::ptr::null_mut(),
-                core::mem::size_of::<*mut Instance<S>>() as u32,
-                custom_dispatch::<S> as *mut c_void,
-            )
-        };
-        let raw = NonNull::new(raw).ok_or(Error::CustomClassCreation)?;
-        classes.push(RetainedCustomClass {
-            mui_base: self.mui_base(),
-            raw,
-        });
+        let arena = self.arena();
+        let class = RetainedCustomClass::create(
+            arena,
+            S::Super::ID,
+            core::mem::size_of::<*mut Instance<S>>() as u32,
+            custom_dispatch::<S> as *mut c_void,
+        )?;
         Ok(CustomClass {
-            raw,
-            scope: self,
+            class,
+            scope: arena,
             _spec: PhantomData,
             _task_affine: PhantomData,
         })

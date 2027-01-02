@@ -1,13 +1,15 @@
 use crate::{
-    BuildAttribute, Class, DecodeValueKind, GetAttribute, ParentOf, RawBuildAttribute,
-    RawGetAttribute, RawMethod, RawSetAttribute, SetAttribute, StringArray, ValueKind,
-    callback::RetainedHook, class::Attachment, custom::RetainedCustomClass, method::Method,
+    BuildAttribute, Class, DecodeValueKind, Encoded, GetAttribute, Kept, ParentOf,
+    RawBuildAttribute, RawGetAttribute, RawMethod, RawSetAttribute, SetAttribute, StringArray,
+    ValueKind, callback::RetainedHook, class::Attachment, custom::RetainedCustomClass,
+    list::Shared, method::Method, value_kind::copy_string,
 };
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, ffi::CString, rc::Rc, vec::Vec};
 use aros::{BytePath, Context, Library};
 use aros_mui_sys::{Stacked, TagItem, mui_dispose_object, mui_new_object_a};
 use core::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
+    ffi::CStr,
     marker::PhantomData,
     mem,
     ptr::{self, NonNull},
@@ -17,6 +19,7 @@ const MUI_LIBRARY_NAME: &[u8] = b"muimaster.library";
 const INTUITION_LIBRARY_NAME: &[u8] = b"intuition.library";
 const INTUITION_MINIMUM_VERSION: u16 = 36;
 const OM_ADDMEMBER: u32 = 0x0109;
+const OM_REMOVE_MEMBER: u32 = 0x010a;
 
 /// Failure of a safe MUI operation.
 ///
@@ -153,18 +156,31 @@ impl<'ctx> Mui<'ctx> {
     /// classes, and string arrays created from it are valid only for this
     /// invocation. Native children attached with [`Object::adopt`] are
     /// disposed by their parent; remaining roots are disposed by the scope.
-    pub fn scope<R>(&self, run: impl for<'scope> FnOnce(&'scope Scope) -> R) -> R {
+    pub fn scope<'env, R>(
+        &self,
+        run: impl for<'scope> FnOnce(&'scope Scope<'scope, 'env>) -> R,
+    ) -> R {
         let scope = Scope {
-            context: NonNull::from(self.context),
-            mui_base: self.mui_base,
-            intuition_base: self.intuition_base,
-            entries: RefCell::new(Vec::new()),
-            string_arrays: RefCell::new(Vec::new()),
-            hooks: RefCell::new(Vec::new()),
-            custom_classes: RefCell::new(Vec::new()),
-            _task_affine: PhantomData,
+            arena: Arena {
+                context: NonNull::from(self.context),
+                mui_base: self.mui_base,
+                intuition_base: self.intuition_base,
+                entries: RefCell::new(Vec::new()),
+                string_arrays: RefCell::new(Vec::new()),
+                kept: RefCell::new(Vec::new()),
+                replaced: RefCell::new(Vec::new()),
+                calls: Cell::new(0),
+                closed: Cell::new(false),
+                hooks: RefCell::new(Vec::new()),
+                custom_classes: RefCell::new(Vec::new()),
+                lists: RefCell::new(Vec::new()),
+                _task_affine: PhantomData,
+            },
+            _lifetimes: PhantomData,
         };
-        run(&scope)
+        let result = run(&scope);
+        scope.arena.finish();
+        result
     }
 
     /// Returns the current MUI error value for this task.
@@ -198,14 +214,20 @@ impl<'ctx> Mui<'ctx> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Ownership {
     Root,
-    Attaching { parent: usize },
-    Parent { parent: usize },
+    /// An object that was given to its parent during construction.
+    Foreign,
+    Attaching {
+        parent: usize,
+    },
+    Parent {
+        parent: usize,
+    },
 }
 
 impl Ownership {
     fn parent(self) -> Option<usize> {
         match self {
-            Self::Root => None,
+            Self::Root | Self::Foreign => None,
             Self::Attaching { parent } | Self::Parent { parent } => Some(parent),
         }
     }
@@ -217,32 +239,26 @@ struct Entry {
     ownership: Ownership,
 }
 
-/// Native object arena owned by one [`Mui::scope`] invocation.
+/// Everything that belongs to one [`Mui::scope`] invocation.
 ///
-/// A scope is task affine. It retains native roots, scope-bound strings,
-/// callbacks, and custom class registrations. Handles and registrations
-/// borrowed from it cannot outlive it. During teardown, native roots are
-/// disposed before retained callbacks and custom classes are released.
-pub struct Scope {
-    context: NonNull<Context>,
-    mui_base: NonNull<aros_sys::Library>,
-    intuition_base: NonNull<aros_sys::Library>,
-    entries: RefCell<Vec<Entry>>,
-    string_arrays: RefCell<Vec<Box<[*const core::ffi::c_char]>>>,
-    pub(crate) hooks: RefCell<Vec<RetainedHook>>,
-    pub(crate) custom_classes: RefCell<Vec<RetainedCustomClass>>,
-    _task_affine: PhantomData<*mut ()>,
+/// A scope is task affine. It retains native roots, strings, callbacks, and
+/// custom class registrations. Handles and registrations borrowed from it
+/// cannot outlive it. During teardown, native roots are disposed before
+/// retained callbacks and custom classes are released.
+///
+/// `'scope` is the lifetime of the scope and `'env` that of everything callbacks may borrow. A
+/// function that only creates objects can take a plain `&Scope<'_, '_>`; one that creates hooks
+/// needs `&'scope Scope<'scope, '_>`.
+pub struct Scope<'scope, 'env: 'scope> {
+    arena: Arena,
+    // Both lifetimes are invariant. Otherwise a callback could borrow something that is gone
+    // before the scope ends.
+    _lifetimes: PhantomData<(&'scope mut &'scope (), &'env mut &'env ())>,
 }
 
-impl Scope {
-    pub(crate) fn context(&self) -> &Context {
-        // SAFETY: Mui owns this Context borrow for longer than every scope it
-        // creates, and neither type is Send or Sync.
-        unsafe { self.context.as_ref() }
-    }
-
-    pub(crate) fn mui_base(&self) -> NonNull<aros_sys::Library> {
-        self.mui_base
+impl Scope<'_, '_> {
+    pub(crate) fn arena(&self) -> &Arena {
+        &self.arena
     }
 
     /// Starts a typed builder for native class `C`.
@@ -251,35 +267,187 @@ impl Scope {
     /// [`Builder::build`] to create a scope-owned root object.
     pub fn builder<C: Class>(&self) -> Builder<'_, C> {
         Builder {
-            scope: self,
+            scope: &self.arena,
             tags: Vec::new(),
+            kept: Vec::new(),
             _class: PhantomData,
         }
     }
 
     /// Creates a NULL-terminated native string array retained for this scope.
     ///
-    /// The C strings must remain borrowed for the scope lifetime. The returned
-    /// handle can only be used with objects from this same scope.
-    pub fn string_array<'scope>(
-        &'scope self,
-        strings: &[&'scope core::ffi::CStr],
-    ) -> Result<StringArray<'scope>, Error> {
+    /// The strings are copied. The returned handle can only be used with
+    /// objects from this same scope.
+    pub fn string_array(&self, strings: &[&CStr]) -> Result<StringArray<'_>, Error> {
+        self.arena.string_array(strings)
+    }
+}
+
+/// The strings of an array and the array with their addresses.
+struct KeptArray {
+    _strings: Vec<CString>,
+    pointers: Box<[*const core::ffi::c_char]>,
+}
+
+/// The storage behind a [`Scope`].
+#[doc(hidden)]
+pub struct Arena {
+    context: NonNull<Context>,
+    mui_base: NonNull<aros_sys::Library>,
+    intuition_base: NonNull<aros_sys::Library>,
+    entries: RefCell<Vec<Entry>>,
+    string_arrays: RefCell<Vec<KeptArray>>,
+    // What an attribute of an object points to, by the address of the object and the attribute.
+    kept: RefCell<Vec<(usize, u32, Kept)>>,
+    // What an attribute pointed to before. MUI may still use it until the outermost call returns.
+    replaced: RefCell<Vec<Retired>>,
+    calls: Cell<u32>,
+    closed: Cell<bool>,
+    pub(crate) hooks: RefCell<Vec<RetainedHook>>,
+    pub(crate) custom_classes: RefCell<Vec<RetainedCustomClass>>,
+    lists: RefCell<Vec<(Box<Shared>, CString)>>,
+    _task_affine: PhantomData<*mut ()>,
+}
+
+/// Something that MUI may still use until the outermost call into it returns.
+pub(crate) enum Retired {
+    Kept(#[allow(dead_code, reason = "only dropped")] Kept),
+    Texts(#[allow(dead_code, reason = "only dropped")] Vec<CString>),
+    Shared(#[allow(dead_code, reason = "only dropped")] ErasedRc),
+}
+
+/// An `Rc` of any type.
+pub(crate) struct ErasedRc {
+    pointer: *const (),
+    release: unsafe fn(*const ()),
+}
+
+impl Retired {
+    /// The scope drops this before anything that the value can borrow.
+    pub(crate) fn shared<T>(value: Rc<T>) -> Self {
+        unsafe fn release<T>(pointer: *const ()) {
+            // SAFETY: the pointer comes from `into_raw` of the same type.
+            drop(unsafe { Rc::from_raw(pointer.cast::<T>()) });
+        }
+        Self::Shared(ErasedRc {
+            pointer: Rc::into_raw(value).cast(),
+            release: release::<T>,
+        })
+    }
+}
+
+impl Drop for ErasedRc {
+    fn drop(&mut self) {
+        // SAFETY: this is the only owner of the reference.
+        unsafe { (self.release)(self.pointer) };
+    }
+}
+
+/// A call into MUI. Replaced strings are freed when the outermost one ends.
+pub(crate) struct NativeCall<'a>(&'a Arena);
+
+impl Drop for NativeCall<'_> {
+    fn drop(&mut self) {
+        let calls = self.0.calls.get() - 1;
+        self.0.calls.set(calls);
+        if calls == 0 {
+            drop(self.0.replaced.take());
+        }
+    }
+}
+
+impl Arena {
+    pub(crate) fn context(&self) -> &Context {
+        // SAFETY: Mui owns this Context borrow for longer than every scope it
+        // creates, and neither type is Send or Sync.
+        unsafe { self.context.as_ref() }
+    }
+
+    pub(crate) fn intuition_base(&self) -> NonNull<aros_sys::Library> {
+        self.intuition_base
+    }
+
+    pub(crate) fn mui_base(&self) -> NonNull<aros_sys::Library> {
+        self.mui_base
+    }
+
+    /// Refuses new objects and callbacks while the scope is taken down.
+    pub(crate) fn open(&self) -> Result<(), Error> {
+        if self.closed.get() {
+            Err(Error::WrongScope)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(crate) fn enter(&self) -> NativeCall<'_> {
+        self.calls.set(self.calls.get() + 1);
+        NativeCall(self)
+    }
+
+    /// Keeps what `value` points to until the attribute of the object gets another value.
+    ///
+    /// The result is the word for MUI and a guard that must live until MUI has it.
+    pub(crate) fn keep(
+        &self,
+        object: NonNull<aros_mui_sys::Object>,
+        attribute: u32,
+        value: Encoded,
+    ) -> Result<(usize, NativeCall<'_>), Error> {
+        if let Some(new) = value.kept {
+            let object = object.as_ptr().addr();
+            let mut kept = self.kept.try_borrow_mut().map_err(|_| Error::Busy)?;
+            let mut replaced = self.replaced.try_borrow_mut().map_err(|_| Error::Busy)?;
+            kept.try_reserve(1).map_err(|_| Error::Allocation)?;
+            replaced.try_reserve(1).map_err(|_| Error::Allocation)?;
+            match kept
+                .iter_mut()
+                .find(|(owner, id, _)| (*owner, *id) == (object, attribute))
+            {
+                Some((_, _, old)) => replaced.push(Retired::Kept(mem::replace(old, new))),
+                None => kept.push((object, attribute, new)),
+            }
+        }
+        Ok((value.word, self.enter()))
+    }
+
+    /// Keeps what `value` points to until the scope ends.
+    pub(crate) fn keep_forever(&self, value: Encoded) -> Result<usize, Error> {
+        if let Some(new) = value.kept {
+            let mut kept = self.kept.try_borrow_mut().map_err(|_| Error::Busy)?;
+            kept.try_reserve(1).map_err(|_| Error::Allocation)?;
+            kept.push((0, 0, new));
+        }
+        Ok(value.word)
+    }
+
+    fn string_array(&self, strings: &[&CStr]) -> Result<StringArray<'_>, Error> {
+        self.open()?;
         let length = strings.len().checked_add(1).ok_or(Error::Allocation)?;
+        let mut copies = Vec::new();
+        copies
+            .try_reserve_exact(strings.len())
+            .map_err(|_| Error::Allocation)?;
+        for string in strings {
+            copies.push(copy_string(string)?);
+        }
         let mut pointers = Vec::new();
         pointers
             .try_reserve_exact(length)
             .map_err(|_| Error::Allocation)?;
-        pointers.extend(strings.iter().map(|string| string.as_ptr()));
+        pointers.extend(copies.iter().map(|string| string.as_ptr()));
         pointers.push(core::ptr::null());
-        let mut pointers = pointers.into_boxed_slice();
-        let pointer = NonNull::new(pointers.as_mut_ptr()).ok_or(Error::Allocation)?;
+        let mut array = KeptArray {
+            _strings: copies,
+            pointers: pointers.into_boxed_slice(),
+        };
+        let pointer = NonNull::new(array.pointers.as_mut_ptr()).ok_or(Error::Allocation)?;
         let mut retained = self
             .string_arrays
             .try_borrow_mut()
             .map_err(|_| Error::Busy)?;
         retained.try_reserve(1).map_err(|_| Error::Allocation)?;
-        retained.push(pointers);
+        retained.push(array);
         Ok(StringArray {
             pointer,
             scope: self,
@@ -287,28 +455,101 @@ impl Scope {
         })
     }
 
-    fn create<C: Class>(&self, mut tags: Vec<TagItem>) -> Result<Object<'_, C>, Error> {
-        tags.try_reserve(1).map_err(|_| Error::Allocation)?;
-        tags.push(TagItem::done());
+    /// Disposes of the objects, then of the callbacks and classes, and refuses everything that a
+    /// callback tries meanwhile.
+    fn finish(&self) {
+        self.closed.set(true);
+        let entries = self.entries.take();
+        for entry in entries.into_iter().rev() {
+            if entry.ownership == Ownership::Root {
+                // SAFETY: roots are uniquely owned by this scope. Native
+                // parents recursively dispose their transferred descendants.
+                unsafe { mui_dispose_object(self.mui_base.as_ptr(), entry.raw.as_ptr()) };
+            }
+        }
+        drop(self.replaced.take());
+        drop(self.hooks.take());
+        drop(self.custom_classes.take());
+    }
 
+    /// Keeps the hooks and the format of a list.
+    pub(crate) fn retain_list(&self, shared: Box<Shared>, format: CString) -> Result<(), Error> {
+        let mut lists = self.lists.try_borrow_mut().map_err(|_| Error::Busy)?;
+        lists.try_reserve(1).map_err(|_| Error::Allocation)?;
+        lists.push((shared, format));
+        Ok(())
+    }
+
+    /// Drops a value when the outermost call into MUI returns.
+    pub(crate) fn retire(&self, value: Retired) {
+        if let Ok(mut replaced) = self.replaced.try_borrow_mut()
+            && replaced.try_reserve(1).is_ok()
+        {
+            replaced.push(value);
+        } else {
+            // Without memory for the list the value stays, because MUI may still use it.
+            mem::forget(value);
+        }
+    }
+
+    /// Marks an object as owned by one that the scope does not know yet.
+    pub(crate) fn give_away<C: Class>(&self, object: Object<'_, C>) -> Result<(), Error> {
+        self.validate(object)?;
+        let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
+        let entry = &mut entries[object.index];
+        if entry.ownership != Ownership::Root {
+            return Err(Error::AlreadyOwned);
+        }
+        entry.ownership = Ownership::Foreign;
+        Ok(())
+    }
+
+    /// Takes a child from its parent.
+    pub(crate) fn detach<P: Class, C: Class>(
+        &self,
+        parent: Object<'_, P>,
+        child: Object<'_, C>,
+    ) -> Result<(), Error> {
+        self.validate(parent)?;
+        self.validate(child)?;
+        let owned = Ownership::Parent {
+            parent: parent.index,
+        };
         {
             let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
-            entries.try_reserve(1).map_err(|_| Error::Allocation)?;
+            let entry = &mut entries[child.index];
+            if entry.ownership != owned {
+                return Err(Error::WrongScope);
+            }
+            entry.ownership = Ownership::Attaching {
+                parent: parent.index,
+            };
         }
+        // SAFETY: the child is a member of the parent.
+        unsafe { parent.send([OM_REMOVE_MEMBER as usize, child.raw.as_ptr().addr()])? };
+        let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
+        entries[child.index].ownership = Ownership::Root;
+        Ok(())
+    }
 
-        // SAFETY: the class marker is sealed and NUL terminated. Every tag was
-        // produced by a typed attribute and the final TAG_DONE is live for the
-        // complete synchronous call.
-        let raw =
-            unsafe { mui_new_object_a(self.mui_base.as_ptr(), C::ID.as_ptr(), tags.as_mut_ptr()) };
-        let raw = NonNull::new(raw).ok_or(Error::ObjectCreation)?;
-
+    /// Adds a new native object to the scope.
+    fn register<C: Class>(
+        &self,
+        raw: NonNull<aros_mui_sys::Object>,
+        strings: Vec<(u32, Kept)>,
+    ) -> Result<Object<'_, C>, Error> {
         let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
         let index = entries.len();
         entries.push(Entry {
             raw,
             ownership: Ownership::Root,
         });
+        let mut kept = self.kept.try_borrow_mut().map_err(|_| Error::Busy)?;
+        kept.extend(
+            strings
+                .into_iter()
+                .map(|(attribute, kept)| (raw.as_ptr().addr(), attribute, kept)),
+        );
         Ok(Object {
             scope: self,
             index,
@@ -317,17 +558,46 @@ impl Scope {
         })
     }
 
+    /// Makes room for one object with `strings` strings, so that nothing fails once it exists.
+    fn reserve(&self, strings: usize) -> Result<(), Error> {
+        self.open()?;
+        let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
+        entries.try_reserve(1).map_err(|_| Error::Allocation)?;
+        let mut kept = self.kept.try_borrow_mut().map_err(|_| Error::Busy)?;
+        kept.try_reserve(strings).map_err(|_| Error::Allocation)
+    }
+
+    pub(crate) fn create<C: Class>(
+        &self,
+        mut tags: Vec<TagItem>,
+        kept: Vec<(u32, Kept)>,
+    ) -> Result<Object<'_, C>, Error> {
+        tags.try_reserve(1).map_err(|_| Error::Allocation)?;
+        tags.push(TagItem::done());
+
+        self.reserve(kept.len())?;
+        let _call = self.enter();
+
+        // SAFETY: the class marker is sealed and NUL terminated. Every tag was
+        // produced by a typed attribute and the final TAG_DONE is live for the
+        // complete synchronous call.
+        let raw =
+            unsafe { mui_new_object_a(self.mui_base.as_ptr(), C::ID.as_ptr(), tags.as_mut_ptr()) };
+        let raw = NonNull::new(raw).ok_or(Error::ObjectCreation)?;
+
+        self.register(raw, kept)
+    }
+
     pub(crate) fn create_from_class<C: Class>(
         &self,
         class: NonNull<aros_sys::IClass>,
         mut tags: Vec<TagItem>,
+        kept: Vec<(u32, Kept)>,
     ) -> Result<Object<'_, C>, Error> {
         tags.try_reserve(1).map_err(|_| Error::Allocation)?;
         tags.push(TagItem::done());
-        {
-            let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
-            entries.try_reserve(1).map_err(|_| Error::Allocation)?;
-        }
+        self.reserve(kept.len())?;
+        let _call = self.enter();
         // SAFETY: the retained custom class and terminated typed tag list are
         // live for the complete synchronous construction call.
         let raw = unsafe {
@@ -339,18 +609,7 @@ impl Scope {
             )
         };
         let raw = NonNull::new(raw.cast::<aros_mui_sys::Object>()).ok_or(Error::ObjectCreation)?;
-        let mut entries = self.entries.try_borrow_mut().map_err(|_| Error::Busy)?;
-        let index = entries.len();
-        entries.push(Entry {
-            raw,
-            ownership: Ownership::Root,
-        });
-        Ok(Object {
-            scope: self,
-            index,
-            raw,
-            _class: PhantomData,
-        })
+        self.register(raw, kept)
     }
 
     fn set<'scope, C, A>(
@@ -364,7 +623,8 @@ impl Scope {
     {
         self.validate(object)?;
         let encoded = <A::Value as ValueKind>::encode(self, value)?;
-        let mut tags = [TagItem::new(A::ID, encoded), TagItem::done()];
+        let (word, _call) = self.keep(object.raw, A::ID, encoded)?;
+        let mut tags = [TagItem::new(A::ID, word), TagItem::done()];
         // SAFETY: both bases and the typed object are live in this scope; the
         // stack tag list is terminated and retained only for this call.
         unsafe {
@@ -500,6 +760,7 @@ impl Scope {
             };
         }
 
+        let _call = self.enter();
         let attached = match attachment {
             Attachment::ApplicationWindow | Attachment::FamilyChild | Attachment::GroupChild => {
                 self.add_member(parent.raw, child.raw)
@@ -599,19 +860,6 @@ impl Scope {
     }
 }
 
-impl Drop for Scope {
-    fn drop(&mut self) {
-        let entries = mem::take(self.entries.get_mut());
-        for entry in entries.into_iter().rev() {
-            if entry.ownership == Ownership::Root {
-                // SAFETY: roots are uniquely owned by this scope. Native
-                // parents recursively dispose their transferred descendants.
-                unsafe { mui_dispose_object(self.mui_base.as_ptr(), entry.raw.as_ptr()) };
-            }
-        }
-    }
-}
-
 /// Copyable typed handle to native storage owned by its [`Scope`].
 ///
 /// Copying this handle copies only the Rust reference; it does not duplicate
@@ -619,7 +867,7 @@ impl Drop for Scope {
 /// until its scope ends, whether the object is a root or has been adopted by a
 /// parent.
 pub struct Object<'scope, C: Class> {
-    scope: &'scope Scope,
+    scope: &'scope Arena,
     index: usize,
     raw: NonNull<aros_mui_sys::Object>,
     _class: PhantomData<C>,
@@ -634,6 +882,72 @@ impl<C: Class> Clone for Object<'_, C> {
 }
 
 impl<'scope, C: Class> Object<'scope, C> {
+    /// Treats the object as one of another class that understands the same messages.
+    pub(crate) fn reinterpret<Target: Class>(self) -> Object<'scope, Target> {
+        Object {
+            scope: self.scope,
+            index: self.index,
+            raw: self.raw,
+            _class: PhantomData,
+        }
+    }
+
+    /// Sends a message whose fields all take a stack slot.
+    ///
+    /// # Safety
+    ///
+    /// The message must be complete and valid for the class.
+    pub(crate) unsafe fn send<const N: usize>(
+        self,
+        mut message: [usize; N],
+    ) -> Result<usize, Error> {
+        self.scope.validate(self)?;
+        let _call = self.scope.enter();
+        // SAFETY: the object is live, and a slot has the size of a pointer. The targets are little
+        // endian, so a smaller field is at the beginning of its slot.
+        Ok(unsafe { aros_sys::do_method_a(self.raw.as_ptr().cast(), message.as_mut_ptr().cast()) })
+    }
+
+    /// Reads an attribute without knowing its type.
+    pub(crate) fn read_word(self, attribute: u32) -> Result<usize, Error> {
+        self.scope.validate(self)?;
+        let mut word = 0;
+        // SAFETY: the object is live.
+        let found = unsafe {
+            aros_sys::intuition::get_attr(
+                self.scope.intuition_base.as_ptr(),
+                attribute,
+                self.raw.as_ptr(),
+                &mut word,
+            )
+        };
+        if found == 0 {
+            Err(Error::AttributeUnavailable)
+        } else {
+            Ok(word)
+        }
+    }
+
+    /// Sets an attribute.
+    ///
+    /// # Safety
+    ///
+    /// The value must be valid for the attribute.
+    pub(crate) unsafe fn write_word(self, attribute: u32, word: usize) -> Result<(), Error> {
+        self.scope.validate(self)?;
+        let _call = self.scope.enter();
+        let mut tags = [TagItem::new(attribute, word), TagItem::done()];
+        // SAFETY: the object is live and the list complete.
+        unsafe {
+            aros_sys::intuition::set_attrs_a(
+                self.scope.intuition_base.as_ptr(),
+                self.raw.as_ptr(),
+                tags.as_mut_ptr(),
+            );
+        }
+        Ok(())
+    }
+
     /// Views this object through a supported native superclass type.
     ///
     /// This changes only the compile-time class view. It does not alter native
@@ -743,6 +1057,7 @@ impl<'scope, C: Class> Object<'scope, C> {
     /// Every pointer, lifetime, message ID, and retained resource in
     /// `message` must satisfy the native MUI method contract.
     pub unsafe fn call_raw<M: RawMethod<C>>(self, message: &mut M::Message) -> usize {
+        let _call = self.scope.enter();
         // SAFETY: delegated to the caller as documented above.
         unsafe {
             aros_sys::do_method_a(
@@ -774,7 +1089,7 @@ impl<'scope, C: Class> Object<'scope, C> {
         unsafe { self.scope.get_raw::<C, A>(self) }
     }
 
-    pub(crate) fn scope(self) -> &'scope Scope {
+    pub(crate) fn scope(self) -> &'scope Arena {
         self.scope
     }
 
@@ -788,23 +1103,45 @@ impl<'scope, C: Class> Object<'scope, C> {
 /// Builders do not own native objects. Dropping a builder discards its tags;
 /// [`build`](Self::build) creates a root object registered with its scope.
 pub struct Builder<'scope, C: Class> {
-    scope: &'scope Scope,
+    scope: &'scope Arena,
     tags: Vec<TagItem>,
+    kept: Vec<(u32, Kept)>,
     _class: PhantomData<C>,
 }
 
 impl<'scope, C: Class> Builder<'scope, C> {
+    pub(crate) fn has_tag(&self, id: u32) -> bool {
+        self.tags.iter().any(|tag| tag.tag == id)
+    }
+
+    /// Adds a tag that gives the new object the ownership of `child`.
+    pub(crate) fn own<Child: Class>(
+        &mut self,
+        child: Object<'scope, Child>,
+        tag: TagItem,
+    ) -> Result<(), Error> {
+        self.tags.try_reserve(1).map_err(|_| Error::Allocation)?;
+        self.scope.give_away(child)?;
+        self.tags.push(tag);
+        Ok(())
+    }
+
     /// Adds a typed construction attribute supported by class `C`.
     ///
     /// Values are encoded according to the generated attribute descriptor.
     /// Any scope-bound input must belong to this builder's scope.
-    pub fn with<A>(mut self, value: <A::Value as ValueKind>::Input<'scope>) -> Result<Self, Error>
+    pub fn with<'v, A>(mut self, value: <A::Value as ValueKind>::Input<'v>) -> Result<Self, Error>
     where
         A: BuildAttribute<C>,
+        'scope: 'v,
     {
         let encoded = <A::Value as ValueKind>::encode(self.scope, value)?;
         self.tags.try_reserve(1).map_err(|_| Error::Allocation)?;
-        self.tags.push(TagItem::new(A::ID, encoded));
+        self.tags.push(TagItem::new(A::ID, encoded.word));
+        if let Some(kept) = encoded.kept {
+            self.kept.try_reserve(1).map_err(|_| Error::Allocation)?;
+            self.kept.push((A::ID, kept));
+        }
         Ok(self)
     }
 
@@ -813,7 +1150,7 @@ impl<'scope, C: Class> Builder<'scope, C> {
     /// The returned handle remains valid until its scope ends. It may then be
     /// attached to an allowed parent with [`Object::adopt`].
     pub fn build(self) -> Result<Object<'scope, C>, Error> {
-        self.scope.create::<C>(self.tags)
+        self.scope.create::<C>(self.tags, self.kept)
     }
 
     /// Adds a generated raw construction attribute.
