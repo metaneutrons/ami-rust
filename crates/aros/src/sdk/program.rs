@@ -1,4 +1,4 @@
-//! Other programs, and the restart of the machine.
+//! This program's file, other programs, and the restart of the machine.
 
 use core::ptr;
 
@@ -148,4 +148,35 @@ pub fn restart_machine(context: &Context) -> Error {
     // SAFETY: the context is live and the error is valid for a write.
     unsafe { sys::sdk_restart(context.key(), &mut native_error) };
     Error::native(Operation::Restart, native_error)
+}
+
+/// Writes the full path of the file that this program was loaded from to `out`
+/// and returns its length.
+///
+/// The icon of the program has the same path, so its tool types can be read
+/// with `aros-icon`. A program in the resident list of the shell has no file,
+/// which is the native error 205. A path that does not fit gives the native
+/// error 120. Since 0.7.0.
+///
+/// # Examples
+///
+/// ```ignore
+/// # use aros::program_path;
+/// let mut buffer = [0; 512];
+/// let length = program_path(context, &mut buffer)?;
+/// let path = &buffer[..length];
+/// assert!(!path.is_empty());
+/// ```
+pub fn program_path(_context: &Context, out: &mut [u8]) -> Result<usize, Error> {
+    // SAFETY: a context exists only in a running program, and `out` is valid for
+    // writes of its length.
+    let code = unsafe { sys::sdk_program_path(out.as_mut_ptr().cast(), out.len()) };
+    if code != 0 {
+        return Err(Error {
+            kind: super::ErrorKind::Native,
+            operation: Operation::ProgramPath,
+            native: code as _,
+        });
+    }
+    Ok(out.iter().position(|&byte| byte == 0).unwrap_or(out.len()))
 }

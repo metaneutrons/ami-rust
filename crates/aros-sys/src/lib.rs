@@ -1688,10 +1688,11 @@ unsafe extern "C" {
     ///
     /// The native `main` calls this once, before it calls the Rust entry point `rust_sdk_main`; the safe
     /// crates never call it. `argv` is kept and later served by [`sdk_arg_count`] and [`sdk_arg`].
+    /// When Workbench started the program, `argc` and `argv` are not used: the arguments are then the full
+    /// paths of the icons in the message from Workbench, the program first.
     ///
-    /// Returns 0 on success, 10 when the arguments are refused (`argc` outside 1..=32, a null `argv` or
-    /// null element, an element of 4096 bytes or more, or more than 4096 bytes in total including the
-    /// terminators), and 20 when the runtime cannot start: it already started, is active or is closing
+    /// Returns 0 on success, 10 when the arguments are refused (`argc` below 1, a null `argv` or
+    /// null element), and 20 when the runtime cannot start: it already started, is active or is closing
     /// (a second call after `sdk_end` also returns 20), the Exec or DOS library is not the expected
     /// version, `dos.library` cannot be opened, or the token space or the registry pool cannot be created.
     ///
@@ -1755,13 +1756,29 @@ unsafe extern "C" {
     /// Returns the number of program arguments passed to `sdk_begin`, including the program name.
     ///
     /// Returns 0 when the context check fails (see [`sdk_context`]), which cannot be told apart from an
-    /// empty list; `sdk_begin` guarantees at least one argument.
+    /// empty list; `sdk_begin` guarantees at least one argument, except when Workbench sends a message
+    /// without icons.
     ///
     /// # Safety
     ///
     /// `context` must be the current context key and the call must be on the owner task, otherwise the
     /// result is 0.
     pub fn sdk_arg_count(context: u64) -> usize;
+    /// Tells whether Workbench started the program (1) or a shell or another program did (0).
+    ///
+    /// # Safety
+    ///
+    /// The program must have been started with `sdk_begin`, as every program of this SDK is.
+    pub fn sdk_from_workbench() -> c_int;
+    /// Writes the full path of the file that the program was loaded from, with a NUL, to `buffer`.
+    ///
+    /// Returns 0, or the error code of DOS: 205 for a resident command, which has no file, and 120 when
+    /// the path does not fit.
+    ///
+    /// # Safety
+    ///
+    /// `buffer` must be valid for writes of `size` bytes.
+    pub fn sdk_program_path(buffer: *mut c_char, size: usize) -> core::ffi::c_long;
     /// Returns argument `index` and stores its length in `length`.
     ///
     /// The pointer is the argument string given to `sdk_begin` (the C storage keeps its NUL terminator),

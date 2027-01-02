@@ -34,7 +34,18 @@ You do not have to set a stack size. A program that needs more than 128 KiB in i
 
 Programs built with 0.5.0 or earlier are different: on ABI-v1 they start only when the stack is exactly 128 KiB, and on ABI-v11 they use the stack of the shell as it is. Run `Stack 131072` before you start one of those.
 
-Arguments reach the program as raw bytes through `Context::args`. The native start-up accepts at most 32 arguments, counting the program name, and at most 4096 argument bytes in total, counting a terminating NUL for each argument. More than that makes the program return code 10 before it runs.
+Arguments reach the program as raw bytes through `Context::args`.
+
+## Start from Workbench
+
+A program with an icon can be started with a double click. Without an icon of its own, the program is shown only when the drawer shows all files. Any tool icon will do: copy one next to the program and name it after it, with `.info` at the end.
+
+- `Context::args` and `std::env::args` then have the full path of the program, followed by the full paths of the files whose icons were chosen with it. A program that takes files as arguments therefore works for both ways of starting.
+- When the program prints something or reads its standard input, AROS opens a small console window for it. The window closes when the program ends, so the last lines and the message of a panic are hard to catch. Use a window or a requester of your own for what the user must see. A program that neither prints nor reads gets no such window.
+- Settings belong in the tool types of the icon, as the guide to [`aros-icon`](/api/aros-icon/) shows.
+- `Context::from_workbench` tells the two ways apart.
+
+Programs built with 0.6.0 or earlier do not start from Workbench. They end with return code 10 before they run.
 
 ## Keep a program in memory
 
@@ -57,7 +68,7 @@ Programs built with 0.6.0 or earlier run only once from memory. Every later star
 | Code | Meaning |
 | --- | --- |
 | 0 | The application function returned `AppStatus::Success`. |
-| 10 | `AppStatus::Error`, or too many or too long arguments (more than 32, or more than 4096 bytes). |
+| 10 | `AppStatus::Error`. Programs built with 0.6.0 or earlier also return it when Workbench starts them, and for more than 32 arguments or 4096 bytes of them. |
 | 20 | `AppStatus::Fatal`, a panic, or a refused start-up (wrong `exec.library` or `dos.library` version, no memory for the stack, or a resident program that is still running). |
 
 A panic never unwinds into AROS. The runtime enters its native fatal path and the program ends with `AppStatus::Fatal`. After the application function returns, the runtime releases every tracked resource, including handles whose Rust owners were forgotten.

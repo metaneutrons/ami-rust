@@ -66,7 +66,7 @@ The native bridge owns the memory of every rastport and of the buffers an area f
 
 ## Limits and behaviour
 
-- A bitmap is 1 to 32,767 pixels on a side with a depth of 1 to 8. Zero sides, larger sides and other depths are `Error::Invalid` before any library call. Truecolor bitmaps are not offered.
+- A bitmap is 1 to 32,767 pixels on a side with a depth of 1 to 8, or of 32-bit color from `rgb_bitmap`. Zero sides, larger sides and other depths are `Error::Invalid` before any library call.
 - A polygon has at most 256 points, and `fill_polygon` needs three. A fill allocates a vertex buffer and a one-bit scratch raster the size of the bitmap on its first use; that memory belongs to the rastport.
 - Text is at most 65,535 bytes per call. The default font is whatever the library gives a new rastport.
 - Coordinates are 16-bit. Drawing outside the bitmap is clipped by the library, and `read_pixel` returns `None` there.

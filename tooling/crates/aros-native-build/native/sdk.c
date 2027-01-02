@@ -1385,18 +1385,46 @@ static int byte_name(const uint8_t *p) {
  return 0;
 }
 static int argument_gate(int argc,char **argv) {
- if(argc<=0 || argc>32 || !argv)return 10;
- size_t bytes=0;
- for(int i=0;i<argc;i++){
-  if(!argv[i])return 10;
-  size_t n=0;while(n<4096 && argv[i][n])++n;
-  if(n==4096 || bytes>4096-(n+1))return 10;
-  bytes+=n+1;
- }
+ if(argc<=0 || !argv)return 10;
+ for(int i=0;i<argc;i++)if(!argv[i])return 10;
  return 0;
 }
+/* ---- Start from Workbench ----
+   The C start-up then has no arguments, and WBenchMsg holds the icons that the user chose: the program
+   first, then the files that it shall open. They become the arguments of the program, as full paths, for
+   Context::args and for std::env::args alike. The memory belongs to registry_pool. */
+struct AmiWBName { BPTR lock;const char *name; };
+struct AmiWBStartup {   /* struct WBStartup, which the headers of ABI-v11 in the toolchain lack */
+ struct Message message;struct MsgPort *process;BPTR segment;LONG num_args;char *tool_window;struct AmiWBName *arg_list;
+};
+extern struct AmiWBStartup *WBenchMsg;
+extern int __argc;
+extern char **__argv;
+static char *workbench_path(const struct AmiWBName *from) {
+ const char *name=from->name?from->name:"";
+ for(ULONG size=256;size<=32768;size*=2){
+  char *path=(char *)AllocPooled(registry_pool,size);if(!path)return NULL;
+  path[0]=0;
+  if((!from->lock || NameFromLock(from->lock,(STRPTR)path,(LONG)size)) &&
+     (!name[0] || AddPart((STRPTR)path,(CONST_STRPTR)name,size)))return path;
+  FreePooled(registry_pool,path,size);
+ }
+ /* A lock without a name, which a file system may have: the name alone is better than nothing. */
+ size_t size=strlen(name)+1;char *path=(char *)AllocPooled(registry_pool,(ULONG)size);
+ if(path)memcpy(path,name,size);
+ return path;
+}
+static int workbench_arguments(void) {
+ LONG count=WBenchMsg->arg_list && WBenchMsg->num_args>0?WBenchMsg->num_args:0;
+ char **list=(char **)AllocPooled(registry_pool,(ULONG)(((size_t)count+1)*sizeof(char *)));
+ if(!list)return -1;
+ for(LONG i=0;i<count;i++)if(!(list[i]=workbench_path(&WBenchMsg->arg_list[i])))return -1;
+ list[count]=NULL;__argv=list;__argc=(int)count;
+ return 0;
+}
+int sdk_from_workbench(void) {return WBenchMsg!=NULL;}
 int sdk_begin(int argc,char **argv) {
- int invalid=argument_gate(argc,argv);if(invalid)return invalid;
+ if(!WBenchMsg){int invalid=argument_gate(argc,argv);if(invalid)return invalid;}
  if(initialized || active || closing || !SysBase || !DOSBase)return 20;
  if(!compatible_exec(&SysBase->LibNode) || !compatible_dos(&DOSBase->dl_lib))return 20;
  initialized=1;owner=current_task();if(!owner)return 20;
@@ -1405,6 +1433,13 @@ int sdk_begin(int argc,char **argv) {
  if(!context_key){CloseLibrary(mandatory_dos);mandatory_dos=NULL;owner=NULL;return 20;}
  registry_pool=CreatePool(MEMF_ANY,8192,2048);
  if(!registry_pool){CloseLibrary(mandatory_dos);mandatory_dos=NULL;owner=NULL;context_key=0;return 20;}
+ if(WBenchMsg){
+  if(workbench_arguments()){
+   DeletePool(registry_pool);registry_pool=NULL;CloseLibrary(mandatory_dos);mandatory_dos=NULL;
+   owner=NULL;context_key=0;__argc=0;return 20;
+  }
+  argument_count=__argc;arguments=__argv;
+ }
  program_file_remember();
  main_streams[0]=Input();main_streams[1]=Output();main_streams[2]=ErrorOutput();
  claimed=0;active=1;return 0;
@@ -4451,6 +4486,7 @@ static int cleanup_remaining(void) {
  if(test_report_ledgers())cleanup_error=20;
 #endif
  uint64_t expired_key=context_key;
+ if(WBenchMsg){__argc=0;__argv=NULL;}   /* they were in the pool */
  arguments=NULL;argument_count=0;context_key=0;active=0;closing=0;owner=NULL;cleanup_resume_ready=0;
 #ifdef AMI_SDK_TESTING
  SdkError expired_error;uint64_t expired_out=0;unsigned expired_calls=0;
@@ -4568,16 +4604,9 @@ int main(int argc,char **argv) {
  char argument_bytes[4097];char *argument_rows[33];
  memset(argument_bytes,'x',sizeof(argument_bytes));argument_bytes[4095]=0;
  for(size_t i=0;i<33;i++)argument_rows[i]=(char *)"";
- int argument_ok=argument_gate(32,argument_rows)==0 && argument_gate(33,argument_rows)==10;
+ int argument_ok=argument_gate(33,argument_rows)==0 && argument_gate(0,argument_rows)==10 && argument_gate(1,NULL)==10;
  argument_rows[0]=argument_bytes;argument_ok=argument_ok && argument_gate(1,argument_rows)==0;
- argument_bytes[4095]='x';argument_bytes[4096]=0;argument_ok=argument_ok && argument_gate(1,argument_rows)==10;
- argument_rows[0]=NULL;argument_ok=argument_ok && argument_gate(1,argument_rows)==10;
- argument_rows[0]=argument_bytes;argument_rows[1]=(char *)"";
- argument_bytes[4094]=0;argument_ok=argument_ok && argument_gate(2,argument_rows)==0;
- argument_bytes[4094]='x';argument_bytes[4095]=0;argument_ok=argument_ok && argument_gate(2,argument_rows)==10;
- argument_bytes[127]=0;for(size_t i=0;i<32;i++)argument_rows[i]=argument_bytes;
- argument_ok=argument_ok && argument_gate(32,argument_rows)==0;
- argument_bytes[127]='x';argument_bytes[128]=0;argument_ok=argument_ok && argument_gate(32,argument_rows)==10;
+ argument_rows[32]=NULL;argument_ok=argument_ok && argument_gate(33,argument_rows)==10 && argument_gate(32,argument_rows)==0;
  uint64_t saved_backend_errors=backend_errors;
  /* Checker copy only: no fake pointer is passed to an OS release. */
  backend_acquire(1,UINTPTR_MAX,64);

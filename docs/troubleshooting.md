@@ -125,7 +125,7 @@ Return code 20 is also what `AppStatus::Fatal` and a panic produce. If your prog
 
 ### The program returns code 10 before doing anything
 
-The start-up refuses an argument list that is too long. The limits are 32 arguments, counting the program name as one, and 4096 bytes in total, counting a terminating NUL for each argument. Pass fewer arguments, or read the data from a file.
+Programs built with 0.6.0 or earlier do not start from Workbench, and they refuse more than 32 arguments, counting the program name as one, and more than 4096 bytes in total. Build the program again with a later version, or start it from a shell with fewer arguments.
 
 Return code 10 is also what `AppStatus::Error` produces, so if your program does start, look for that too.
 

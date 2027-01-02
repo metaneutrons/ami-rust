@@ -1795,6 +1795,47 @@
           }
         ]
       }
+    },
+    {
+      "path": "tests/workbench-start",
+      "run": {
+        "stack": 131072,
+        "modes": [
+          {
+            "name": "start",
+            "before": [
+              "Wait 8"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT shell: ok",
+              "RESULT program: ok",
+              "RESULT file: ok",
+              "RESULT project: ok"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "path": "tests/workbench-start-std",
+      "run": {
+        "stack": 131072,
+        "modes": [
+          {
+            "name": "start",
+            "before": [
+              "Wait 8"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT program: ok",
+              "RESULT file: ok",
+              "RESULT after a panic: ok"
+            ]
+          }
+        ]
+      }
     }
   ],
   "in_development": [],

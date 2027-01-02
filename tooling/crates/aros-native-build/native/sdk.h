@@ -170,6 +170,7 @@ uintptr_t sdk_do_method_a(void *,void *);
 uintptr_t sdk_do_super_method_a(void *,void *,void *);
 uintptr_t sdk_coerce_method_a(void *,void *,void *);
 size_t sdk_arg_count(uint64_t);
+int sdk_from_workbench(void);
 const uint8_t *sdk_arg(uint64_t,size_t,size_t *);
 void *sdk_alloc(size_t,size_t);
 void sdk_dealloc(void *,size_t,size_t);

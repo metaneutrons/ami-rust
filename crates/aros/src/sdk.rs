@@ -206,6 +206,8 @@ pub enum Operation {
     Pattern = 66,
     /// Searching with a pattern.
     PatternSearch = 67,
+    /// Reading the path of this program.
+    ProgramPath = 68,
 }
 
 /// Allocation-free error returned by a safe SDK operation.
@@ -911,8 +913,8 @@ impl<'ctx> Stderr<'ctx> {
 
 /// The standard input of the program.
 ///
-/// From a Shell this is the console, or the file after `<`. A program that Workbench started has
-/// none, and reading fails.
+/// From a Shell this is the console, or the file after `<`. For a program that Workbench started,
+/// AROS opens a window and waits for input there.
 ///
 /// The value reads ahead to find the end of a line, so keep one for the whole program: bytes it has
 /// read and not returned are lost when it is dropped.
