@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/aros", "crates/aros-sys", "crates/aros-mui-sys", "crates/aros-mui", "crates/aros-timer", "crates/aros-graphics", "crates/aros-intuition", "crates/aros-asl", "crates/aros-locale", "crates/aros-icon", "crates/aros-workbench", "crates/aros-clipboard", "crates/aros-cybergraphics", "crates/aros-font", "crates/aros-rexx", "crates/aros-commodities", "crates/aros-audio", "crates/aros-datatypes", "examples/minimal", "examples/sha256sum", "tests/qualification", "tests/dependencies"]
+members = ["crates/aros", "crates/aros-sys", "crates/aros-mui-sys", "crates/aros-mui", "crates/aros-timer", "crates/aros-graphics", "crates/aros-intuition", "crates/aros-asl", "crates/aros-locale", "crates/aros-icon", "crates/aros-workbench", "crates/aros-clipboard", "crates/aros-cybergraphics", "crates/aros-font", "crates/aros-iff", "crates/aros-devices", "crates/aros-rexx", "crates/aros-commodities", "crates/aros-audio", "crates/aros-datatypes", "examples/minimal", "examples/sha256sum", "tests/qualification", "tests/dependencies"]
 exclude = ["examples/mui-hello"]
 [workspace.package]
 version = "0.6.0"

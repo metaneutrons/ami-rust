@@ -32,9 +32,12 @@ const DOS_NAME: &[u8] = b"dos.library";
 const DOS_VERSION: u16 = 36;
 
 const ACCESS_READ: i32 = -2;
+const DTST_RAM: u32 = 1;
 const DTST_FILE: u32 = 2;
+const DTWM_RAW: u32 = 1;
 
 const DTA_DUMMY: u32 = sys::TAG_USER + 0x1000;
+const DTA_BASE_NAME: u32 = DTA_DUMMY + 30;
 const DTA_GROUP_ID: u32 = DTA_DUMMY + 31;
 const DTA_SOURCE_TYPE: u32 = DTA_DUMMY + 101;
 const PDTA_BIT_MAP_HEADER: u32 = DTA_DUMMY + 201;
@@ -51,7 +54,8 @@ const SDTA_RIGHT_SAMPLE: u32 = SDTA_DUMMY + 14;
 const SDTA_SAMPLE_TYPE: u32 = SDTA_DUMMY + 30;
 
 const PMODE_V43: usize = 1;
-const PDTM_READPIXELARRAY: usize = 0x600 + 0x60 + 1;
+const PDTM_WRITEPIXELARRAY: usize = 0x600 + 0x60;
+const PDTM_READPIXELARRAY: usize = PDTM_WRITEPIXELARRAY + 1;
 
 /// Why a file could not be loaded.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -196,6 +200,46 @@ pub struct Sound {
 }
 
 /// An empty vector with room for `capacity` elements.
+/// A file format for [`DataTypes::save_picture`]. Available since 0.7.0.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum PictureFile {
+    /// PNG: exact colours, and alpha values if the picture has them.
+    Png,
+    /// JPEG: small files for photos, with slightly changed colours.
+    Jpeg,
+    /// BMP: exact colours in large files.
+    Bmp,
+}
+
+impl PictureFile {
+    const fn datatype(self) -> &'static CStr {
+        match self {
+            Self::Png => c"png",
+            Self::Jpeg => c"jpeg",
+            Self::Bmp => c"bmp",
+        }
+    }
+}
+
+/// Brings pixels into the order red, green, blue, or with `alpha` into alpha, red, green, blue.
+fn convert(pixels: &[u8], format: PixelFormat, alpha: bool) -> Result<Vec<u8>, Error> {
+    let bytes = format.bytes_per_pixel();
+    let mut converted = vector(pixels.len() / bytes * if alpha { 4 } else { 3 })?;
+    for pixel in pixels.chunks_exact(bytes) {
+        let (opacity, colour) = match format {
+            PixelFormat::Rgb => (255, pixel),
+            PixelFormat::Rgba => (pixel[3], &pixel[..3]),
+            PixelFormat::Argb => (pixel[0], &pixel[1..]),
+        };
+        if alpha {
+            converted.push(opacity);
+        }
+        converted.extend_from_slice(colour);
+    }
+    Ok(converted)
+}
+
 fn vector<T>(capacity: usize) -> Result<Vec<T>, Error> {
     let mut vector = Vec::new();
     vector
@@ -242,7 +286,20 @@ unsafe fn interleave<T: Copy>(
 struct BitMapHeader {
     width: u16,
     height: u16,
+    left: i16,
+    top: i16,
+    depth: u8,
+    masking: u8,
+    compression: u8,
+    pad: u8,
+    transparent: u16,
+    aspect: [u8; 2],
+    page_width: u16,
+    page_height: u16,
 }
+
+/// The picture has alpha values (`mskHasAlpha`).
+const MASKING_ALPHA: u8 = 4;
 
 /// The start of `struct DataType`: two nodes and then the header.
 #[repr(C)]
@@ -390,7 +447,7 @@ impl<'ctx> DataTypes<'ctx> {
             return Err(Error::Unsupported);
         }
         // SAFETY: the header belongs to the object.
-        let BitMapHeader { width, height } = unsafe { header.read_unaligned() };
+        let BitMapHeader { width, height, .. } = unsafe { header.read_unaligned() };
         if width == 0 || height == 0 {
             return Err(Error::Unsupported);
         }
@@ -515,6 +572,108 @@ impl<'ctx> DataTypes<'ctx> {
         Ok(text)
     }
 
+    /// Saves a picture, in place of the file at `path`. `format` says how `picture` stores its
+    /// pixels.
+    ///
+    /// The datatype for the file format does the work, so it must be installed, as it is in every
+    /// AROS. PNG keeps the alpha values of a picture that has some; the other formats drop them.
+    /// Available since 0.7.0.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] if the number of pixels does not match the size,
+    /// [`Error::Unsupported`] if the datatype is not installed, and [`Error::Unreadable`] with the
+    /// code of `dos.library` if the file cannot be written. No incomplete file remains.
+    pub fn save_picture(
+        &self,
+        path: &[u8],
+        picture: &Picture,
+        format: PixelFormat,
+        file: PictureFile,
+    ) -> Result<(), Error> {
+        let path = terminated(path)?;
+        let (width, height) = (usize::from(picture.width), usize::from(picture.height));
+        if width == 0
+            || height == 0
+            || picture.pixels.len() != width * height * format.bytes_per_pixel()
+        {
+            return Err(Error::Invalid);
+        }
+        let alpha = file == PictureFile::Png && format != PixelFormat::Rgb;
+        let pixels = convert(&picture.pixels, format, alpha)?;
+        let library = base(&self.library)?;
+        let tags = [
+            (DTA_SOURCE_TYPE, DTST_RAM as usize),
+            (DTA_BASE_NAME, file.datatype().as_ptr() as usize),
+            (PDTA_DEST_MODE, PMODE_V43),
+            (sys::TAG_DONE, 0),
+        ]
+        .map(|(tag, data)| TagItem { tag, data });
+        // SAFETY: the library is open, and the closed tag list lives through the call.
+        let object = unsafe {
+            sys::datatypes::new_dt_object_a(library, core::ptr::null_mut(), tags.as_ptr())
+        };
+        if object.is_null() {
+            return Err(match self.last_error()? {
+                Error::OutOfMemory => Error::OutOfMemory,
+                _ => Error::Unsupported,
+            });
+        }
+        let object = self.register(object)?;
+        let header = object
+            .attribute(PDTA_BIT_MAP_HEADER)?
+            .ok_or(Error::Unsupported)? as *mut BitMapHeader;
+        if header.is_null() {
+            return Err(Error::Unsupported);
+        }
+        let depth = if alpha { 32 } else { 24 };
+        // SAFETY: the header belongs to the object, which takes the size from it.
+        unsafe {
+            (&raw mut (*header).width).write(picture.width);
+            (&raw mut (*header).height).write(picture.height);
+            (&raw mut (*header).page_width).write(picture.width);
+            (&raw mut (*header).page_height).write(picture.height);
+            (&raw mut (*header).depth).write(depth);
+            if alpha {
+                (&raw mut (*header).masking).write(MASKING_ALPHA);
+            }
+        }
+        // `struct pdtBlitPixelArray`, as in `picture`.
+        let mut message = [
+            PDTM_WRITEPIXELARRAY,
+            pixels.as_ptr() as usize,
+            if alpha { 2 } else { 0 },
+            width * if alpha { 4 } else { 3 },
+            0,
+            0,
+            width,
+            height,
+        ];
+        // SAFETY: the object is a picture, and the buffer has all rows of it.
+        let taken =
+            unsafe { sys::do_method_a(object.object.cast(), message.as_mut_ptr().cast()) } as u32;
+        if taken == 0 {
+            return Err(Error::OutOfMemory);
+        }
+        // SAFETY: the library and the object are open, and the path is NUL-terminated.
+        let saved = unsafe {
+            sys::datatypes::save_dt_object_a(
+                library,
+                object.object,
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+                path.as_ptr().cast_mut().cast(),
+                DTWM_RAW,
+                0,
+                core::ptr::null_mut(),
+            )
+        };
+        if saved == 0 {
+            return Err(self.last_error()?);
+        }
+        Ok(())
+    }
+
     /// Makes an object from a file of the given group.
     fn load(
         &self,
@@ -555,6 +714,12 @@ impl<'ctx> DataTypes<'ctx> {
             }
             return Err(error);
         }
+        self.register(object)
+    }
+
+    /// Takes care of a new object.
+    fn register(&self, object: *mut c_void) -> Result<Object<'_, 'ctx>, Error> {
+        let library = base(&self.library)?;
         let mut error = SdkError { kind: 0, native: 0 };
         // SAFETY: the object is new and ours, and the library disposes of it.
         let token = unsafe {
@@ -633,7 +798,9 @@ impl Drop for Object<'_, '_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DataType, DataTypeHeader, Error, Group, interleave};
+    use super::{
+        BitMapHeader, DataType, DataTypeHeader, Error, Group, PixelFormat, convert, interleave,
+    };
     use core::mem::offset_of;
 
     #[test]
@@ -650,6 +817,18 @@ mod tests {
     }
 
     #[test]
+    fn converts_pixels() {
+        let rgba = [1, 2, 3, 4, 5, 6, 7, 8];
+        let argb = [4, 1, 2, 3, 8, 5, 6, 7];
+        let rgb = [1, 2, 3, 5, 6, 7];
+        assert_eq!(convert(&rgba, PixelFormat::Rgba, true).unwrap(), argb);
+        assert_eq!(convert(&argb, PixelFormat::Argb, true).unwrap(), argb);
+        assert_eq!(convert(&argb, PixelFormat::Argb, false).unwrap(), rgb);
+        assert_eq!(convert(&rgba, PixelFormat::Rgba, false).unwrap(), rgb);
+        assert_eq!(convert(&rgb, PixelFormat::Rgb, false).unwrap(), rgb);
+    }
+
+    #[test]
     fn knows_groups_and_errors() {
         assert_eq!(Group::new(*b"pict"), Group::Picture);
         assert_eq!(Group::new(*b"abcd"), Group::Other(*b"abcd"));
@@ -660,6 +839,8 @@ mod tests {
 
     #[test]
     fn matches_the_library_structures() {
+        assert_eq!(offset_of!(BitMapHeader, depth), 8);
+        assert_eq!(offset_of!(BitMapHeader, page_width), 16);
         assert_eq!(offset_of!(DataType, header), 64);
         assert_eq!(offset_of!(DataTypeHeader, group), 32);
         assert_eq!(offset_of!(DataTypeHeader, id), 36);

@@ -368,10 +368,21 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         "end-main-busy" => {
-            let started = Instant::now();
-            thread::spawn(move || { let mut x = 0u64; while started.elapsed() < Duration::from_millis(1500) { x = x.wrapping_add(1); std::hint::black_box(x); } println!("RESULT threads the busy thread finished its work before the program ended ok"); });
+            // The thread computes on after main's last output, for a time and for a number of steps: if the
+            // computer stands still for a moment, only the time passes. Both must not print at once, because
+            // a thread that waits for the output ends with the program.
+            let printed = Arc::new(AtomicBool::new(false));
+            let seen = printed.clone();
+            thread::spawn(move || {
+                let mut x = 0u64;
+                while !seen.load(SeqCst) { x = std::hint::black_box(x.wrapping_add(1)); }
+                let (since, mut steps) = (Instant::now(), 0u32);
+                while since.elapsed() < Duration::from_millis(1500) || steps < 200_000 { steps = std::hint::black_box(steps.saturating_add(1)); }
+                println!("RESULT threads the busy thread finished its work before the program ended ok");
+            });
             thread::sleep(Duration::from_millis(50));
             println!("RESULT threads main returns while a thread computes ok");
+            printed.store(true, SeqCst);
             return ExitCode::SUCCESS;
         }
         "end-thread-exit" => {

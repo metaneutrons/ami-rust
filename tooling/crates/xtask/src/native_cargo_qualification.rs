@@ -44,7 +44,7 @@ const VENDOR_SHA256: &str = "dea3c4d945f31406cdfe824581592a9253f1afcffe8423e8a1b
 const VENDOR_SOURCE_LOCKS: [(&str, &str); 2] = [
     (
         "Cargo.lock",
-        "6bb54627627ef4dc61486b5a3c247093c001c3f1b3c46a50c878feb976cd55d9",
+        "eca6318bc3a240c2cff56f0c3e2dce31bb6d65c3e04c2b2cc0b08c6cf28d133a",
     ),
     (
         "tooling/Cargo.lock",

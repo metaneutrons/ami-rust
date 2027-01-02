@@ -1,9 +1,9 @@
 ---
-title: "aros-audio: sound output"
-description: "Plays samples through ahi.device: buffers without gaps, volume and position, waiting or not, next to the sound of other programs."
+title: "aros-audio: sound output and recording"
+description: "Plays and records samples through ahi.device: buffers without gaps, volume and position, waiting or not, next to the sound of other programs."
 ---
 
-`aros-audio` plays sound that the program computes or reads. It uses `ahi.device`, which mixes the sound of all programs and converts it for the hardware. The crate is `no_std` and is the same on ABI-v1 and ABI-v11. The rules shared by every handle are in the [programming model](/api/); every item is listed in the [reference](/reference/aros_audio/). It is available since 0.5.0.
+`aros-audio` plays sound that the program computes or reads, and records from a microphone or line input. It uses `ahi.device`, which mixes the sound of all programs and converts it for the hardware. The crate is `no_std` and is the same on ABI-v1 and ABI-v11. The rules shared by every handle are in the [programming model](/api/); every item is listed in the [reference](/reference/aros_audio/). It is available since 0.5.0, and recording since 0.7.0.
 
 | Item | Use |
 | --- | --- |
@@ -13,6 +13,10 @@ description: "Plays samples through ahi.device: buffers without gaps, volume and
 | `Output::drain()`, `stop()` | Waits for the end, or stops at once. |
 | `Output::pending()` | The number of buffers that are playing or waiting. |
 | `Output::set_volume`, `set_position` | Volume and stereo position of the next samples. |
+| `InputBuilder::new(frequency, channels)`, `unit`, `frames`, `open` | Describes the input and starts to record. |
+| `Input::record(samples)` | Fills all samples and waits for the sound. |
+| `Input::read(samples)` | Takes what has been recorded without waiting, and returns how many samples it is. |
+| `Input::lost()`, `clear()` | The frames lost because the program was late, and a new start. |
 
 ```rust
 use aros::Context;
@@ -42,8 +46,30 @@ A program with a window uses `write` instead of `play`. `Output::signal_mask` is
 
 The sound has a gap if the program does not fill the next buffer in time. An output has two buffers: while one plays, the program fills the other. The default of 8192 frames gives it about 190 ms at 44100 frames per second. `OutputBuilder::frames` changes that. A call of `write` with few samples uses up a whole buffer, so collect the samples first.
 
+## Recording
+
+```rust
+use aros::Context;
+use aros_audio::{Channels, Error, InputBuilder};
+
+fn loudest(context: &Context) -> Result<u16, Error> {
+    let mut input = InputBuilder::new(44_100, Channels::Mono).open(context)?;
+    let mut samples = [0i16; 4_410];
+    input.record(&mut samples)?;
+    Ok(samples.iter().map(|sample| sample.unsigned_abs()).max().unwrap_or(0))
+}
+```
+
+An input records from the moment it is opened, in the background. The user chooses the microphone or line input and its level in the AHI preferences. Samples are `i16`. The first tenth of a second is left out, because the device starts with what it still has from an earlier recording.
+
+Calls of `record` continue where the last one ended. The buffers of the input hold at least a fifth of a second. If the program is later than that, frames are lost, and `lost` tells how many. `Input::signal_mask` is the signal that arrives when a buffer is full.
+
+The device converts to another frequency without a filter, and where a buffer of the hardware ends, up to one sample is missing. For good quality record with the frequency that is set for the unit in the AHI preferences. Mono is the left channel.
+
+Not all drivers can record: the one for HD Audio can, those for AC97 and the Raspberry Pi cannot. `open` still works, and `record` and `read` return `Error::Recording`. Some hardware cannot play and record at the same time.
+
 ## Without sound hardware
 
 `open` returns `Error::Unavailable` if `ahi.device` cannot be opened. If the system has an audio mode that needs no hardware, the output works and nobody hears it. Such a mode may drop the sound at once, so do not use the sound as a clock.
 
-Dropping an output stops the sound at once. Call `drain` first to hear the end.
+Dropping an output stops the sound at once, and dropping an input ends the recording. Call `drain` first to hear the end.

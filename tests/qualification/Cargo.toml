@@ -25,6 +25,8 @@ aros-workbench = { version = "=0.6.0", path = "../../crates/aros-workbench" }
 aros-clipboard = { version = "=0.6.0", path = "../../crates/aros-clipboard" }
 aros-cybergraphics = { version = "=0.6.0", path = "../../crates/aros-cybergraphics" }
 aros-font = { version = "=0.6.0", path = "../../crates/aros-font" }
+aros-iff = { version = "=0.6.0", path = "../../crates/aros-iff" }
+aros-devices = { version = "=0.6.0", path = "../../crates/aros-devices" }
 aros-rexx = { version = "=0.6.0", path = "../../crates/aros-rexx" }
 aros-commodities = { version = "=0.6.0", path = "../../crates/aros-commodities" }
 aros-audio = { version = "=0.6.0", path = "../../crates/aros-audio" }

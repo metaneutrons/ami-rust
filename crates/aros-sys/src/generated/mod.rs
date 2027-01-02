@@ -7,6 +7,6 @@ mod backend;
 mod backend;
 
 pub use backend::{
-    asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale, timer,
-    utility, workbench,
+    asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale,
+    lowlevel, timer, utility, workbench,
 };

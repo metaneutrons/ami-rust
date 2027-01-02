@@ -213,6 +213,9 @@ int sdk_io_set_time(uint64_t,uint64_t,uint32_t,uint32_t,SdkError *);
 int sdk_io_time(uint64_t,uint64_t,uint32_t *,uint32_t *,SdkError *);
 int sdk_io_result(uint64_t,uint64_t,int32_t *,uint32_t *,SdkError *);
 int sdk_io_clip_id(uint64_t,uint64_t,int32_t *,SdkError *);
+typedef struct { uint32_t buffer,baud,break_time;uint8_t data_bits,stop_bits,flags,pad; } SdkSerial;
+int sdk_io_serial_set(uint64_t,uint64_t,const SdkSerial *,SdkError *);
+int sdk_io_serial_status(uint64_t,uint64_t,uint32_t *,SdkError *);
 int sdk_io_do(uint64_t,uint64_t,int32_t *,SdkError *);
 int sdk_io_send(uint64_t,uint64_t,SdkError *);
 int sdk_io_check(uint64_t,uint64_t,SdkError *);
@@ -280,6 +283,15 @@ int sdk_gfx_font_info(const void *,SdkFontInfo *);
 uint64_t sdk_object_register(uint64_t,int32_t,void *,void *,SdkError *);
 int sdk_object_release(uint64_t,uint64_t,SdkError *);
 size_t sdk_object_count(void);
+uint64_t sdk_midi_new(uint64_t,void *,const uint8_t *,size_t,uint32_t,uint32_t,SdkError *);
+int sdk_midi_link(uint64_t,uint64_t,int32_t,const uint8_t *,size_t,SdkError *);
+uint32_t sdk_midi_mask(uint64_t,uint64_t);
+int sdk_midi_next(uint64_t,uint64_t,uint32_t *,SdkError *);
+int sdk_midi_send(uint64_t,uint64_t,uint32_t,SdkError *);
+int sdk_midi_sysex_send(uint64_t,uint64_t,const uint8_t *,size_t,SdkError *);
+int64_t sdk_midi_sysex_read(uint64_t,uint64_t,uint8_t *,size_t,SdkError *);
+int sdk_midi_drop(uint64_t,uint64_t,SdkError *);
+int64_t sdk_midi_cluster(uint64_t,void *,size_t,uint8_t *,size_t);
 #define SDK_REXX_NAME_MAX 63
 #define SDK_REXX_STRING_MAX 65535
 #define SDK_REXX_ARGUMENTS 16
@@ -312,6 +324,12 @@ int sdk_audio_write(uint64_t,uint64_t,const void *,size_t,const SdkAudioFormat *
 int sdk_audio_pending(uint64_t,uint64_t,int32_t *,SdkError *);
 int sdk_audio_stop(uint64_t,uint64_t,SdkError *);
 int sdk_audio_close(uint64_t,uint64_t,SdkError *);
+uint64_t sdk_capture_open(uint64_t,uint32_t,uint32_t,uint32_t,size_t,SdkError *);
+uint32_t sdk_capture_mask(uint64_t,uint64_t);
+int64_t sdk_capture_read(uint64_t,uint64_t,void *,size_t,int32_t *,SdkError *);
+uint64_t sdk_capture_lost(uint64_t,uint64_t);
+int sdk_capture_clear(uint64_t,uint64_t,SdkError *);
+int sdk_capture_close(uint64_t,uint64_t,SdkError *);
 uint64_t sdk_intui_title_new(uint64_t,const uint8_t *,size_t,SdkError *);
 const char *sdk_intui_title_ptr(uint64_t,uint64_t);
 int sdk_intui_window_set_title(uint64_t,uint64_t,const uint8_t *,size_t,SdkError *);

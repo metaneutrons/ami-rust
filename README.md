@@ -147,8 +147,9 @@ icons and menu items on `workbench.library`) are available since 0.2.0. `aros-cl
 (copy and paste on `clipboard.device`), `aros-cybergraphics` (pixel buffers and
 colors on `cybergraphics.library`), `aros-font` (fonts on `diskfont.library`), `aros-rexx` (ARexx on
 `rexxsyslib.library`), `aros-commodities` (hotkeys on `commodities.library`),
-`aros-audio` (sound on `ahi.device`) and `aros-datatypes` (files of every format
-the system knows) are available since 0.5.0.
+`aros-audio` (sound and recording on `ahi.device`) and `aros-datatypes` (files of every format
+the system knows) are available since 0.5.0. `aros-iff` (IFF files) and
+`aros-devices` (serial ports, printers, joysticks and MIDI) are new in 0.7.0.
 
 The focused `aros-elf` and `aros-native-build` crates are maintainer and build
 support, not application API crates.

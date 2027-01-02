@@ -757,7 +757,7 @@ pub fn painting(context: &Context) -> bool {
                 must!(buffer.swap());
             }
             // The one behind is the last but one, which was red.
-            let mut canvas = buffer.canvas();
+            let canvas = buffer.canvas();
             let Some(shown) = seen(&cyber, &canvas, 50, 50) else {
                 return Err(Failed(line!().into()));
             };

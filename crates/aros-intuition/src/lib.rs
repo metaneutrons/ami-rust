@@ -59,7 +59,7 @@ pub use gadget::{Gadget, LabelPlace, MAX_STRING_BYTES, Text};
 pub use menu::MenuLine;
 pub use pen::{Pen, Rgb};
 pub use pointer::{MAX_POINTER_SIZE, Pointer, PointerImage};
-pub use screen::{DrawPens, Screen, ScreenBuilder, ScreenInfo};
+pub use screen::{AnyScreen, DrawPens, Screen, ScreenBuilder, ScreenInfo};
 
 pub use requester::{MAX_REQUESTER_BUTTON_BYTES, MAX_REQUESTER_TEXT_BYTES, Requester};
 

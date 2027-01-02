@@ -290,8 +290,8 @@ compile_error!("aros-sys requires AROS ABI-v1 or ABI-v11");
 
 mod generated;
 pub use generated::{
-    asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale, timer,
-    utility, workbench,
+    asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale,
+    lowlevel, timer, utility, workbench,
 };
 
 /// The C bridge's error record (`native` holds the immediately captured
@@ -741,6 +741,28 @@ pub const IO_KIND_TIMER: i32 = 1;
 /// Request kind for `sdk_io_new`: the `IOClipReq` of `clipboard.device`, a standard request followed by
 /// a clip identifier.
 pub const IO_KIND_CLIP: i32 = 2;
+/// Request kind for `sdk_io_new`: the `IOExtSer` of `serial.device`, a standard request followed by the
+/// settings of the port.
+pub const IO_KIND_SERIAL: i32 = 3;
+/// The settings of a serial port for [`sdk_io_serial_set`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SdkSerial {
+    /// The size of the input buffer in bytes.
+    pub buffer: u32,
+    /// Bits per second.
+    pub baud: u32,
+    /// The length of a break in microseconds.
+    pub break_time: u32,
+    /// The bits of a character.
+    pub data_bits: u8,
+    /// The stop bits after a character.
+    pub stop_bits: u8,
+    /// The `SERF_` bits.
+    pub flags: u8,
+    /// Zero.
+    pub pad: u8,
+}
 /// Object kind of a font from `OpenFont` or `OpenDiskFont`, given back with `CloseFont`; its library is
 /// `graphics.library`.
 pub const OBJECT_FONT: i32 = 0;
@@ -2161,7 +2183,8 @@ unsafe extern "C" {
     /// Creates an I/O request for a device and returns a handle for it.
     ///
     /// `kind` is `IO_KIND_STANDARD` (0, an `IOStdReq` with a data area), `IO_KIND_TIMER` (1, a
-    /// `timerequest`) or `IO_KIND_CLIP` (2, an `IOClipReq` with a data area); anything else is `ERROR_KIND_INPUT`. `capacity` is the size in bytes of the
+    /// `timerequest`), `IO_KIND_CLIP` (2, an `IOClipReq` with a data area) or `IO_KIND_SERIAL` (3, an
+    /// `IOExtSer` with a data area); anything else is `ERROR_KIND_INPUT`. `capacity` is the size in bytes of the
     /// bridge-owned data area, at most 65536; it must be 0 for a timer request. The request replies to the
     /// device's reply port. Returns 0 on failure (`ERROR_KIND_STATE` for an unknown device,
     /// `ERROR_KIND_INPUT`, `ERROR_KIND_NATIVE` with `ERROR_NO_FREE_STORE`, or `ERROR_KIND_LIMIT`).
@@ -2305,6 +2328,30 @@ unsafe extern "C" {
     /// `id` must be valid for a write of an `i32`, and `error` must be null or valid for a write of an
     /// `SdkError`.
     pub fn sdk_io_clip_id(context: u64, request: u64, id: *mut i32, error: *mut SdkError) -> c_int;
+    /// Writes the settings into an idle request of kind `IO_KIND_SERIAL`. The command 11
+    /// (`SDCMD_SETPARAMS`) then sends them. Returns 0 or -1.
+    ///
+    /// # Safety
+    ///
+    /// `set` must be valid for a read, and `error` must be null or valid for a write of an `SdkError`.
+    pub fn sdk_io_serial_set(
+        context: u64,
+        request: u64,
+        set: *const SdkSerial,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Reads the status bits that the command 9 (`SDCMD_QUERY`) left in an idle request of kind
+    /// `IO_KIND_SERIAL`. Returns 0 or -1.
+    ///
+    /// # Safety
+    ///
+    /// `status` must be valid for a write, and `error` must be null or valid for a write of an `SdkError`.
+    pub fn sdk_io_serial_status(
+        context: u64,
+        request: u64,
+        status: *mut u32,
+        error: *mut SdkError,
+    ) -> c_int;
     /// Performs an idle request synchronously (`DoIO`) and stores the device's result in `device_error`.
     ///
     /// `device_error` receives the signed byte `DoIO` returned (0 is success). The request stays idle
@@ -2605,7 +2652,104 @@ unsafe extern "C" {
     ///
     /// `error` must be null or valid for a write of an `SdkError`.
     pub fn sdk_object_release(context: u64, object: u64, error: *mut SdkError) -> c_int;
-    /// Returns how many objects are registered with [`sdk_object_register`].
+    /// Creates a port of the program in `camd.library` and returns a handle for it, or 0. It has room for
+    /// `messages` messages and `sysex` bytes of system exclusive data. What is open at `sdk_end` is
+    /// closed there.
+    ///
+    /// # Safety
+    ///
+    /// `base` must be the open `camd.library`, `name` must be valid for `length` bytes, and `error` must be
+    /// null or valid for a write of an `SdkError`.
+    pub fn sdk_midi_new(
+        context: u64,
+        base: *mut c_void,
+        name: *const u8,
+        length: usize,
+        messages: u32,
+        sysex: u32,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Connects a port with a cluster, for sending if `sends` is not 0 and for receiving otherwise. It
+    /// takes the place of the former connection. A `length` of 0 only ends that one.
+    ///
+    /// # Safety
+    ///
+    /// `cluster` must be valid for `length` bytes, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_midi_link(
+        context: u64,
+        port: u64,
+        sends: i32,
+        cluster: *const u8,
+        length: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the signal that a received message sets, or 0.
+    ///
+    /// # Safety
+    ///
+    /// No pointer is involved. Use it on the owner task only.
+    pub fn sdk_midi_mask(context: u64, port: u64) -> u32;
+    /// Takes the next message, its first byte in the top eight bits. Returns 1, 0 if none waits, or -1.
+    ///
+    /// # Safety
+    ///
+    /// `message` must be valid for a write, and `error` must be null or valid for a write of an `SdkError`.
+    pub fn sdk_midi_next(context: u64, port: u64, message: *mut u32, error: *mut SdkError)
+    -> c_int;
+    /// Sends a message, its first byte in the top eight bits.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write of an `SdkError`.
+    pub fn sdk_midi_send(context: u64, port: u64, message: u32, error: *mut SdkError) -> c_int;
+    /// Sends a system exclusive message with its first byte 0xF0 and its last byte 0xF7.
+    ///
+    /// # Safety
+    ///
+    /// `data` must be valid for `length` bytes, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_midi_sysex_send(
+        context: u64,
+        port: u64,
+        data: *const u8,
+        length: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Copies the bytes of the system exclusive message that [`sdk_midi_next`] reported with 0xF0, and
+    /// returns their number.
+    ///
+    /// # Safety
+    ///
+    /// `out` must be valid for writes of `size` bytes, and `error` must be null or valid for a write of an
+    /// `SdkError`.
+    pub fn sdk_midi_sysex_read(
+        context: u64,
+        port: u64,
+        out: *mut u8,
+        size: usize,
+        error: *mut SdkError,
+    ) -> i64;
+    /// Closes a port.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write of an `SdkError`.
+    pub fn sdk_midi_drop(context: u64, port: u64, error: *mut SdkError) -> c_int;
+    /// Copies the name of the cluster with the number `index` and returns its full length, or -1 after the
+    /// last one.
+    ///
+    /// # Safety
+    ///
+    /// `base` must be the open `camd.library`, and `out` must be valid for writes of `size` bytes.
+    pub fn sdk_midi_cluster(
+        context: u64,
+        base: *mut c_void,
+        index: usize,
+        out: *mut u8,
+        size: usize,
+    ) -> i64;
+    /// Returns how many objects are registered with [`sdk_object_register`], MIDI ports included.
     ///
     /// The count is separate from [`SdkStats`], whose layout stays as it is.
     ///
@@ -2883,6 +3027,62 @@ unsafe extern "C" {
     ///
     /// `error` must be null or valid for a write.
     pub fn sdk_audio_close(context: u64, audio: u64, error: *mut SdkError) -> c_int;
+    /// Opens a unit of `ahi.device` and starts to record signed 16-bit samples in parts of `frames` frames.
+    ///
+    /// `channels` is 1 or 2, `frequency` 1000 to 192000, and `frames` at least 256. Returns a handle, or 0
+    /// on failure; an error of the device itself is `ERROR_KIND_NATIVE` with the code of `OpenDevice`.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_capture_open(
+        context: u64,
+        unit: u32,
+        frequency: u32,
+        channels: u32,
+        frames: usize,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Returns the signal mask that tells of a full part, or 0 for an unknown handle.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_capture_mask(context: u64, capture: u64) -> u32;
+    /// Takes up to `size` recorded bytes, which must be whole frames, and returns their number, or -1 on
+    /// failure. `device_error` receives the `io_Error` that stopped the device, or 0; the next call then
+    /// starts it again.
+    ///
+    /// # Safety
+    ///
+    /// `out` must be valid for writes of `size` bytes, `device_error` for a write, and `error` null or
+    /// valid for a write.
+    pub fn sdk_capture_read(
+        context: u64,
+        capture: u64,
+        out: *mut c_void,
+        size: usize,
+        device_error: *mut i32,
+        error: *mut SdkError,
+    ) -> i64;
+    /// Returns the number of frames lost since the last call because every part was full.
+    ///
+    /// # Safety
+    ///
+    /// Call it on the owner task.
+    pub fn sdk_capture_lost(context: u64, capture: u64) -> u64;
+    /// Forgets what has been recorded so far.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_capture_clear(context: u64, capture: u64, error: *mut SdkError) -> c_int;
+    /// Stops and closes the device.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_capture_close(context: u64, capture: u64, error: *mut SdkError) -> c_int;
     // Intuition windows and public screens. A window handle exists before the window does: it first owns
     // the title text, which Intuition keeps a pointer to, and the opened window is attached afterwards.
     /// Creates a window record that owns a copy of the title text and returns its handle.

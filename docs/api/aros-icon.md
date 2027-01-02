@@ -14,6 +14,7 @@ description: "icon.library disk objects: icons, tool types, default tools and to
 | `set_default_tool`, `set_tool_types`, `set_stack_size` | Change an icon. |
 | `put(path)`, `Icons::delete(path)` | Write the icon as `<path>.info`, or delete that file. |
 | `Icons::match_tool_value(value, wanted)` | Whether `value` is one of the alternatives of a `A\|B\|C` list, ignoring case. |
+| `on_screen(&icons, &screen, action)` | Fits the icon to a screen and gives `action` a `ScreenIcon` with `area` and `draw` (since 0.7.0). |
 | `as_raw()` | The native `struct DiskObject *`, for `aros-workbench`'s application icons. |
 
 ```rust
@@ -37,13 +38,17 @@ fn project_icon(context: &Context) -> Result<(), aros_icon::Error> {
 }
 ```
 
+## Drawing an icon
+
+`on_screen` finds the colors for a screen and scales the image, and then passes a `ScreenIcon` to a closure. `ScreenIcon::draw` draws the icon with its label on a canvas of that screen, as chosen or not and with or without the frame, and `area` returns the space it needs. Draw all you need within one call, because the preparation is the slow part.
+
 ## Ownership and cleanup
 
 A `DiskObject` borrows its `Icons`, which stays open while any disk object exists. Dropping a disk object frees it. A default tool or a set of tool types that a program sets is copied into memory the native bridge owns, and the library's own text is put back before the library frees the object, so the library never frees memory it did not allocate. The bridge records every disk object with the library base, so one the program forgets is freed when it finishes, after any application icon that uses it; the qualification fixture forgot a disk object with replaced tool types twice and the Exec free memory was the same from the first run on, on both ABIs.
 
 ## Limits
 
-A path is at most 127 bytes. The default tool and each tool type are at most 512 bytes, an icon has at most 64 tool types, and none may contain a NUL byte; these are `Error::Invalid` before any native call. `put` writes only the icon file, not the image data of an icon the program never loaded. Drawer windows, icon drawing and layout (`DrawIconStateA`, `LayoutIconA`) are not wrapped.
+A path is at most 127 bytes. The default tool and each tool type are at most 512 bytes, an icon has at most 64 tool types, and none may contain a NUL byte; these are `Error::Invalid` before any native call. `put` writes only the icon file, not the image data of an icon the program never loaded. Drawer windows are not wrapped.
 
 ## Tested on AROS
 

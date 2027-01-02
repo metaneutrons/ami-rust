@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use core::mem;
 
 use aros::{BytePath, Context, Device, Request, RequestKind};
-use aros_audio::{Channels, Error, FULL_VOLUME, LEFT, Output, OutputBuilder, RIGHT};
+use aros_audio::{Channels, Error, FULL_VOLUME, InputBuilder, LEFT, Output, OutputBuilder, RIGHT};
 use aros_sys as sys;
 
 use super::same_resources;
@@ -164,4 +164,214 @@ pub fn audio_forgotten(context: &Context) -> bool {
         Ok(())
     };
     run().is_ok() && objects() == 1
+}
+
+/// Records. Without hardware that has an input the device must say so. With the argument `signal` the
+/// input has a test signal: the left channel counts up from 0 to 32767 again and again, the right
+/// one down.
+pub fn record(context: &Context) -> bool {
+    let before = context.statistics();
+    let signal = context.args().nth(2) == Some(&b"signal"[..]);
+    let mut step = 0;
+    let result = if signal {
+        recorded_signal(context, &mut step)
+    } else {
+        no_input(context, &mut step)
+    };
+    match result {
+        Ok(true) => {}
+        Ok(false) => return failed(context, b"record step failed", step),
+        Err(Error::Recording(code)) => {
+            context.diagnostic(b"recording", u64::from(code.unsigned_abs()));
+            return failed(context, b"record step error", step);
+        }
+        Err(_) => return failed(context, b"record step error", step),
+    }
+    objects() == 0 && same_resources(before, context.statistics())
+}
+
+fn no_input(context: &Context, step: &mut u64) -> Result<bool, Error> {
+    *step = 1;
+    let builder = InputBuilder::new(RATE, Channels::Stereo);
+    let wrong = [
+        InputBuilder::new(999, Channels::Mono),
+        InputBuilder::new(192_001, Channels::Mono),
+        builder.unit(4),
+        builder.frames(255),
+        builder.frames(16_385),
+    ];
+    if wrong
+        .iter()
+        .any(|builder| builder.open(context).err() != Some(Error::Invalid))
+    {
+        return Ok(false);
+    }
+    *step = 2;
+    let mut input = builder.open(context)?;
+    if input.read(&mut [0; 3]) != Err(Error::Invalid) || objects() != 1 {
+        return Ok(false);
+    }
+    *step = 3;
+    let mut samples = [0; 64];
+    for _ in 0..3 {
+        if !matches!(input.record(&mut samples), Err(Error::Recording(_))) {
+            return Ok(false);
+        }
+    }
+    *step = 4;
+    input.clear()?;
+    Ok(input.lost() == 0)
+}
+
+/// Whether the left channel goes up by `low` to `high` from each frame to the next.
+fn counts(samples: &[i16], channels: Channels, low: i32, high: i32) -> bool {
+    let size = channels.count();
+    samples
+        .chunks(size)
+        .zip(samples[size..].chunks(size))
+        .all(|(a, b)| {
+            let up = (i32::from(b[0]) - i32::from(a[0])).rem_euclid(32_768);
+            (low..=high).contains(&up) && b.get(1).is_none_or(|right| *right == 32_767 - b[0])
+        })
+}
+
+/// Records until the signal is without a gap, at most four times. The driver has only two buffers and
+/// takes the next one without looking, so an emulator on a busy computer can be ahead of it.
+fn steady(
+    context: &Context,
+    builder: InputBuilder,
+    channels: Channels,
+    steps: (i32, i32),
+    samples: &mut [i16],
+) -> Result<bool, Error> {
+    for attempt in 0..4 {
+        let mut input = builder.open(context)?;
+        for piece in samples.chunks_mut(7_002) {
+            input.record(piece)?;
+        }
+        if input.lost() == 0 && counts(samples, channels, steps.0, steps.1) {
+            return Ok(true);
+        }
+        context.diagnostic(b"not steady", attempt);
+        let size = channels.count();
+        let jump = (size..samples.len()).step_by(size).find(|at| {
+            let up = i32::from(samples[*at]) - i32::from(samples[*at - size]);
+            !(steps.0..=steps.1).contains(&up.rem_euclid(32_768))
+        });
+        if let Some(at) = jump {
+            context.diagnostic(b"jump at frame", (at / size) as u64);
+            context.diagnostic(b"from", u64::from(samples[at - size].unsigned_abs()));
+            context.diagnostic(b"to", u64::from(samples[at].unsigned_abs()));
+        }
+    }
+    Ok(false)
+}
+
+fn late(context: &Context, builder: InputBuilder, samples: &mut [i16]) -> Result<bool, Error> {
+    let mut input = builder.open(context)?;
+    input.record(&mut samples[..2_048])?;
+    input.clear()?;
+    let timer = aros_timer::Timer::open(context).map_err(|_| Error::Unavailable(0))?;
+    timer
+        .sleep(core::time::Duration::from_secs(1))
+        .map_err(|_| Error::Unavailable(1))?;
+    let mut kept = Vec::new();
+    kept.resize(5 * 2048 * 2, 0i16);
+    let mut done = 0;
+    while done < kept.len() {
+        done += input.read(&mut kept[done..])?;
+    }
+    input.record(&mut samples[..8_192])?;
+    let lost = input.lost();
+    context.diagnostic(b"lost frames", lost);
+    let gap = i32::from(samples[0]) - i32::from(kept[kept.len() - 2]) - 1;
+    if lost == 0
+        || gap.rem_euclid(32_768) != (lost % 32_768) as i32
+        || !counts(&kept, Channels::Stereo, 1, 1)
+        || !counts(&samples[..8_192], Channels::Stereo, 1, 1)
+    {
+        context.diagnostic(b"gap", gap.rem_euclid(32_768) as u64);
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+fn recorded_signal(context: &Context, step: &mut u64) -> Result<bool, Error> {
+    // The frequency of the hardware is the one where every frame is the next one.
+    *step = 11;
+    let mut native = 0;
+    let mut samples = Vec::new();
+    samples.resize(8_192, 0i16);
+    for rate in [44_100, 48_000] {
+        let mut input = InputBuilder::new(rate, Channels::Stereo).open(context)?;
+        input.record(&mut samples)?;
+        if counts(&samples, Channels::Stereo, 1, 1) {
+            native = rate;
+        }
+    }
+    context.diagnostic(b"input frequency", u64::from(native));
+    if native == 0 {
+        return Ok(false);
+    }
+
+    // Five seconds without a gap, in pieces of an odd size.
+    *step = 12;
+    let builder = InputBuilder::new(native, Channels::Stereo);
+    samples.resize(native as usize * 10, 0);
+    let start = now(context)?;
+    if !steady(context, builder, Channels::Stereo, (1, 1), &mut samples)? {
+        return Ok(false);
+    }
+    context.diagnostic(b"milliseconds for five seconds", now(context)? - start);
+
+    // A program that is late: the five buffers are kept, and the gap is as long as the device says. The
+    // driver can lose more on a busy computer, as in `steady`.
+    *step = 13;
+    let mut attempts = 0;
+    while !late(context, builder, &mut samples)? {
+        attempts += 1;
+        if attempts == 4 {
+            return Ok(false);
+        }
+    }
+
+    // While a sound plays.
+    *step = 14;
+    let mut output = OutputBuilder::new(native, Channels::Mono).open(context)?;
+    output.write(&stereo(4_096))?;
+    let part = &mut samples[..32_768];
+    if !steady(context, builder, Channels::Stereo, (1, 1), part)? {
+        return Ok(false);
+    }
+    drop(output);
+
+    // Other frequencies, mono, and the smallest buffers. Up to one sample is missing where a buffer of the
+    // device ends.
+    *step = 15;
+    for (rate, steps) in [
+        (native / 2, (1, 3)),
+        (8_000, (5, 12)),
+        (1_000, (44, 97)),
+        (96_000, (0, 2)),
+    ] {
+        *step += 1;
+        for frames in [256, 2048] {
+            let builder = InputBuilder::new(rate, Channels::Mono).frames(frames);
+            let part = &mut samples[..rate as usize / 2];
+            if !steady(context, builder, Channels::Mono, steps, part)? {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// Leaves an input open that records; the program's end closes it.
+pub fn record_forgotten(context: &Context) -> bool {
+    let Ok(mut input) = InputBuilder::new(RATE, Channels::Mono).open(context) else {
+        return failed(context, b"no audio device", 1);
+    };
+    let _ = input.record(&mut [0; 4_096]);
+    mem::forget(input);
+    objects() == 1
 }

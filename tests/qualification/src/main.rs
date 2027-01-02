@@ -22,6 +22,7 @@ mod m14;
 mod m15;
 mod m16;
 mod m17;
+mod m18;
 mod m2;
 mod m3;
 mod m4;
@@ -2764,6 +2765,20 @@ fn application(context: &Context) -> AppStatus {
                 fatal(context, 123)
             }
         }
+        Some("record") => {
+            if m13::record(context) {
+                success(context, b"qualification-record", 4)
+            } else {
+                fatal(context, 144)
+            }
+        }
+        Some("record-forgotten") => {
+            if m13::record_forgotten(context) {
+                success(context, b"qualification-record-forgotten", 1)
+            } else {
+                fatal(context, 145)
+            }
+        }
         Some("datatypes") => {
             if m14::datatypes(context) {
                 success(context, b"qualification-datatypes", 7)
@@ -2860,6 +2875,48 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-painting-forgotten", 1)
             } else {
                 fatal(context, 137)
+            }
+        }
+        Some("iff") => {
+            if m18::iff(context) {
+                success(context, b"qualification-iff", 4)
+            } else {
+                fatal(context, 138)
+            }
+        }
+        Some("pictures") => {
+            if m18::pictures(context) {
+                success(context, b"qualification-pictures", 12)
+            } else {
+                fatal(context, 139)
+            }
+        }
+        Some("draw-icon") => {
+            if m18::draw_icon(context) {
+                success(context, b"qualification-draw-icon", 9)
+            } else {
+                fatal(context, 140)
+            }
+        }
+        Some("open") => {
+            if m18::open(context) {
+                success(context, b"qualification-open", 7)
+            } else {
+                fatal(context, 141)
+            }
+        }
+        Some("hardware") => {
+            if m18::devices(context) {
+                success(context, b"qualification-hardware", 50)
+            } else {
+                fatal(context, 142)
+            }
+        }
+        Some("hardware-forgotten") => {
+            if m18::devices_forgotten(context) {
+                success(context, b"qualification-hardware-forgotten", 1)
+            } else {
+                fatal(context, 143)
             }
         }
         Some("clipboard-forgotten") => {

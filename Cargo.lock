@@ -34,9 +34,11 @@ dependencies = [
  "aros-commodities",
  "aros-cybergraphics",
  "aros-datatypes",
+ "aros-devices",
  "aros-font",
  "aros-graphics",
  "aros-icon",
+ "aros-iff",
  "aros-intuition",
  "aros-locale",
  "aros-native-build",
@@ -112,6 +114,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aros-devices"
+version = "0.6.0"
+dependencies = [
+ "aros",
+ "aros-sys",
+]
+
+[[package]]
 name = "aros-elf"
 version = "0.6.0"
 dependencies = [
@@ -142,8 +152,14 @@ name = "aros-icon"
 version = "0.6.0"
 dependencies = [
  "aros",
+ "aros-graphics",
+ "aros-intuition",
  "aros-sys",
 ]
+
+[[package]]
+name = "aros-iff"
+version = "0.6.0"
 
 [[package]]
 name = "aros-intuition"

@@ -283,7 +283,7 @@ pub mod cybergraphics {
     }
 }
 
-/// Raw calls through the DataTypes vector table: 5 functions, each an `unsafe` call
+/// Raw calls through the DataTypes vector table: 7 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod datatypes {
     use super::*;
@@ -362,6 +362,60 @@ pub mod datatypes {
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(object, attributes, base) }
     }
+
+    /// Raw `SaveDTObjectA` call through DataTypes vector 49 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn save_dt_object_a(
+        base: *mut Library,
+        o: *mut c_void,
+        win: *mut Window,
+        req: *mut c_void,
+        file: *mut c_char,
+        mode: u32,
+        saveicon: i16,
+        attrs: *mut TagItem,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            *mut Window,
+            *mut c_void,
+            *mut c_char,
+            u32,
+            i16,
+            *mut TagItem,
+            *mut Library,
+        ) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 49)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(o, win, req, file, mode, saveicon, attrs, base) }
+    }
+
+    /// Raw `SetDTAttrsA` call through DataTypes vector 10 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn set_dt_attrs_a(
+        base: *mut Library,
+        o: *mut c_void,
+        win: *mut Window,
+        req: *mut c_void,
+        attrs: *mut TagItem,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            *mut Window,
+            *mut c_void,
+            *mut TagItem,
+            *mut Library,
+        ) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 10)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(o, win, req, attrs, base) }
+    }
 }
 
 /// Raw calls through the Diskfont vector table: 2 functions, each an `unsafe` call
@@ -399,7 +453,7 @@ pub mod diskfont {
     }
 }
 
-/// Raw calls through the Dos vector table: 13 functions, each an `unsafe` call
+/// Raw calls through the Dos vector table: 14 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod dos {
     use super::*;
@@ -563,6 +617,18 @@ pub mod dos {
         let function: Function = unsafe { mem::transmute(vector(base, 147)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(directory, file, size, base) }
+    }
+
+    /// Raw `ParentDir` call through Dos vector 35 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn parent_dir(base: *mut Library, lock: *mut c_void) -> *mut c_void {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library) -> *mut c_void;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 35)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(lock, base) }
     }
 }
 
@@ -1323,7 +1389,7 @@ pub mod graphics {
     }
 }
 
-/// Raw calls through the Icon vector table: 8 functions, each an `unsafe` call
+/// Raw calls through the Icon vector table: 11 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod icon {
     use super::*;
@@ -1438,6 +1504,80 @@ pub mod icon {
         let function: Function = unsafe { mem::transmute(vector(base, 29)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(kind, base) }
+    }
+
+    /// Raw `DrawIconStateA` call through Icon vector 27 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn draw_icon_state_a(
+        base: *mut Library,
+        rp: *mut c_void,
+        icon: *mut c_void,
+        label: *mut c_char,
+        left_edge: i32,
+        top_edge: i32,
+        state: u32,
+        tags: *mut TagItem,
+    ) {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            *mut c_void,
+            *mut c_char,
+            i32,
+            i32,
+            u32,
+            *mut TagItem,
+            *mut Library,
+        );
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 27)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rp, icon, label, left_edge, top_edge, state, tags, base) }
+    }
+
+    /// Raw `GetIconRectangleA` call through Icon vector 28 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn get_icon_rectangle_a(
+        base: *mut Library,
+        rp: *mut c_void,
+        icon: *mut c_void,
+        label: *mut c_char,
+        rectangle: *mut c_void,
+        tags: *mut TagItem,
+    ) -> i16 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            *mut c_void,
+            *mut c_char,
+            *mut c_void,
+            *mut TagItem,
+            *mut Library,
+        ) -> i16;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 28)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rp, icon, label, rectangle, tags, base) }
+    }
+
+    /// Raw `LayoutIconA` call through Icon vector 32 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn layout_icon_a(
+        base: *mut Library,
+        icon: *mut c_void,
+        screen: *mut c_void,
+        tags: *mut TagItem,
+    ) -> i16 {
+        type Function =
+            unsafe extern "C" fn(*mut c_void, *mut c_void, *mut TagItem, *mut Library) -> i16;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 32)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(icon, screen, tags, base) }
     }
 }
 
@@ -1895,6 +2035,24 @@ pub mod locale {
     }
 }
 
+/// Raw calls through the LowLevel vector table: 1 functions, each an `unsafe` call
+/// whose requirements are listed under its `# Safety` heading.
+pub mod lowlevel {
+    use super::*;
+
+    /// Raw `ReadJoyPort` call through LowLevel vector 5 (minimum version 40).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn read_joy_port(base: *mut Library, port: u32) -> u32 {
+        type Function = unsafe extern "C" fn(u32, *mut Library) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 5)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(port, base) }
+    }
+}
+
 /// Raw calls through the Timer vector table: 3 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod timer {
@@ -1988,7 +2146,7 @@ pub mod utility {
     }
 }
 
-/// Raw calls through the Workbench vector table: 7 functions, each an `unsafe` call
+/// Raw calls through the Workbench vector table: 9 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod workbench {
     use super::*;
@@ -2153,5 +2311,38 @@ pub mod workbench {
                 base,
             )
         }
+    }
+
+    /// Raw `OpenWorkbenchObjectA` call through Workbench vector 16 (minimum version 44).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn open_workbench_object_a(
+        base: *mut Library,
+        name: *mut c_char,
+        tags: *mut TagItem,
+    ) -> i16 {
+        type Function = unsafe extern "C" fn(*mut c_char, *mut TagItem, *mut Library) -> i16;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 16)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(name, tags, base) }
+    }
+
+    /// Raw `UpdateWorkbenchObjectA` call through Workbench vector 25 (minimum version 45).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn update_workbench_object_a(
+        base: *mut Library,
+        name: *mut c_char,
+        kind: i32,
+        tags: *mut TagItem,
+    ) -> i16 {
+        type Function = unsafe extern "C" fn(*mut c_char, i32, *mut TagItem, *mut Library) -> i16;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 25)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(name, kind, tags, base) }
     }
 }

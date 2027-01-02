@@ -1,0 +1,15 @@
+[package]
+name = "aros-iff"
+version.workspace = true
+edition.workspace = true
+publish = ["metaneutrons"]
+description = "Reads and writes IFF files with nested forms, lists and shared properties, without a system library."
+repository = "https://github.com/metaneutrons/ami-rust"
+license.workspace = true
+readme = "README.md"
+
+[lints.rust]
+missing_docs = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"

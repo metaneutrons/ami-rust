@@ -43,7 +43,9 @@ use core::{
 };
 
 use aros::{BytePath, Context, Library};
-use aros_sys::{self as sys, SdkError, SdkIconInfo};
+use aros_graphics::Canvas;
+use aros_intuition::{AnyScreen, Rect};
+use aros_sys::{self as sys, SdkError, SdkIconInfo, TagItem};
 
 const LIBRARY_NAME: &[u8] = b"icon.library";
 const MINIMUM_VERSION: u16 = 44;
@@ -522,6 +524,170 @@ impl<'i, 'ctx> DiskObject<'i, 'ctx> {
         } else {
             Ok(())
         }
+    }
+
+    /// Fits the icon to a screen and passes it to `action`, which draws it. The return value is the
+    /// one of `action`.
+    ///
+    /// The library finds the colours and scales the image here, so draw as often as needed within
+    /// one call. Available since 0.7.0.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Failed`] if the library cannot fit the icon to the screen.
+    pub fn on_screen<R>(
+        &mut self,
+        screen: &impl AnyScreen,
+        action: impl FnOnce(&ScreenIcon<'_>) -> R,
+    ) -> Result<R, Error> {
+        let library = self.icons.base()?;
+        let mut tags = [no_tag()];
+        // SAFETY: the library, the object and the screen are open, and the list is closed.
+        let fits = unsafe {
+            sys::icon::layout_icon_a(library, self.object, screen.pointer(), tags.as_mut_ptr())
+        };
+        let result = (fits != 0).then(|| {
+            action(&ScreenIcon {
+                library,
+                object: self.object,
+                _object: PhantomData,
+            })
+        });
+        // The pens and bitmaps belong to the screen, so they must not outlive this call.
+        // SAFETY: as above; without a screen the library gives them back.
+        unsafe {
+            sys::icon::layout_icon_a(library, self.object, ptr::null_mut(), tags.as_mut_ptr())
+        };
+        result.ok_or(Error::Failed)
+    }
+}
+
+const fn no_tag() -> TagItem {
+    TagItem {
+        tag: sys::TAG_DONE,
+        data: 0,
+    }
+}
+
+/// How an icon is drawn.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IconStyle {
+    /// Whether the icon is drawn as chosen.
+    pub selected: bool,
+    /// Whether the icon has the raised frame around its image.
+    pub frame: bool,
+}
+
+const ICONDRAWA_FRAMELESS: u32 = ICONA_BASE + 70;
+const ICONDRAWA_ERASE_BACKGROUND: u32 = ICONA_BASE + 71;
+const ICONDRAWA_BORDERLESS: u32 = ICONA_BASE + 83;
+const ICONA_BASE: u32 = sys::TAG_USER + 0x9000;
+
+impl IconStyle {
+    fn tags(self) -> [TagItem; 4] {
+        let tag = |tag, set| TagItem {
+            tag,
+            data: usize::from(set),
+        };
+        [
+            tag(ICONDRAWA_FRAMELESS, !self.frame),
+            tag(ICONDRAWA_BORDERLESS, !self.frame),
+            tag(ICONDRAWA_ERASE_BACKGROUND, self.frame),
+            no_tag(),
+        ]
+    }
+}
+
+/// An icon that fits a screen; see [`DiskObject::on_screen`].
+pub struct ScreenIcon<'a> {
+    library: *mut sys::Library,
+    object: *mut c_void,
+    _object: PhantomData<&'a ()>,
+}
+
+impl ScreenIcon<'_> {
+    /// Returns the area that the icon covers around the point where it is drawn. Parts of a long
+    /// label or of the frame may be left of it or above it, so the corner may be negative.
+    ///
+    /// The canvas supplies the font of the label. An empty label is none.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for a label that is too long or has a NUL byte.
+    pub fn area(
+        &self,
+        canvas: &impl Canvas,
+        label: &[u8],
+        style: IconStyle,
+    ) -> Result<Rect, Error> {
+        let text = Text::new(label)?;
+        let (_, rastport) = canvas.parts().map_err(|_| Error::Failed)?;
+        let mut area = Rect::new(0, 0, 0, 0);
+        // SAFETY: the library, the object and the rastport are open; `Rect` has the layout of
+        // `struct Rectangle`; text and tags live through the call.
+        let known = unsafe {
+            sys::icon::get_icon_rectangle_a(
+                self.library,
+                rastport,
+                self.object,
+                label_pointer(label, &text),
+                (&raw mut area).cast(),
+                style.tags().as_mut_ptr(),
+            )
+        };
+        if known == 0 {
+            return Err(Error::Failed);
+        }
+        Ok(area)
+    }
+
+    /// Draws the icon with its label under it. An empty label is none.
+    ///
+    /// The canvas must belong to the screen of the icon: a window on it, or a bitmap that is made
+    /// for it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for a label that is too long or has a NUL byte.
+    pub fn draw(
+        &self,
+        canvas: &mut impl Canvas,
+        label: &[u8],
+        left: i16,
+        top: i16,
+        style: IconStyle,
+    ) -> Result<(), Error> {
+        const IDS_NORMAL: u32 = 0;
+        const IDS_SELECTED: u32 = 1;
+        let text = Text::new(label)?;
+        let (_, rastport) = canvas.parts().map_err(|_| Error::Failed)?;
+        // SAFETY: the library, the object and the rastport are open, and text and tags live
+        // through the call. The icon has a screen, so the library knows its pens.
+        unsafe {
+            sys::icon::draw_icon_state_a(
+                self.library,
+                rastport,
+                self.object,
+                label_pointer(label, &text),
+                left.into(),
+                top.into(),
+                if style.selected {
+                    IDS_SELECTED
+                } else {
+                    IDS_NORMAL
+                },
+                style.tags().as_mut_ptr(),
+            );
+        }
+        Ok(())
+    }
+}
+
+fn label_pointer(label: &[u8], text: &Text) -> *mut c_char {
+    if label.is_empty() {
+        ptr::null_mut()
+    } else {
+        text.as_ptr().cast_mut()
     }
 }
 

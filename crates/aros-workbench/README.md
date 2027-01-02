@@ -7,6 +7,8 @@ The application side of Workbench for the selected AROS ABI profile, on top of
 Workbench desktop and `AppMenuItem` adds an item to the Workbench Tools menu;
 `AppPort::next` returns typed `AppMessage`s with the dropped paths as owned
 values, and `AppPort::signal_mask` goes into `aros::wait_signals`.
+`Workbench::open_object` and `open_with` open drawers, programs and files as a
+double click does.
 The raw `SendAppWindowMessage` call (`aros_sys::workbench`) delivers a drop to
 one's own `AppWindow` from a second task, which is how the drop path is tested
 without a user dragging an icon; it is synchronous, so the crate has no safe
