@@ -900,7 +900,7 @@ impl Drop for RastPort<'_, '_, '_> {
 /// The reference is tied to the lifetime of its owner, so it cannot be used
 /// after the owner is gone.
 ///
-/// ```compile_fail
+/// ```compile_fail,E0597
 /// use aros_graphics::{Canvas, Graphics, RastPortRef};
 ///
 /// fn escape(graphics: &Graphics<'_>) {

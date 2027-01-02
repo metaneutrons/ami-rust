@@ -1,6 +1,6 @@
 ---
 title: "aros-mui: safe MUI objects and events"
-description: "Typed, scope-owned MUI objects: builders, attributes, notifications, hooks, custom classes and the application loop."
+description: "Typed, scope-owned MUI objects: builders, attributes, notifications, lists, menus, your own widgets and the application loop."
 ---
 
 `aros-mui` is the safe MUI layer. It opens `muimaster.library` and
@@ -8,6 +8,11 @@ description: "Typed, scope-owned MUI objects: builders, attributes, notification
 objects to a `Mui::scope` closure that they cannot escape. It supports the
 x86-64 AROS ABI-v1 and ABI-v11 targets, although a
 [few classes](/reference/abi-differences/) exist on only one of them.
+
+**Changed in 0.7.0:** `Scope` has a second lifetime parameter, so a function that takes one writes
+`&'scope Scope<'scope, '_>`. Up to 0.6.0 a hook could borrow a variable of the
+closure of `Mui::scope` and was called after that variable was gone. The compiler
+refuses this now: declare what a hook borrows outside of the scope.
 
 The rules shared by every handle are in the [programming model](/api/). Every
 item is listed in the [reference](/reference/aros_mui/).
@@ -86,13 +91,62 @@ not so in every case.
 `QUIT` to your handler, which returns `LoopControl::Continue` or
 `LoopControl::Exit`. Between steps it waits, through `aros::wait_signals`, for the
 signals that MUI asked for. The loop returns `LoopExit::Quit` when MUI reports
-`QUIT`, or `LoopExit::Handler(id)` when your handler chose to exit on return ID
-`id`.
+`QUIT` or the program receives Ctrl-C, or `LoopExit::Handler(id)` when your
+handler chose to exit on return ID `id`.
+
+`run_with_signals` (since 0.7.0) also waits for signals of your own, for example
+of a timer, a message port or a socket, and passes them to your handler as
+`LoopEvent::Signals`. It covers what programs in C do with
+`MUIM_Application_AddInputHandler`. Everything happens on the task of the
+program, so there is no counterpart to `MUIM_Application_PushMethod`: another
+task sends a message to a port, and the handler calls the method.
+
+Ctrl-C ends the loop since 0.7.0. Before, MUI ignored it.
+
+## Lists
+
+`Scope::list::<T>()` and `Scope::nlist::<T>()` (since 0.7.0) make a list whose
+lines are values of your type. The type implements `list::Row`, which names the
+columns, writes the text of a cell and compares two lines. The list owns its
+lines and drops each exactly once. `RowList` inserts, removes, sorts, reads and
+changes lines, and `view` is the object that goes into a group.
+
+The two functions differ only in the class: `list` uses the List of MUI, and
+`nlist` uses NList, which lets the user change the width of the columns and is
+faster with many lines. The methods of `Row` must not change the list that
+calls them, and a call that would do so returns `Error::Busy`.
+
+## Your own widgets
+
+A type that implements `widget::Widget` (since 0.7.0) is a widget of your own. It
+tells its size, draws itself through a `Painter` with the functions of
+[`aros-graphics`](/api/aros-graphics/), and receives clicks, movements of the
+mouse, the wheel and keys as `WidgetEvent`. `Scope::widget` registers it,
+`WidgetObject::read` and `update` reach its state, and `update` draws it again.
+Drawing is limited to the area of the widget, and a second access while the
+state is in use returns `Error::Busy`.
+
+## Menus, settings and changes in an open window
+
+`Object<Menuitem>::on_select` connects a menu item, and `Builder<Window>::menus`
+gives a window its own menus. `Object<Application>::save_settings` and
+`load_settings` keep the contents of all objects that have an `ObjectID`.
+`Object::change_children` and `Object::release` add and remove children of a
+group while its window is open. All of these exist since 0.7.0.
+
+## Classes that come with AROS
+
+The module `external` (since 0.7.0) has the classes that are not part of MUI but
+of AROS: the text editor TextEditor, BetterString, Busy, Lamp, HotkeyString,
+NBalance, Calendar, Aboutbox, NList and NListview. `Builder::build` returns
+`Error::ObjectCreation` if the class is not installed.
 
 ## Custom classes and the raw boundary
 
 `Scope::custom_class::<S>()` registers a safe custom class that a
 `CustomClassSpec` describes, and a `CustomBuilder` constructs a `CustomObject`.
+Use it to add methods to an existing class. For something that draws or reacts to
+input, use a [widget](#your-own-widgets).
 The methods of a safe custom class are argument-free Rust enum values. A native
 message whose layout the class does not describe is forwarded to the native
 superclass. To handle such a message yourself, you need the explicit raw
@@ -115,6 +169,8 @@ Each of these has a complete example, which the repository compiles, on the refe
 | Close the application when the window closes | [`Object::notify`](/reference/aros_mui/object/#notify) |
 | Run the event loop and handle return IDs | [`Object::run`](/reference/aros_mui/object/#run) |
 | Call back into Rust on a change | [`Hook`](/reference/aros_mui/hook/) |
+| Show lines of your own type | [`Row`](/reference/aros_mui/list/row/) |
+| Draw and react to input yourself | [`Widget`](/reference/aros_mui/widget/widget/) |
 | Define a custom class | [`CustomClassSpec`](/reference/aros_mui/customclassspec/) |
 | Handle a failure by kind | [`Error`](/reference/aros_mui/error/) |
 

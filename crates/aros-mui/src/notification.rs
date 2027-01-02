@@ -111,7 +111,10 @@ impl<'scope, C: Class> Object<'scope, C> {
     {
         let value = match trigger {
             Trigger::EveryTime => MUIV_EveryTime as isize,
-            Trigger::Value(value) => <A::Value as ValueKind>::encode(self.scope(), value)? as isize,
+            Trigger::Value(value) => {
+                let value = <A::Value as ValueKind>::encode(self.scope(), value)?;
+                self.scope().keep_forever(value)? as isize
+            }
         };
         Ok(Notification {
             source: self,
@@ -161,6 +164,7 @@ impl<'scope, C: Class> Notification<'scope, C> {
     {
         self.require_same_scope(destination)?;
         let value = <A::Value as ValueKind>::encode(self.source.scope(), value)?;
+        let value = self.source.scope().keep_forever(value)?;
         let mut message = NotifyThree {
             method_id: Stacked::new(MUIM_Notify),
             trigger_attribute: Stacked::new(self.attribute),

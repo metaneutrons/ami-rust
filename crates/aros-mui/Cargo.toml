@@ -12,6 +12,10 @@ readme = "README.md"
 aros = { version = "=0.6.0", path = "../aros", default-features = false }
 aros-sys = { version = "=0.6.0", path = "../aros-sys" }
 aros-mui-sys = { version = "=0.6.0", path = "../aros-mui-sys" }
+aros-graphics = { version = "=0.6.0", path = "../aros-graphics" }
+
+[dev-dependencies]
+aros-sys = { version = "=0.6.0", path = "../aros-sys", features = ["ndk"] }
 
 [lints.rust]
 missing_docs = "deny"

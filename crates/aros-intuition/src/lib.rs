@@ -334,7 +334,7 @@ impl Event {
 /// The handle is task-affine and borrows its [`Context`]. Screens and windows
 /// borrow it, so the library stays open while they exist.
 ///
-/// ```compile_fail
+/// ```compile_fail,E0597
 /// use aros_intuition::{Intuition, WindowBuilder};
 ///
 /// fn escape(context: &aros::Context) {

@@ -1859,6 +1859,29 @@
           }
         ]
       }
+    },
+    {
+      "path": "tests/mui-widgets",
+      "run": {
+        "stack": 131072,
+        "modes": [
+          {
+            "name": "interaction",
+            "before": [
+              "Wait 5"
+            ],
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT events: ok",
+              "RESULT widgets: ok",
+              "RESULT lists: ok",
+              "RESULT nlists: ok",
+              "RESULT external: ok",
+              "RESULT operations: ok"
+            ]
+          }
+        ]
+      }
     }
   ],
   "in_development": [],
