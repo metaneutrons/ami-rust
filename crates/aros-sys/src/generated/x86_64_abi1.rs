@@ -720,7 +720,7 @@ pub mod exec {
     }
 }
 
-/// Raw calls through the Graphics vector table: 31 functions, each an `unsafe` call
+/// Raw calls through the Graphics vector table: 34 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod graphics {
     use super::*;
@@ -1246,6 +1246,81 @@ pub mod graphics {
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(rastport, tags, base) }
     }
+
+    /// Raw `TextFit` call through Graphics vector 116 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn text_fit(
+        base: *mut Library,
+        rp: *mut c_void,
+        string: *const c_char,
+        str_len: u16,
+        text_extent: *mut c_void,
+        constraining_extent: *mut c_void,
+        str_direction: i16,
+        constraining_bit_width: u16,
+        constraining_bit_height: u16,
+    ) -> u32 {
+        type Function = unsafe extern "C" fn(
+            *mut c_void,
+            *const c_char,
+            u16,
+            *mut c_void,
+            *mut c_void,
+            i16,
+            u16,
+            u16,
+            *mut Library,
+        ) -> u32;
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 116)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe {
+            function(
+                rp,
+                string,
+                str_len,
+                text_extent,
+                constraining_extent,
+                str_direction,
+                constraining_bit_width,
+                constraining_bit_height,
+                base,
+            )
+        }
+    }
+
+    /// Raw `TextExtent` call through Graphics vector 115 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn text_extent(
+        base: *mut Library,
+        rp: *mut c_void,
+        string: *const c_char,
+        count: i16,
+        text_extent: *mut c_void,
+    ) {
+        type Function =
+            unsafe extern "C" fn(*mut c_void, *const c_char, i16, *mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 115)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(rp, string, count, text_extent, base) }
+    }
+
+    /// Raw `WaitTOF` call through Graphics vector 45 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn wait_tof(base: *mut Library) {
+        type Function = unsafe extern "C" fn(*mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 45)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(base) }
+    }
 }
 
 /// Raw calls through the Icon vector table: 8 functions, each an `unsafe` call
@@ -1366,7 +1441,7 @@ pub mod icon {
     }
 }
 
-/// Raw calls through the Intuition vector table: 21 functions, each an `unsafe` call
+/// Raw calls through the Intuition vector table: 23 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod intuition {
     use super::*;
@@ -1669,6 +1744,30 @@ pub mod intuition {
         type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
         // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
         let function: Function = unsafe { mem::transmute(vector(base, 16)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(screen, base) }
+    }
+
+    /// Raw `ScreenToFront` call through Intuition vector 42 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn screen_to_front(base: *mut Library, screen: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 42)) };
+        // SAFETY: the caller owns the raw native contract.
+        unsafe { function(screen, base) }
+    }
+
+    /// Raw `ScreenToBack` call through Intuition vector 41 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn screen_to_back(base: *mut Library, screen: *mut c_void) {
+        type Function = unsafe extern "C" fn(*mut c_void, *mut Library);
+        // SAFETY: the vector and base-last ABI are verified against both pinned SDKs.
+        let function: Function = unsafe { mem::transmute(vector(base, 41)) };
         // SAFETY: the caller owns the raw native contract.
         unsafe { function(screen, base) }
     }

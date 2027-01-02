@@ -19,6 +19,7 @@ use super::same_resources;
 unsafe extern "C" {
     fn sdk_test_input_open() -> i32;
     fn sdk_test_input_close();
+    fn sdk_test_input_send(class: u32, code: u32, qualifier: u32, x: i32, y: i32) -> i32;
     fn sdk_test_script_reset();
     fn sdk_test_script_add(
         delay_ms: u32,
@@ -106,6 +107,12 @@ pub(super) fn join() -> bool {
 pub(super) fn open_input() {
     // SAFETY: test-only control of the native bridge.
     unsafe { sdk_test_input_open() };
+}
+
+/// Sends a key event at once.
+pub(super) fn send(code: u32, qualifier: u32) -> bool {
+    // SAFETY: test-only control of the native bridge.
+    unsafe { sdk_test_input_send(CLASS_RAWKEY, code, qualifier, 0, 0) == 0 }
 }
 
 pub(super) fn close_input() {

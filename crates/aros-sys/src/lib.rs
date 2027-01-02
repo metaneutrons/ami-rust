@@ -906,6 +906,136 @@ pub struct SdkIntuiEvent {
     pub seconds: u32,
     /// Microseconds of the event's time stamp (`Micros`).
     pub micros: u32,
+    /// Number of the chosen menu entry or gadget, for the classes `idcmp::MENU_PICK` and
+    /// `idcmp::GADGET_UP`.
+    pub id: u32,
+    /// Value of the gadget, or 1 for a menu entry with a check mark.
+    pub value: i32,
+}
+
+/// A text that need not end with a NUL byte.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SdkText {
+    /// The first byte; may be null for an empty text.
+    pub text: *const u8,
+    /// The number of bytes.
+    pub length: usize,
+}
+
+/// A line of a menu for [`sdk_intui_window_menus`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SdkMenuLine {
+    /// 1 is a menu, 2 an entry of it, 3 an entry of the submenu of the entry before.
+    pub kind: u8,
+    /// 1 disabled, 2 with room for a check mark, 4 checked, 8 a separating line.
+    pub flags: u8,
+    /// The key that chooses the entry together with the right Amiga key, or 0.
+    pub key: u8,
+    /// Number that the event reports.
+    pub id: u32,
+    /// Bits of the entries of the same menu that lose their check mark when this one is chosen.
+    pub exclude: u32,
+    /// The text.
+    pub text: SdkText,
+}
+
+/// A gadget for [`sdk_intui_window_gadgets`]. Which numbers count depends on the kind.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SdkGadget {
+    /// 0 button, 1 check box, 2 cycle, 3 radio, 4 list, 5 string, 6 integer, 7 slider, 8 scroller,
+    /// 9 text.
+    pub kind: i32,
+    /// Left edge inside the borders of the window.
+    pub left: i32,
+    /// Top edge inside the borders of the window.
+    pub top: i32,
+    /// Width.
+    pub width: i32,
+    /// Height.
+    pub height: i32,
+    /// Number that the event reports.
+    pub id: u32,
+    /// 1 disabled, 2 a list that is only read, 4 a vertical slider or scroller; from bit 4 the place
+    /// of the label: 0 the usual one, 1 left, 2 right, 3 above, 4 below.
+    pub flags: u32,
+    /// The value at the start.
+    pub value: i32,
+    /// Smallest value of a slider.
+    pub minimum: i32,
+    /// Largest value of a slider, number of lines of a scroller or bytes of a string.
+    pub maximum: i32,
+    /// Lines that a scroller shows at once.
+    pub visible: i32,
+    /// The label.
+    pub label: SdkText,
+    /// The content of a string or text gadget.
+    pub text: SdkText,
+    /// The choices of a cycle, radio or list gadget.
+    pub items: *const SdkText,
+    /// The number of choices.
+    pub item_count: usize,
+}
+
+/// A screen for [`sdk_intui_own_screen_open`]. A zero stands for the value of the Workbench screen.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SdkScreen {
+    /// Width.
+    pub width: i32,
+    /// Height.
+    pub height: i32,
+    /// Bits per pixel.
+    pub depth: i32,
+    /// Display mode, or `0xffff_ffff` for that of the Workbench screen.
+    pub mode: u32,
+    /// 1 opens behind the others, 2 without a title bar, 4 scrolls with the mouse.
+    pub flags: u32,
+    /// Title, at most 127 bytes.
+    pub title: SdkText,
+    /// Name as a public screen, at most 63 bytes; an empty one makes it private.
+    pub name: SdkText,
+}
+
+/// A display mode, see [`sdk_gfx_mode_next`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SdkDisplayMode {
+    /// Number of the mode (`DisplayID`).
+    pub id: u32,
+    /// Usual width.
+    pub width: i32,
+    /// Usual height.
+    pub height: i32,
+    /// Largest number of bits per pixel.
+    pub depth: i32,
+    /// Name, filled up with NUL bytes.
+    pub name: [u8; 36],
+}
+
+/// What [`sdk_intui_screen_info`] tells about a screen.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SdkScreenInfo {
+    /// Width.
+    pub width: i32,
+    /// Height.
+    pub height: i32,
+    /// Bits per pixel.
+    pub depth: i32,
+    /// Height of the title bar.
+    pub bar_height: i32,
+    /// Height of the screen font.
+    pub font_height: i32,
+    /// Horizontal position of the pointer.
+    pub mouse_x: i32,
+    /// Vertical position of the pointer.
+    pub mouse_y: i32,
+    /// The pens for detail, block, text, shine, shadow, fill, text on fill, background and highlighted
+    /// text.
+    pub pens: [u16; 9],
 }
 
 /// Window tags (`WA_*`) the safe window builder uses.
@@ -935,6 +1065,8 @@ pub mod wa {
     pub const INNER_WIDTH: u32 = TAG_USER + 118;
     /// `WA_InnerHeight`: height of the usable area inside the borders.
     pub const INNER_HEIGHT: u32 = TAG_USER + 119;
+    /// `WA_CustomScreen`: the screen of the program to open the window on.
+    pub const CUSTOM_SCREEN: u32 = TAG_USER + 112;
     /// `WA_PubScreen`: the public screen to open the window on.
     pub const PUB_SCREEN: u32 = TAG_USER + 121;
     /// `WA_SizeGadget`: give the window a sizing gadget.
@@ -955,6 +1087,8 @@ pub mod wa {
     pub const SIMPLE_REFRESH: u32 = TAG_USER + 140;
     /// `WA_SmartRefresh`: the system saves and restores the hidden parts of the window.
     pub const SMART_REFRESH: u32 = TAG_USER + 141;
+    /// `WA_NewLookMenus`: draw the menus with the pens of the screen.
+    pub const NEW_LOOK_MENUS: u32 = TAG_USER + 147;
     /// `WA_GimmeZeroZero`: give the window a separate border layer so that drawing starts at the
     /// inner origin.
     pub const GIMME_ZERO_ZERO: u32 = TAG_USER + 145;
@@ -970,6 +1104,10 @@ pub mod idcmp {
     pub const MOUSE_BUTTONS: u32 = 1 << 3;
     /// `IDCMP_MOUSEMOVE`: the mouse moved.
     pub const MOUSE_MOVE: u32 = 1 << 4;
+    /// `IDCMP_GADGETUP`: a gadget was used.
+    pub const GADGET_UP: u32 = 1 << 6;
+    /// `IDCMP_MENUPICK`: a menu entry was chosen.
+    pub const MENU_PICK: u32 = 1 << 8;
     /// `IDCMP_CLOSEWINDOW`: the user activated the close gadget.
     pub const CLOSE_WINDOW: u32 = 1 << 9;
     /// `IDCMP_RAWKEY`: a key changed state; the message code is the raw key code.
@@ -995,7 +1133,7 @@ pub mod idcmp {
 }
 
 /// Number of values [`intuition_layout_values`] and `sdk_intui_layout` produce.
-pub const INTUITION_LAYOUT_VALUE_COUNT: usize = 45;
+pub const INTUITION_LAYOUT_VALUE_COUNT: usize = 60;
 
 /// The bridge's window records and the window tag, IDCMP and message code
 /// values as declared here; the native bridge reports the same values from the
@@ -1047,6 +1185,21 @@ pub const fn intuition_layout_values() -> [u64; INTUITION_LAYOUT_VALUE_COUNT] {
         idcmp::MENU_UP as u64,
         idcmp::MIDDLE_DOWN as u64,
         idcmp::MIDDLE_UP as u64,
+        idcmp::GADGET_UP as u64,
+        idcmp::MENU_PICK as u64,
+        wa::CUSTOM_SCREEN as u64,
+        offset_of!(SdkIntuiEvent, value) as u64,
+        size_of::<SdkMenuLine>() as u64,
+        offset_of!(SdkMenuLine, text) as u64,
+        size_of::<SdkGadget>() as u64,
+        offset_of!(SdkGadget, label) as u64,
+        offset_of!(SdkGadget, item_count) as u64,
+        size_of::<SdkScreen>() as u64,
+        offset_of!(SdkScreen, name) as u64,
+        size_of::<SdkScreenInfo>() as u64,
+        offset_of!(SdkScreenInfo, pens) as u64,
+        size_of::<SdkDisplayMode>() as u64,
+        offset_of!(SdkDisplayMode, name) as u64,
     ]
 }
 
@@ -2907,6 +3060,279 @@ unsafe extern "C" {
     ///
     /// `values` must be null or valid for writes of `capacity` `u64` values.
     pub fn sdk_intui_layout(values: *mut u64, capacity: usize) -> usize;
+    /// Gives the window the menus that `lines` describes, instead of those it has. No lines remove them.
+    ///
+    /// The texts are copied. The bridge keeps the library open while the menus exist, and frees them
+    /// with the window. The first line must be a menu. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `gadtools` must be the open `gadtools.library`, or anything when `count` is 0. `lines` must be valid
+    /// for reads of `count` lines, each with a text that is valid for its length. `error` must be null or
+    /// valid for a write.
+    pub fn sdk_intui_window_menus(
+        context: u64,
+        window: u64,
+        gadtools: *mut c_void,
+        lines: *const SdkMenuLine,
+        count: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Changes the menu or entry `id`: `what` 0 sets whether it can be chosen, 1 its check mark, and 2
+    /// reads the mark. Returns the mark before as 0 or 1, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_intui_menu_change(
+        context: u64,
+        window: u64,
+        id: u32,
+        what: c_int,
+        on: c_int,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Gives the window the gadgets, instead of those it has. No gadgets remove them.
+    ///
+    /// The texts are copied. The bridge keeps the library open while the gadgets exist, and frees them with
+    /// the window. Returns 0, or -1 with the error; its native code is the place of a gadget that is not
+    /// valid, counted from 0, or the number of the one that GadTools refused, counted from 1.
+    ///
+    /// # Safety
+    ///
+    /// `gadtools` must be the open `gadtools.library`, or anything when `count` is 0. `gadgets` must be
+    /// valid for reads of `count` gadgets, whose texts and items are valid for their lengths. `error` must
+    /// be null or valid for a write.
+    pub fn sdk_intui_window_gadgets(
+        context: u64,
+        window: u64,
+        gadtools: *mut c_void,
+        gadgets: *const SdkGadget,
+        count: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Reads the value of the gadget `id`. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `value` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_intui_gadget_value(
+        context: u64,
+        window: u64,
+        id: u32,
+        value: *mut i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Copies the content of the string gadget `id` and its length. Returns 0, or -1 with the error;
+    /// for a buffer that is too small the length is written all the same.
+    ///
+    /// # Safety
+    ///
+    /// `text` must be valid for writes of `size` bytes, `length` for a write, and `error` null or valid for
+    /// a write.
+    pub fn sdk_intui_gadget_text(
+        context: u64,
+        window: u64,
+        id: u32,
+        text: *mut u8,
+        size: usize,
+        length: *mut usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Changes the gadget `id`. `what` is 0 for its value, 1 for whether it can be used (`value`), 2 for its
+    /// text, 3 for its items with `value` as the choice, 4 to make it ready for typing, and 5 for the
+    /// range. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `change` must be valid for a read, with the text and items that `what` names valid for their
+    /// lengths. `error` must be null or valid for a write.
+    pub fn sdk_intui_gadget_set(
+        context: u64,
+        window: u64,
+        id: u32,
+        what: i32,
+        change: *const SdkGadget,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Sets the pointer of the window: `what` 0 is the usual one, 1 the busy one, 2 the image of `width`
+    /// times `height` points, at most 64 each, with one byte from 0 to 3 for each. `x` and `y` are the hot
+    /// spot. The image is copied. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// For `what` 2, `image` must be valid for reads of `width` times `height` bytes. `error` must be null or
+    /// valid for a write.
+    pub fn sdk_intui_window_pointer(
+        context: u64,
+        window: u64,
+        what: c_int,
+        image: *const u8,
+        width: i32,
+        height: i32,
+        x: i32,
+        y: i32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Opens a screen of the program and writes the native `struct Screen *` to `screen`. Returns a handle,
+    /// or 0 with the error; its native code is that of `SA_ErrorCode`.
+    ///
+    /// A screen that is still open at `sdk_end` is closed there. That waits for the windows that other
+    /// programs have on it.
+    ///
+    /// # Safety
+    ///
+    /// `base` must be the open `intuition.library`. `description` must be valid for a read, with texts that
+    /// are valid for their lengths, and `screen` for a write. `error` must be null or valid for a write.
+    pub fn sdk_intui_own_screen_open(
+        context: u64,
+        base: *mut c_void,
+        description: *const SdkScreen,
+        screen: *mut *mut c_void,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Closes a screen of the program. Returns 0, or -1 with the error `ERROR_OBJECT_IN_USE` (202) while a
+    /// window is open on it; it stays open then.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_intui_own_screen_close(context: u64, screen: u64, error: *mut SdkError) -> c_int;
+    /// Describes a screen of the program. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `info` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_intui_own_screen_info(
+        context: u64,
+        screen: u64,
+        info: *mut SdkScreenInfo,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Limits drawing in the window to `count` rectangles of left, top, right and bottom edge, inclusive.
+    /// A null pointer takes the limit away; so does closing the window. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` and `layers` must be the open libraries, or anything for null `rectangles`. Otherwise
+    /// `rectangles` must be valid for reads of four times `count` values. `error` must be null or valid for a
+    /// write.
+    pub fn sdk_intui_window_clip(
+        context: u64,
+        window: u64,
+        graphics: *mut c_void,
+        layers: *mut c_void,
+        rectangles: *const i16,
+        count: usize,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the `struct Screen *` on which the window is.
+    ///
+    /// # Safety
+    ///
+    /// `window` must be null or an open window.
+    pub fn sdk_intui_window_screen(window: *const c_void) -> *mut c_void;
+    /// Returns the `struct BitMap *` in which the screen is shown.
+    ///
+    /// # Safety
+    ///
+    /// `screen` must be null or an open screen.
+    pub fn sdk_intui_screen_bitmap(screen: *const c_void) -> *mut c_void;
+    /// Gives a screen of the program a second bitmap to draw in, or takes it away when `graphics` is
+    /// null. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be null or the open `graphics.library`. Nothing may use the rastport of
+    /// [`sdk_intui_screen_back`] after the bitmap is gone. `error` must be null or valid for a write.
+    pub fn sdk_intui_screen_buffers(
+        context: u64,
+        screen: u64,
+        graphics: *mut c_void,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the rastport of the bitmap that is not shown, or null. It stays the same after a swap.
+    pub fn sdk_intui_screen_back(context: u64, screen: u64) -> *mut c_void;
+    /// Shows the bitmap that was drawn in and waits until the other one is free. Returns 0, or -1 with the
+    /// error.
+    ///
+    /// # Safety
+    ///
+    /// `error` must be null or valid for a write.
+    pub fn sdk_intui_screen_swap(context: u64, screen: u64, error: *mut SdkError) -> c_int;
+    /// Obtains a pen of the palette of `screen` for the colour `rgb` (`0xRRGGBB`): a shared one that comes
+    /// close, or with `exclusive` one that only this program uses. Returns a handle, or 0 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be the open `graphics.library` and `screen` an open screen that stays open until
+    /// the pen is released. `pen` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_gfx_pen_obtain(
+        context: u64,
+        graphics: *mut c_void,
+        screen: *mut c_void,
+        rgb: u32,
+        exclusive: c_int,
+        pen: *mut u32,
+        error: *mut SdkError,
+    ) -> u64;
+    /// Gives a pen back. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// The screen of the pen must still be open. `error` must be null or valid for a write.
+    pub fn sdk_gfx_pen_release(context: u64, pen: u64, error: *mut SdkError) -> c_int;
+    /// Changes the colour of an exclusive pen. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// The screen of the pen must still be open. `error` must be null or valid for a write.
+    pub fn sdk_gfx_pen_color(context: u64, pen: u64, rgb: u32, error: *mut SdkError) -> c_int;
+    /// Reads the colour of the pen with the number `pen` as `0xRRGGBB`. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be the open `graphics.library`, `screen` an open screen, `rgb` valid for a write, and
+    /// `error` null or valid for a write.
+    pub fn sdk_gfx_color(
+        context: u64,
+        graphics: *mut c_void,
+        screen: *const c_void,
+        pen: u32,
+        rgb: *mut u32,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Describes the display mode after `previous` (`0xffff_ffff` starts). Returns 1, 0 at the end, or -1
+    /// with the error.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be the open `graphics.library`, `mode` valid for a write, and `error` null or valid for
+    /// a write.
+    pub fn sdk_gfx_mode_next(
+        context: u64,
+        graphics: *mut c_void,
+        previous: u32,
+        mode: *mut SdkDisplayMode,
+        error: *mut SdkError,
+    ) -> c_int;
+    /// Returns the display mode that fits best, or `0xffff_ffff`.
+    ///
+    /// # Safety
+    ///
+    /// `graphics` must be null or the open `graphics.library`.
+    pub fn sdk_gfx_mode_best(graphics: *mut c_void, width: u32, height: u32, depth: u32) -> u32;
+    /// Describes a locked public screen. Returns 0, or -1 with the error.
+    ///
+    /// # Safety
+    ///
+    /// `info` must be valid for a write, and `error` null or valid for a write.
+    pub fn sdk_intui_screen_info(
+        context: u64,
+        screen: u64,
+        info: *mut SdkScreenInfo,
+        error: *mut SdkError,
+    ) -> c_int;
     // asl.library file requesters.
     /// Records a file requester so the bridge can free it if the program does not.
     ///

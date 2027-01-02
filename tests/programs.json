@@ -131,6 +131,24 @@
         "name": "requester"
       },
       {
+        "name": "menus"
+      },
+      {
+        "name": "gadgets"
+      },
+      {
+        "name": "screens"
+      },
+      {
+        "name": "interface-forgotten"
+      },
+      {
+        "name": "painting"
+      },
+      {
+        "name": "painting-forgotten"
+      },
+      {
         "name": "churn"
       },
       {

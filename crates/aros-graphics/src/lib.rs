@@ -42,6 +42,10 @@
 //! polygon has at most [`MAX_POLYGON_POINTS`] points and text at most 65,535
 //! bytes per call. Coordinates are 16-bit, as the library takes them.
 
+mod mode;
+
+pub use mode::{DisplayMode, DisplayModes};
+
 use core::{ffi::c_void, marker::PhantomData, mem};
 
 use aros::{BytePath, Context, Library};
@@ -50,6 +54,9 @@ use aros_sys::{self as sys, SdkError};
 const LIBRARY_NAME: &[u8] = b"graphics.library";
 const MINIMUM_VERSION: u16 = 39;
 const BMF_CLEAR: u32 = 1;
+const BMF_MINPLANES: u32 = 1 << 4;
+/// `BMA_DEPTH` of `GetBitMapAttr`.
+const BMA_DEPTH: u32 = 4;
 const BMF_SPECIALFMT: u32 = 1 << 7;
 const PIXFMT_ARGB32: u32 = 11;
 const MINTERM_COPY: u32 = 0xc0;
@@ -131,6 +138,52 @@ impl<'ctx> Graphics<'ctx> {
         base(&self.library)
     }
 
+    /// Returns the base of the library, for the other crates.
+    #[doc(hidden)]
+    pub fn raw_base(&self) -> Result<*mut sys::Library, Error> {
+        self.base()
+    }
+
+    /// Waits until the display begins with the next picture.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] if the library is no longer valid.
+    pub fn wait_frame(&self) -> Result<(), Error> {
+        // SAFETY: valid library base.
+        unsafe { sys::graphics::wait_tof(self.base()?) };
+        Ok(())
+    }
+
+    /// Allocates an off-screen bitmap in the format of `friend`, filled with pen 0. This is for
+    /// the crates that know a screen.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`rgb_bitmap`](Self::rgb_bitmap).
+    ///
+    /// # Safety
+    ///
+    /// `friend` must be a live bitmap of the library. The new bitmap uses its palette, so the
+    /// palette must live as long as the lifetime chosen for the result.
+    #[doc(hidden)]
+    pub unsafe fn friend_bitmap<'g>(
+        &'g self,
+        friend: *mut c_void,
+        width: u16,
+        height: u16,
+    ) -> Result<BitMap<'g, 'ctx>, Error> {
+        if width == 0 || height == 0 || width > MAX_BITMAP_SIDE || height > MAX_BITMAP_SIDE {
+            return Err(Error::Invalid);
+        }
+        let library = self.base()?;
+        // SAFETY: the bitmap is live.
+        let depth = unsafe { sys::graphics::get_bit_map_attr(library, friend, BMA_DEPTH) } as u8;
+        let mut bitmap = self.allocate(width, height, depth, BMF_MINPLANES, friend)?;
+        bitmap.rastport()?.clear(0)?;
+        Ok(bitmap)
+    }
+
     /// Allocates an off-screen bitmap of `width` by `height` pixels and
     /// `depth` bits (1 to 8), cleared to pen 0.
     ///
@@ -146,7 +199,7 @@ impl<'ctx> Graphics<'ctx> {
         if !(1..=8).contains(&depth) {
             return Err(Error::Invalid);
         }
-        self.allocate(width, height, depth, BMF_CLEAR)
+        self.allocate(width, height, depth, BMF_CLEAR, core::ptr::null_mut())
     }
 
     /// Allocates a cleared off-screen bitmap of 32-bit colour pixels.
@@ -165,7 +218,7 @@ impl<'ctx> Graphics<'ctx> {
             return Err(Error::Invalid);
         }
         let flags = BMF_CLEAR | BMF_SPECIALFMT | (PIXFMT_ARGB32 << 24);
-        self.allocate(width, height, 32, flags)
+        self.allocate(width, height, 32, flags, core::ptr::null_mut())
     }
 
     fn allocate(
@@ -174,18 +227,12 @@ impl<'ctx> Graphics<'ctx> {
         height: u16,
         depth: u8,
         flags: u32,
+        friend: *mut c_void,
     ) -> Result<BitMap<'_, 'ctx>, Error> {
         let library = self.base()?;
         // SAFETY: `library` is the open graphics library base.
         let bitmap = unsafe {
-            sys::graphics::alloc_bit_map(
-                library,
-                width,
-                height,
-                u32::from(depth),
-                flags,
-                core::ptr::null_mut(),
-            )
+            sys::graphics::alloc_bit_map(library, width, height, u32::from(depth), flags, friend)
         };
         if bitmap.is_null() {
             return Err(Error::OutOfMemory);
@@ -380,6 +427,24 @@ fn refusal(error: SdkError) -> Error {
         native: error.native,
         operation: aros::Operation::LibraryOpen,
     })
+}
+
+/// The size of a text, from [`Canvas::text_extent`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct TextExtent {
+    /// How far the drawing position moves.
+    pub width: u16,
+    /// Height of the font.
+    pub height: u16,
+    /// Left edge of the points; negative if a letter begins before the drawing position.
+    pub left: i16,
+    /// Top edge; negative, because the drawing position is on the baseline.
+    pub top: i16,
+    /// Right edge.
+    pub right: i16,
+    /// Bottom edge.
+    pub bottom: i16,
 }
 
 mod sealed {
@@ -582,7 +647,64 @@ pub trait Canvas: sealed::Sealed {
         })
     }
 
+    /// Returns how many bytes of `text` fit into `width` pixels, counted from the start.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for more than [`MAX_TEXT_BYTES`] bytes.
+    fn text_fit(&self, text: &[u8], width: u16) -> Result<usize, Error> {
+        if text.len() > MAX_TEXT_BYTES {
+            return Err(Error::Invalid);
+        }
+        if text.is_empty() || width == 0 {
+            return Ok(0);
+        }
+        let (library, rastport) = self.parts()?;
+        let mut extent = TextExtent::default();
+        // SAFETY: `text` is readable for its length and the record is writable.
+        let fitting = unsafe {
+            sys::graphics::text_fit(
+                library,
+                rastport,
+                text.as_ptr().cast(),
+                text.len() as u16,
+                (&raw mut extent).cast(),
+                core::ptr::null_mut(),
+                1,
+                width,
+                32767,
+            )
+        };
+        Ok(fitting as usize)
+    }
+
+    /// Returns the size of `text` and where its points are, counted from the drawing position.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Invalid`] for more than 32,767 bytes.
+    fn text_extent(&self, text: &[u8]) -> Result<TextExtent, Error> {
+        let count = i16::try_from(text.len()).map_err(|_| Error::Invalid)?;
+        let (library, rastport) = self.parts()?;
+        let mut extent = TextExtent::default();
+        // SAFETY: `text` is readable for its length and the record is writable.
+        unsafe {
+            sys::graphics::text_extent(
+                library,
+                rastport,
+                text.as_ptr().cast(),
+                count,
+                (&raw mut extent).cast(),
+            );
+        }
+        Ok(extent)
+    }
+
     /// Reads the pen number of a pixel, or `None` outside the canvas.
+    ///
+    /// On a screen with direct colours a pixel has no pen. The library then looks for a pen of this
+    /// colour, and the number may be that of another one. Read such pixels with
+    /// `aros-cybergraphics`.
     ///
     /// # Errors
     ///

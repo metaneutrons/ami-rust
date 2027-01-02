@@ -10,7 +10,11 @@ description: "Windows on a public screen with typed IDCMP events and drawing int
 | `Intuition::open(context)` | Opens `intuition.library` (version 39 or newer) and owns the reference. |
 | `PubScreen::lock(&intuition, name)` | Locks the default public screen (`None`) or one by name; `width()` and `height()`. Unlocks when dropped. |
 | `WindowBuilder` | Title, position, inner size, size limits, gadgets, refresh mode, mouse reporting and the `Idcmp` set. A tag list on the stack; `open(&intuition, Some(&screen))`. |
-| `Window::next_event()`, `wait_event()` | Typed `Event`s: `CloseWindow`, `NewSize`, `Refresh`, `MouseButton`, `MouseMove`, `RawKey`, `Key`, `Activated`, `Deactivated`, `Other`. |
+| `Window::next_event()`, `wait_event()` | Typed `Event`s: `CloseWindow`, `NewSize`, `Refresh`, `MouseButton`, `MouseMove`, `RawKey`, `Key`, `Activated`, `Deactivated`, `Menu`, `Gadget`, `Other`. |
+| `Window::set_menus(&[…])` | Menus with shortcuts, check marks and submenus, see [Menus](#menus). |
+| `Window::set_gadgets(&[…])` | Buttons, lists, text fields and more, see [Gadgets](#gadgets). |
+| `Window::set_pointer(…)` | The busy pointer or an image of the program. |
+| `ScreenBuilder` → `Screen` | A screen of the program, see [Screens](#screens). |
 | `Window::signal_mask()` | The signal set of the window's port, for `aros::wait_signals` together with timers and other sources. |
 | `Window::info()` | Position, outer size, borders and inner size, pointer position and screen size. |
 | `Window::rastport(&graphics)` | The window's rastport as an `aros-graphics` `RastPortRef` tied to the window. |
@@ -64,6 +68,145 @@ The text can have several lines and at most 1023 bytes, the row of buttons at mo
 
 `Intuition::beep` flashes the screens and plays the alert sound of the user.
 
+## Menus
+
+`Window::set_menus` takes the lines of all menus in the order in which they are seen: a menu, its entries, each followed by the entries of its submenu, then the next menu. Choosing an entry gives an `Event::Menu` with its number, with the mouse as well as with the right Amiga key. If the user chooses several entries while the menu is open, each one gives an event. Available since 0.7.0.
+
+```rust
+use aros_intuition::{Error, Event, MenuLine, Window};
+
+const OPEN: u32 = 1;
+const GRID: u32 = 2;
+const QUIT: u32 = 3;
+
+fn run(window: &mut Window<'_, '_>) -> Result<(), Error> {
+    window.set_menus(&[
+        MenuLine::menu(0, b"Project"),
+        MenuLine::item(OPEN, b"Open...").key(b'O'),
+        MenuLine::bar(),
+        MenuLine::item(QUIT, b"Quit").key(b'Q'),
+        MenuLine::menu(0, b"View"),
+        MenuLine::item(GRID, b"Grid").checked(true),
+    ])?;
+    loop {
+        match window.wait_event()? {
+            Event::Menu { id: GRID, checked } => window.set_title(if checked { b"Grid" } else { b"No grid" })?,
+            Event::Menu { id: QUIT, .. } | Event::CloseWindow => return Ok(()),
+            _ => {}
+        }
+    }
+}
+```
+
+`set_menu_enabled` greys a menu or an entry out, `set_menu_checked` and `is_menu_checked` are for the check mark. `excludes` makes a group of which one entry has the mark. All texts are copied, so they may be temporary.
+
+## Gadgets
+
+`Window::set_gadgets` gives the window gadgets of `gadtools.library` and draws them. A gadget has a number, a label and a place that counts from the inside of the borders. Using it gives an `Event::Gadget` with its number and its value. Available since 0.7.0.
+
+| Gadget | Value of the event |
+| --- | --- |
+| `button` | 0 |
+| `check_box` | 1 or 0 |
+| `cycle`, `radio` | Place of the choice, from 0 |
+| `list` | Line that was chosen; -1 from `gadget_value` if there is none |
+| `string` | 0 at the end of typing; read it with `gadget_text` |
+| `integer` | The number, at the end of typing |
+| `slider`, `scroller` | The new value, with each change |
+| `text` | No event; the program changes it with `set_gadget_text` |
+
+```rust
+use aros_intuition::{Error, Event, Gadget, Text, Window};
+
+const NAME: u32 = 1;
+const SIZE: u32 = 2;
+const DONE: u32 = 3;
+
+fn ask(window: &mut Window<'_, '_>, name: &mut [u8]) -> Result<(usize, i32), Error> {
+    let sizes = [Text::new(b"Small"), Text::new(b"Large")];
+    window.set_gadgets(&[
+        Gadget::string(NAME, b"Name", b"", 30).area(60, 10, 160, 20),
+        Gadget::cycle(SIZE, b"Size", &sizes, 0).area(60, 36, 160, 20),
+        Gadget::button(DONE, b"Done").area(60, 62, 160, 20),
+    ])?;
+    while !matches!(window.wait_event()?, Event::Gadget { id: DONE, .. }) {}
+    let answer = (window.gadget_text(NAME, name)?, window.gadget_value(SIZE)?);
+    window.clear_gadgets()?;
+    Ok(answer)
+}
+```
+
+The program decides the places itself and has to leave room for the labels; `Screen::info` and `PubScreen::info` have the height of the font. For windows that arrange themselves and follow the settings of the user, use [`aros-mui`](/api/aros-mui/).
+
+## Screens
+
+`ScreenBuilder` opens a screen of the program. What is not set is as on the Workbench screen. A window opened with `open_on` borrows the screen, so the compiler sees to it that the window closes first. With `public_name` other programs can open windows on it too; then it may be that it cannot close, see `Screen::try_close`. Available since 0.7.0.
+
+```rust
+use aros_intuition::{Error, Event, Intuition, ScreenBuilder, WindowBuilder};
+
+fn own_screen(intuition: &Intuition<'_>) -> Result<(), Error> {
+    let screen = ScreenBuilder::new().title(b"Viewer").open(intuition)?;
+    let info = screen.info()?;
+    let mut window = WindowBuilder::new()
+        .borderless(true)
+        .drag_bar(false)
+        .depth_gadget(false)
+        .position(0, info.bar_height as i16)
+        .inner_size(info.width, info.height - info.bar_height)
+        .open_on(&screen)?;
+    while window.wait_event()? != Event::CloseWindow {}
+    Ok(())
+}
+```
+
+`info().pens` has the pens that the system uses for text, edges and fills on this screen. A program that draws with them looks right with any settings of the user.
+
+## Colours
+
+A program asks for a pen by colour and gives its number to the drawing methods of `aros-graphics`. `pen` shares a pen with other programs that comes close to the colour; `exclusive_pen` is for this program alone, which may change it with `set_color`. `Window`, `Screen` and `PubScreen` have both. Dropping the pen gives it back. Available since 0.7.0.
+
+```rust
+use aros_graphics::{Canvas, Graphics};
+use aros_intuition::{Error, Rect, Rgb, Window};
+
+fn paint<'ctx>(graphics: &Graphics<'ctx>, window: &mut Window<'_, 'ctx>) -> Result<(), Error> {
+    let info = window.info()?;
+    let (left, top) = (info.border_left as i16, info.border_top as i16);
+    let inside = Rect::new(left, top, left + info.inner_width as i16 - 1, top + info.inner_height as i16 - 1);
+    let orange = window.pen(graphics, Rgb::new(255, 128, 0))?.number();
+    let mut canvas = window.clipped(graphics, &[inside])?;
+    canvas.set_pen(orange)?;
+    canvas.fill_rect(0, 0, 200, 100)?;
+    Ok(())
+}
+```
+
+`Window::clipped` limits drawing to some rectangles until its result is dropped. Here it keeps the drawing off the borders.
+
+## Pictures without flicker
+
+`Screen::bitmap` and `PubScreen::bitmap` allocate a bitmap in the format of the screen. Draw the whole picture in it and copy it to the window with `Canvas::blit_from`. A program that fills its own screen can use `Screen::double_buffer` instead, which shows one bitmap while the program draws in the other. Available since 0.7.0.
+
+```rust
+use aros_graphics::{Canvas, Graphics};
+use aros_intuition::{Error, Rgb, Screen};
+
+fn move_a_box<'ctx>(graphics: &Graphics<'ctx>, screen: &Screen<'_, 'ctx>) -> Result<(), Error> {
+    let red = screen.pen(graphics, Rgb::new(255, 0, 0))?;
+    let mut buffer = screen.double_buffer(graphics)?;
+    for x in 0..200 {
+        let mut canvas = buffer.canvas();
+        canvas.clear(0)?;
+        canvas.set_pen(red.number())?;
+        canvas.fill_rect(x, 50, x + 40, 90)?;
+        buffer.swap()?;
+        graphics.wait_frame()?;
+    }
+    Ok(())
+}
+```
+
 ## Waiting for a window and a timer together
 
 `Window::signal_mask` is the signal set of the window's port. Combine it with the mask of an `aros-timer` alarm and wait for both in one call, then read events until none is left:
@@ -104,11 +247,11 @@ A `Window` borrows its `Intuition` and a `PubScreen` borrows it too, so the libr
 
 ## Limits
 
-A title is at most 127 bytes and a public screen name at most 63 bytes; neither may contain a NUL byte. The builder sets at most 24 tags. Coordinates are 16-bit. The window is a plain Intuition window: gadgets, menus and `BOOPSI` images are not wrapped.
+A title is at most 127 bytes and a public screen name at most 63 bytes; neither may contain a NUL byte. The builder sets at most 24 tags. Coordinates are 16-bit. An image for the pointer is at most 64 by 64 points. `BOOPSI` images and classes of the program are not wrapped.
 
 ## Tested on AROS
 
-The qualification fixture opens a window on the Workbench screen of the pinned ABI-v1 and ABI-v11 images and drives it with input it injects through `input.device`: an absolute pointer move, a click, a key, a resize and a click on the close gadget. Every event comes back as the typed value, with the pointer position in window coordinates matching the injected one exactly on both ABIs; a pixel drawn at the click position reads back as the pen drawn at a known spot; a wait on the window and a timer returns only the timer's signal when there is no input; events left unread when the window is dropped are discarded; and the ledgers return to zero. These are observations of that profile, not guarantees on another system. Differences between the profiles that a program can see: the window borders are 4 by 15 pixels (left, top) on ABI-v1 and 10 by 25 on ABI-v11, and the Workbench screen is 800 by 600 and 1024 by 768.
+The qualification fixture opens a window on the Workbench screen of the pinned ABI-v1 and ABI-v11 images and drives it with input it injects through `input.device`: an absolute pointer move, a click, a key, a resize and a click on the close gadget. It chooses menu entries with keys and with the mouse, uses each kind of gadget, opens screens and draws on them with pens, in parts of a window and in a second bitmap. Every event comes back as the typed value, with the pointer position in window coordinates matching the injected one exactly on both ABIs; a pixel drawn at the click position reads back as the pen drawn at a known spot; a wait on the window and a timer returns only the timer's signal when there is no input; events left unread when the window is dropped are discarded; and the ledgers return to zero. These are observations of that profile, not guarantees on another system. Differences between the profiles that a program can see: the window borders are 4 by 15 pixels (left, top) on ABI-v1 and 10 by 25 on ABI-v11, and the Workbench screen is 800 by 600 and 1024 by 768.
 
 ## Using it with aros-mui
 

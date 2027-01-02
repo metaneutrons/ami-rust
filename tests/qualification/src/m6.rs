@@ -32,17 +32,17 @@ const UP: u32 = 0x80;
 const NO_BUTTON: u32 = 0xff;
 const KEY_A: u32 = 0x20;
 
-fn pointer_to(x: i32, y: i32) -> bool {
+pub(super) fn pointer_to(x: i32, y: i32) -> bool {
     // SAFETY: test-only control of the native bridge.
     unsafe { sdk_test_input_send(CLASS_RAWMOUSE, NO_BUTTON, 0, x, y) == 0 }
 }
 
-fn button(code: u32) -> bool {
+pub(super) fn button(code: u32) -> bool {
     // SAFETY: test-only control of the native bridge.
     unsafe { sdk_test_input_send(CLASS_RAWMOUSE, code, RELATIVE_MOUSE, 0, 0) == 0 }
 }
 
-fn key(code: u32) -> bool {
+pub(super) fn key(code: u32) -> bool {
     // SAFETY: test-only control of the native bridge.
     unsafe { sdk_test_input_send(CLASS_RAWKEY, code, 0, 0, 0) == 0 }
 }
@@ -66,7 +66,7 @@ fn layout_matches(context: &Context) -> bool {
 
 /// Waits up to `milliseconds` for an event `wanted` accepts, skipping others.
 /// The wait covers the window's port and the timer in one `wait_signals`.
-fn await_event(
+pub(super) fn await_event(
     context: &Context,
     window: &mut Window<'_, '_>,
     timer: &Timer<'_>,

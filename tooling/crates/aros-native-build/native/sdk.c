@@ -14,6 +14,8 @@
 #include <dos/dosextens.h>
 #include <dos/notify.h>
 #include <intuition/classes.h>
+#include <intuition/gadgetclass.h>
+#include <libraries/gadtools.h>
 #include <rexx/storage.h>
 #include <libraries/commodities.h>
 #include <devices/inputevent.h>
@@ -59,6 +61,8 @@
 #define KIND_AUDIO 22UL
 #define KIND_WATCH 23UL
 #define KIND_MATCH 24UL
+#define KIND_OWN_SCREEN 25UL
+#define KIND_PEN 26UL
 #define WB_MAX_ARGS 8
 #define WB_PATH_MAX 256
 #define WB_TEXT_LIMIT 512
@@ -96,7 +100,8 @@ struct BitmapSlot { uint64_t token;void *base;void *bitmap; };
 /* An Intuition window. The slot owns the title text, which Intuition keeps a
    pointer to, so the window can be opened with a stable string before it
    exists (window is NULL until attached). */
-struct WindowSlot { uint64_t token;void *base;struct Window *window;char title[SDK_TITLE_MAX+1]; };
+struct WindowClip { void *graphics,*layers,*region; };
+struct WindowSlot { uint64_t token;void *base;struct Window *window;char title[SDK_TITLE_MAX+1];uint32_t asked;uint16_t menu_next;struct WindowMenus *menus;struct WindowGadgets *gadgets;void *pointer;struct WindowClip clip; };
 /* An asl.library requester allocated through a raw vector call; freed at exit
    if the program does not. */
 struct AslSlot { uint64_t token;void *base;void *request; };
@@ -134,6 +139,10 @@ struct WbPortSlot { uint64_t token;struct MsgPort *port;int paths;size_t path_le
 struct WbObjectSlot { uint64_t token;int kind;void *base;void *handle;struct MsgPort *port;char text[WB_TEXT_MAX+1]; };
 /* A locked public screen, unlocked at exit if the program forgets it. */
 struct ScreenSlot { uint64_t token;void *base;void *screen; };
+/* A screen of this program. Intuition keeps pointers to both texts. */
+struct OwnScreenSlot { uint64_t token;void *base;struct Screen *screen;char title[SDK_TITLE_MAX+1];char name[64];struct ScreenBuffers *buffers; };
+/* A pen of the palette of a screen. */
+struct PenSlot { uint64_t token;void *graphics;struct Screen *screen;uint32_t pen;int own; };
 struct DirSlot { uint64_t token;BPTR lock;void *fib;int wide; };
 /* A search with MatchFirst() and MatchNext(); the full name follows the record of DOS. */
 struct MatchSlot { uint64_t token;struct AnchorPath *anchor;int started;char pattern[128]; };
@@ -142,7 +151,7 @@ struct IoSlot { uint64_t token,device;struct IORequest *request;size_t size;uint
 #define SLOT_LIMIT ((UINT64_C(1)<<SLOT_BITS)-1)
 #define SEQUENCE_LIMIT ((UINT64_C(1)<<36)-1)
 #define SIGNAL_SLOTS 32
-static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches;
+static struct Registry files,libraries,ports,messages,devices,requests,directories,rastports,bitmaps,windows,pubscreens,aslrequests,localeobjs,iconobjs,wbports,wbobjects,objects,rexxhosts,rexxcalls,brokers,audios,watches,matches,ownscreens,pens;
 static size_t object_count;
 static BPTR cwd_original,cwd_owned;
 static struct SignalSlot signals[SIGNAL_SLOTS];
@@ -2989,6 +2998,39 @@ int sdk_audio_close(uint64_t key,uint64_t token,SdkError *e) {
  audio_release(slot);return 0;
 }
 
+/* A library call with up to six register arguments and a result. */
+static void *lib_call(void *base,unsigned vector,unsigned count,const IPTR *a) {
+ void *function=((void **)base)[-(long)vector];
+#ifdef AMI_RUST_ABI11
+ IPTR x[6]={0};for(unsigned i=0;i<count;i++)x[i]=a[i];
+ register IPTR r8 __asm__("r8")=x[4];
+ register IPTR r9 __asm__("r9")=x[5];
+ register void *r10 __asm__("r10")=base;
+ __asm__ volatile(
+  "pushq %%r12\n\t"
+  "subq $136,%%rsp\n\t"
+  "movq %%r10,%%r12\n\t"
+  "callq *%%rax\n\t"
+  "addq $136,%%rsp\n\t"
+  "popq %%r12\n\t"
+  : "+a"(function),"+D"(x[0]),"+S"(x[1]),"+d"(x[2]),"+c"(x[3]),"+r"(r8),"+r"(r9),"+r"(r10)
+  :
+  : "r11","memory","cc");
+ return function;
+#else
+ switch(count){
+ case 0:return ((void *(*)(void *))function)(base);
+ case 1:return ((void *(*)(IPTR,void *))function)(a[0],base);
+ case 2:return ((void *(*)(IPTR,IPTR,void *))function)(a[0],a[1],base);
+ case 3:return ((void *(*)(IPTR,IPTR,IPTR,void *))function)(a[0],a[1],a[2],base);
+ case 4:return ((void *(*)(IPTR,IPTR,IPTR,IPTR,void *))function)(a[0],a[1],a[2],a[3],base);
+ case 5:return ((void *(*)(IPTR,IPTR,IPTR,IPTR,IPTR,void *))function)(a[0],a[1],a[2],a[3],a[4],base);
+ default:return ((void *(*)(IPTR,IPTR,IPTR,IPTR,IPTR,IPTR,void *))function)(a[0],a[1],a[2],a[3],a[4],a[5],base);
+ }
+#endif
+}
+#define CALL(base,vector,...) lib_call(base,vector,sizeof((IPTR[]){__VA_ARGS__})/sizeof(IPTR),(IPTR[]){__VA_ARGS__})
+
 /* Intuition windows and public screens. Window structure access and message
    decoding stay here, where the SDK headers of the selected ABI are in scope. */
 static struct WindowSlot *window_find(uint64_t token) {return (struct WindowSlot *)record_find(&windows,token,KIND_WINDOW);}
@@ -3014,7 +3056,7 @@ int sdk_intui_window_set_title(uint64_t key,uint64_t token,const uint8_t *text,s
 int sdk_intui_window_attach(uint64_t key,uint64_t token,void *base,void *window,SdkError *e) {
  if(own(key,e))return -1;
  struct WindowSlot *slot=window_find(token);if(!slot || slot->window || !base || !window)return refuse(e,5,0);
- slot->base=base;slot->window=(struct Window *)window;return 0;
+ slot->base=base;slot->window=(struct Window *)window;slot->asked=slot->window->IDCMPFlags;slot->menu_next=MENUNULL;return 0;
 }
 /* Forgets a title slot whose window never opened. */
 int sdk_intui_window_cancel(uint64_t key,uint64_t token,SdkError *e) {
@@ -3022,8 +3064,408 @@ int sdk_intui_window_cancel(uint64_t key,uint64_t token,SdkError *e) {
  struct WindowSlot *slot=window_find(token);if(!slot || slot->window)return refuse(e,5,0);
  record_release(&windows,slot,sizeof(*slot));--stats.windows;return 0;
 }
+/* The pinned ABI-v11 C SDK has no header for the pointer class; the values are those of both systems. */
+#define POINTERA_BitMap (TAG_USER+0x39001)
+#define POINTERA_XOffset (TAG_USER+0x39002)
+#define POINTERA_YOffset (TAG_USER+0x39003)
+#define POINTERA_WordWidth (TAG_USER+0x39004)
+/* ---- Menus, gadgets and the pointer of a window ----
+   They belong to the record of the window and end with it, before the window closes, because GadTools
+   looks at the screen once more. All text is copied: Intuition and GadTools only keep pointers. */
+#define INTUITION_CLEAR_MENU_STRIP 9
+#define INTUITION_MODIFY_IDCMP 25
+#define INTUITION_SET_MENU_STRIP 44
+#define INTUITION_REFRESH_GLIST 72
+#define INTUITION_ADD_GLIST 73
+#define INTUITION_REMOVE_GLIST 74
+#define INTUITION_ACTIVATE_GADGET 77
+#define INTUITION_NEW_OBJECT 106
+#define INTUITION_DISPOSE_OBJECT 107
+#define INTUITION_RESET_MENU_STRIP 117
+#define INTUITION_SET_WINDOW_POINTER 136
+#define GADTOOLS_CREATE_GADGET 5
+#define GADTOOLS_FREE_GADGETS 6
+#define GADTOOLS_SET_ATTRS 7
+#define GADTOOLS_CREATE_MENUS 8
+#define GADTOOLS_FREE_MENUS 9
+#define GADTOOLS_LAYOUT_MENUS 11
+#define GADTOOLS_GET_IMSG 12
+#define GADTOOLS_REPLY_IMSG 13
+#define GADTOOLS_REFRESH_WINDOW 14
+#define GADTOOLS_CREATE_CONTEXT 19
+#define GADTOOLS_GET_VISUAL_INFO 21
+#define GADTOOLS_FREE_VISUAL_INFO 22
+#define GADTOOLS_GET_ATTRS 29
+struct WindowMenus {void *gadtools,*visual;struct Menu *strip;};   /* the texts follow */
+/* The labels of a gadget: a table of pointers that ends with NULL, or for a list the nodes. */
+struct GadgetItems {struct List list;struct Node *nodes;CONST_STRPTR *table;size_t count;};
+struct GadgetEntry {struct Gadget *gadget;int kind;uint32_t id;struct GadgetItems *items;char *texts;int32_t minimum,maximum,visible;};
+struct WindowGadgets {void *gadtools,*visual;struct Gadget *list;size_t count;struct GadgetEntry entry[];};
+static int text_valid(const SdkText *t) {return t->length<=4096 && (!t->length || (t->text && !memchr(t->text,0,t->length)));}
+static char *text_put(char **at,const SdkText *t) {
+ char *text=*at;if(t->length)memcpy(text,t->text,t->length);
+ text[t->length]=0;*at=text+t->length+1;return text;
+}
+static void window_menus_free(struct WindowSlot *slot) {
+ struct WindowMenus *menus=slot->menus;if(!menus)return;
+ slot->menus=NULL;slot->menu_next=MENUNULL;
+ CALL(slot->base,INTUITION_CLEAR_MENU_STRIP,(IPTR)slot->window);
+ if(menus->strip)CALL(menus->gadtools,GADTOOLS_FREE_MENUS,(IPTR)menus->strip);
+ if(menus->visual)CALL(menus->gadtools,GADTOOLS_FREE_VISUAL_INFO,(IPTR)menus->visual);
+ library_let(menus->gadtools);FreeVec(menus);
+}
+/* The classes that the window receives: those the program asked for and those its parts need. */
+static void window_classes(struct WindowSlot *slot) {
+ uint32_t need=slot->asked;
+ if(slot->menus)need|=IDCMP_MENUPICK;
+ if(slot->gadgets)need|=LISTVIEWIDCMP|SLIDERIDCMP|SCROLLERIDCMP|MXIDCMP|STRINGIDCMP;
+ if(need!=slot->window->IDCMPFlags)CALL(slot->base,INTUITION_MODIFY_IDCMP,(IPTR)slot->window,need);
+}
+/* Gives the window the menus that the lines describe, instead of those it has; no lines remove them. */
+int sdk_intui_window_menus(uint64_t key,uint64_t token,void *gadtools,const SdkMenuLine *lines,size_t count,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);if(!slot || !slot->window)return refuse(e,5,0);
+ if(!count){window_menus_free(slot);window_classes(slot);return 0;}
+ if(!gadtools || !lines || count>4096)return refuse(e,2,0);
+ size_t bytes=sizeof(struct WindowMenus)+(count+1)*sizeof(struct NewMenu);
+ for(size_t i=0;i<count;i++){
+  const SdkMenuLine *l=&lines[i];
+  if(l->kind<1 || l->kind>3 || (i==0 && l->kind!=1) || !text_valid(&l->text))return refuse(e,2,0);
+  bytes+=l->text.length+3;
+ }
+ struct WindowMenus *menus=(struct WindowMenus *)AllocVec(bytes,MEMF_PUBLIC|MEMF_CLEAR);if(!menus)return refuse(e,1,ERROR_NO_FREE_STORE);
+ struct NewMenu *all=(struct NewMenu *)(menus+1);char *at=(char *)(all+count+1);
+ for(size_t i=0;i<count;i++){
+  const SdkMenuLine *l=&lines[i];struct NewMenu *n=&all[i];
+  n->nm_Type=l->kind==1?NM_TITLE:l->kind==2?NM_ITEM:NM_SUB;n->nm_UserData=(APTR)(uintptr_t)l->id;
+  if(l->flags&SDK_MENU_BAR){n->nm_Label=NM_BARLABEL;continue;}
+  n->nm_Label=(CONST_STRPTR)text_put(&at,&l->text);
+  if(l->key){char *k=at;k[0]=(char)l->key;k[1]=0;at+=2;n->nm_CommKey=(CONST_STRPTR)k;}
+  if(l->flags&SDK_MENU_DISABLED)n->nm_Flags|=l->kind==1?NM_MENUDISABLED:NM_ITEMDISABLED;
+  if(l->flags&SDK_MENU_CHECKABLE)n->nm_Flags|=CHECKIT|(l->exclude?0:MENUTOGGLE);
+  if(l->flags&SDK_MENU_CHECKED)n->nm_Flags|=CHECKED;
+  n->nm_MutualExclude=(LONG)l->exclude;
+ }
+ all[count].nm_Type=NM_END;
+ struct TagItem layout[]={{GTMN_NewLookMenus,TRUE},{TAG_DONE,0}},none[]={{TAG_DONE,0}};
+ menus->gadtools=library_hold(gadtools);
+ if(menus->gadtools){
+  menus->visual=CALL(menus->gadtools,GADTOOLS_GET_VISUAL_INFO,(IPTR)slot->window->WScreen,(IPTR)none);
+  if(menus->visual)menus->strip=(struct Menu *)CALL(menus->gadtools,GADTOOLS_CREATE_MENUS,(IPTR)all,(IPTR)none);
+  if(menus->strip && (UWORD)(IPTR)CALL(menus->gadtools,GADTOOLS_LAYOUT_MENUS,(IPTR)menus->strip,(IPTR)menus->visual,(IPTR)layout)){
+   window_menus_free(slot);slot->menus=menus;
+   CALL(slot->base,INTUITION_SET_MENU_STRIP,(IPTR)slot->window,(IPTR)menus->strip);
+   window_classes(slot);return 0;
+  }
+  if(menus->strip)CALL(menus->gadtools,GADTOOLS_FREE_MENUS,(IPTR)menus->strip);
+  if(menus->visual)CALL(menus->gadtools,GADTOOLS_FREE_VISUAL_INFO,(IPTR)menus->visual);
+  library_let(menus->gadtools);
+ }
+ FreeVec(menus);return refuse(e,1,0);
+}
+static struct MenuItem *menu_item_find(struct MenuItem *item,uint32_t id) {
+ for(;item;item=item->NextItem){
+  if((item->Flags&ITEMTEXT) && (uint32_t)(uintptr_t)GTMENUITEM_USERDATA(item)==id)return item;
+  struct MenuItem *sub=menu_item_find(item->SubItem,id);if(sub)return sub;
+ }
+ return NULL;
+}
+static struct MenuItem *menu_item_at(struct Menu *menu,uint16_t code) {
+ for(unsigned n=MENUNUM(code);menu && n;n--)menu=menu->NextMenu;
+ struct MenuItem *item=menu?menu->FirstItem:NULL;
+ for(unsigned n=ITEMNUM(code);item && n;n--)item=item->NextItem;
+ if(!item || !item->SubItem || SUBNUM(code)==NOSUB)return item;
+ item=item->SubItem;
+ for(unsigned n=SUBNUM(code);item && n;n--)item=item->NextItem;
+ return item;
+}
+/* Changes an entry, or a whole menu: what 0 is whether it can be chosen, 1 its check mark, 2 only reads the
+   mark. Returns 0 or 1 for the mark before, -1 for an error. */
+int sdk_intui_menu_change(uint64_t key,uint64_t token,uint32_t id,int what,int on,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);if(!slot || !slot->menus || what<0 || what>2)return refuse(e,5,0);
+ struct MenuItem *item=NULL;struct Menu *menu=slot->menus->strip;
+ for(;menu;menu=menu->NextMenu){
+  if((uint32_t)(uintptr_t)GTMENU_USERDATA(menu)==id)break;
+  if((item=menu_item_find(menu->FirstItem,id)))break;
+ }
+ if(!menu || (what && (!item || !(item->Flags&CHECKIT))))return refuse(e,2,0);
+ int before=item && (item->Flags&CHECKED);if(what==2)return before;
+ CALL(slot->base,INTUITION_CLEAR_MENU_STRIP,(IPTR)slot->window);
+ if(!item)menu->Flags=on?menu->Flags|MENUENABLED:menu->Flags&~MENUENABLED;
+ else{UWORD bit=what?CHECKED:ITEMENABLED;item->Flags=on?item->Flags|bit:item->Flags&~bit;}
+ CALL(slot->base,INTUITION_RESET_MENU_STRIP,(IPTR)slot->window,(IPTR)slot->menus->strip);
+ return before;
+}
+static struct GadgetItems *gadget_items_new(const SdkText *items,size_t count) {
+ size_t bytes=sizeof(struct GadgetItems)+count*sizeof(struct Node)+(count+1)*sizeof(CONST_STRPTR);
+ for(size_t i=0;i<count;i++)bytes+=items[i].length+1;
+ struct GadgetItems *all=(struct GadgetItems *)AllocVec(bytes,MEMF_PUBLIC|MEMF_CLEAR);if(!all)return NULL;
+ all->count=count;all->nodes=(struct Node *)(all+1);all->table=(CONST_STRPTR *)(all->nodes+count);
+ char *at=(char *)(all->table+count+1);NEWLIST(&all->list);
+ for(size_t i=0;i<count;i++){
+  char *text=text_put(&at,&items[i]);all->table[i]=(CONST_STRPTR)text;
+  all->nodes[i].ln_Name=text;AddTail(&all->list,&all->nodes[i]);
+ }
+ return all;
+}
+static void gadgets_dispose(struct WindowGadgets *all) {
+ if(all->list)CALL(all->gadtools,GADTOOLS_FREE_GADGETS,(IPTR)all->list);
+ if(all->visual)CALL(all->gadtools,GADTOOLS_FREE_VISUAL_INFO,(IPTR)all->visual);
+ if(all->gadtools)library_let(all->gadtools);
+ for(size_t i=0;i<all->count;i++){FreeVec(all->entry[i].items);FreeVec(all->entry[i].texts);}
+ FreeVec(all);
+}
+static void window_gadgets_free(struct WindowSlot *slot) {
+ struct WindowGadgets *all=slot->gadgets;if(!all)return;
+ CALL(slot->base,INTUITION_REMOVE_GLIST,(IPTR)slot->window,(IPTR)all->list,(IPTR)-1);
+ /* Nobody may read the messages about them that still wait. */
+ Forbid();
+ if(slot->window->UserPort){
+  struct IntuiMessage *m,*next;
+  for(m=(struct IntuiMessage *)slot->window->UserPort->mp_MsgList.lh_Head;(next=(struct IntuiMessage *)m->ExecMessage.mn_Node.ln_Succ);m=next)
+   if(m->Class&(IDCMP_GADGETUP|IDCMP_GADGETDOWN)){Remove((struct Node *)m);ReplyMsg((struct Message *)m);}
+ }
+ Permit();
+ slot->gadgets=NULL;gadgets_dispose(all);
+}
+static int gadget_kind(int kind) {
+ static const unsigned char kinds[]={BUTTON_KIND,CHECKBOX_KIND,CYCLE_KIND,MX_KIND,LISTVIEW_KIND,STRING_KIND,INTEGER_KIND,SLIDER_KIND,SCROLLER_KIND,TEXT_KIND};
+ return kind<0 || (size_t)kind>=sizeof(kinds)?-1:kinds[kind];
+}
+static int gadget_valid(const SdkGadget *g) {
+ if(gadget_kind(g->kind)<0 || g->width<=0 || g->height<=0 || !text_valid(&g->label) || !text_valid(&g->text))return 0;
+ if(g->item_count>65535 || (g->item_count && !g->items))return 0;
+ for(size_t i=0;i<g->item_count;i++)if(!text_valid(&g->items[i]))return 0;
+ if((g->kind==SDK_GADGET_CYCLE || g->kind==SDK_GADGET_RADIO) && (!g->item_count || g->value<0 || (size_t)g->value>=g->item_count))return 0;
+ if(g->kind==SDK_GADGET_SLIDER && (g->minimum<-32768 || g->maximum>32767 || g->minimum>=g->maximum || g->value<g->minimum || g->value>g->maximum))return 0;
+ if(g->kind==SDK_GADGET_SCROLLER && (g->maximum<0 || g->visible<1 || g->value<0))return 0;
+ if(g->kind==SDK_GADGET_STRING && (g->maximum<1 || g->maximum>4095 || g->text.length>(size_t)g->maximum))return 0;
+ return 1;
+}
+/* Gives the window the gadgets, instead of those it has; none remove them. The positions count from the
+   inside of the borders. */
+int sdk_intui_window_gadgets(uint64_t key,uint64_t token,void *gadtools,const SdkGadget *gadgets,size_t count,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);if(!slot || !slot->window)return refuse(e,5,0);
+ if(!count){window_gadgets_free(slot);window_classes(slot);return 0;}
+ if(!gadtools || !gadgets || count>4096)return refuse(e,2,0);
+ for(size_t i=0;i<count;i++)if(!gadget_valid(&gadgets[i]))return refuse(e,2,(int64_t)i);
+ struct WindowGadgets *all=(struct WindowGadgets *)AllocVec(sizeof(*all)+count*sizeof(struct GadgetEntry),MEMF_PUBLIC|MEMF_CLEAR);
+ if(!all)return refuse(e,1,ERROR_NO_FREE_STORE);
+ struct Window *window=slot->window;struct TagItem none[]={{TAG_DONE,0}};
+ struct Gadget *last=NULL;size_t failed=0;
+ all->count=count;all->gadtools=library_hold(gadtools);
+ if(all->gadtools)all->visual=CALL(all->gadtools,GADTOOLS_GET_VISUAL_INFO,(IPTR)window->WScreen,(IPTR)none);
+ if(all->visual)last=(struct Gadget *)CALL(all->gadtools,GADTOOLS_CREATE_CONTEXT,(IPTR)&all->list);
+ for(size_t i=0;last && i<count;i++){
+  const SdkGadget *g=&gadgets[i];struct GadgetEntry *entry=&all->entry[i];failed=i+1;
+  struct NewGadget new_;memset(&new_,0,sizeof(new_));
+  /* GadTools copies neither the label nor the contents of some kinds. */
+  entry->kind=g->kind;entry->id=g->id;entry->minimum=g->minimum;entry->maximum=g->maximum;entry->visible=g->visible;
+  entry->items=gadget_items_new(g->items,g->item_count);
+  entry->texts=(char *)AllocVec(g->label.length+g->text.length+2,MEMF_PUBLIC);
+  if(!entry->items || !entry->texts){last=NULL;break;}
+  char *at=entry->texts,*label_text=text_put(&at,&g->label),*content=text_put(&at,&g->text);
+  new_.ng_LeftEdge=(WORD)(g->left+window->BorderLeft);new_.ng_TopEdge=(WORD)(g->top+window->BorderTop);
+  new_.ng_Width=(WORD)g->width;new_.ng_Height=(WORD)g->height;
+  new_.ng_GadgetText=g->label.length?(CONST_STRPTR)label_text:NULL;new_.ng_TextAttr=window->WScreen->Font;
+  new_.ng_GadgetID=(UWORD)(i+1);new_.ng_VisualInfo=all->visual;
+  static const unsigned places[]={0,PLACETEXT_LEFT,PLACETEXT_RIGHT,PLACETEXT_ABOVE,PLACETEXT_BELOW};
+  unsigned place=(g->flags>>SDK_GADGET_PLACE_SHIFT)&7;
+  new_.ng_Flags=place && place<5?places[place]:g->kind==SDK_GADGET_BUTTON?PLACETEXT_IN:g->kind==SDK_GADGET_LIST?PLACETEXT_ABOVE:PLACETEXT_LEFT;
+  struct TagItem tags[10];size_t n=0;
+#define TAG(t,d) (tags[n].ti_Tag=(t),tags[n].ti_Data=(IPTR)(d),n++)
+  TAG(GA_Disabled,(g->flags&SDK_GADGET_DISABLED)!=0);
+  switch(g->kind){
+  case SDK_GADGET_CHECKBOX:TAG(GTCB_Checked,g->value!=0);TAG(GTCB_Scaled,TRUE);break;
+  case SDK_GADGET_CYCLE:TAG(GTCY_Labels,entry->items->table);TAG(GTCY_Active,g->value);break;
+  case SDK_GADGET_RADIO:TAG(GTMX_Labels,entry->items->table);TAG(GTMX_Active,g->value);TAG(GTMX_Spacing,4);break;
+  case SDK_GADGET_LIST:
+   TAG(GTLV_Labels,&entry->items->list);TAG(GTLV_ReadOnly,(g->flags&SDK_GADGET_READ_ONLY)!=0);
+   if(!(g->flags&SDK_GADGET_READ_ONLY))TAG(GTLV_ShowSelected,0);
+   if(g->value>=0)TAG(GTLV_Selected,g->value);
+   break;
+  case SDK_GADGET_STRING:TAG(GTST_String,content);TAG(GTST_MaxChars,g->maximum);break;
+  case SDK_GADGET_INTEGER:TAG(GTIN_Number,g->value);TAG(GTIN_MaxChars,11);break;
+  case SDK_GADGET_SLIDER:TAG(GTSL_Min,g->minimum);TAG(GTSL_Max,g->maximum);TAG(GTSL_Level,g->value);break;
+  case SDK_GADGET_SCROLLER:TAG(GTSC_Total,g->maximum);TAG(GTSC_Visible,g->visible);TAG(GTSC_Top,g->value);TAG(GTSC_Arrows,16);break;
+  case SDK_GADGET_TEXT:TAG(GTTX_Text,content);TAG(GTTX_CopyText,TRUE);TAG(GTTX_Border,TRUE);TAG(GTTX_Clipped,TRUE);break;
+  }
+  if(g->kind==SDK_GADGET_SLIDER || g->kind==SDK_GADGET_SCROLLER){TAG(PGA_Freedom,g->flags&SDK_GADGET_VERTICAL?LORIENT_VERT:LORIENT_HORIZ);TAG(GA_RelVerify,TRUE);TAG(GA_Immediate,TRUE);}
+  TAG(TAG_DONE,0);
+#undef TAG
+  last=(struct Gadget *)CALL(all->gadtools,GADTOOLS_CREATE_GADGET,(IPTR)gadget_kind(g->kind),(IPTR)last,(IPTR)&new_,(IPTR)tags);
+  entry->gadget=last;
+ }
+ if(!last){gadgets_dispose(all);return refuse(e,1,(int64_t)failed);}
+ window_gadgets_free(slot);slot->gadgets=all;window_classes(slot);
+ CALL(slot->base,INTUITION_ADD_GLIST,(IPTR)window,(IPTR)all->list,(IPTR)-1,(IPTR)-1,0);
+ CALL(slot->base,INTUITION_REFRESH_GLIST,(IPTR)all->list,(IPTR)window,0,(IPTR)-1);
+ CALL(all->gadtools,GADTOOLS_REFRESH_WINDOW,(IPTR)window,0);
+ return 0;
+}
+static struct GadgetEntry *gadget_find(struct WindowSlot *slot,uint32_t id) {
+ if(slot && slot->gadgets)for(size_t i=0;i<slot->gadgets->count;i++)if(slot->gadgets->entry[i].id==id)return &slot->gadgets->entry[i];
+ return NULL;
+}
+static IPTR gadget_attribute(struct WindowSlot *slot,struct GadgetEntry *entry,Tag tag) {
+ IPTR value=0;struct TagItem get[]={{tag,(IPTR)&value},{TAG_DONE,0}};
+ CALL(slot->gadgets->gadtools,GADTOOLS_GET_ATTRS,(IPTR)entry->gadget,(IPTR)slot->window,0,(IPTR)get);
+ return value;
+}
+static int32_t gadget_value(struct WindowSlot *slot,struct GadgetEntry *entry) {
+ static const Tag tags[]={0,GTCB_Checked,GTCY_Active,GTMX_Active,GTLV_Selected,0,GTIN_Number,GTSL_Level,GTSC_Top,0};
+ if(!tags[entry->kind])return 0;
+ IPTR value=gadget_attribute(slot,entry,tags[entry->kind]);
+ if(entry->kind==SDK_GADGET_CHECKBOX)return (value&0xffff)!=0;
+ if(entry->kind==SDK_GADGET_LIST)return value>0xffff?-1:(int32_t)value;
+ return (int32_t)value;
+}
+int sdk_intui_gadget_value(uint64_t key,uint64_t token,uint32_t id,int32_t *out,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);struct GadgetEntry *entry=gadget_find(slot,id);
+ if(!entry || !out)return refuse(e,2,0);
+ *out=gadget_value(slot,entry);return 0;
+}
+/* Copies what is in a string gadget. */
+int sdk_intui_gadget_text(uint64_t key,uint64_t token,uint32_t id,uint8_t *out,size_t size,size_t *length,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);struct GadgetEntry *entry=gadget_find(slot,id);
+ if(!entry || entry->kind!=SDK_GADGET_STRING || !length || (size && !out))return refuse(e,2,0);
+ const char *text=(const char *)gadget_attribute(slot,entry,GTST_String);
+ size_t n=text?strlen(text):0;*length=n;
+ if(n>size)return refuse(e,3,(int64_t)n);
+ if(n)memcpy(out,text,n);
+ return 0;
+}
+/* Changes a gadget: what 0 is its value, 1 whether it can be used (value), 2 its text, 3 its items with the
+   value as the new choice, 4 makes a string or number gadget ready for typing, 5 the range of a slider or
+   scroller (minimum, maximum, visible and value). */
+int sdk_intui_gadget_set(uint64_t key,uint64_t token,uint32_t id,int32_t what,const SdkGadget *g,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);struct GadgetEntry *entry=gadget_find(slot,id);
+ if(!entry || !g)return refuse(e,2,0);
+ struct TagItem tags[5]={{TAG_DONE,0}};struct GadgetItems *old=NULL;char *text=NULL;
+ switch(what){
+ case 0:{
+  static const Tag value_tags[]={0,GTCB_Checked,GTCY_Active,GTMX_Active,GTLV_Selected,0,GTIN_Number,GTSL_Level,GTSC_Top,0};
+  Tag tag=value_tags[entry->kind];if(!tag)return refuse(e,2,0);
+  if((entry->kind==SDK_GADGET_CYCLE || entry->kind==SDK_GADGET_RADIO) && (g->value<0 || (size_t)g->value>=entry->items->count))return refuse(e,2,0);
+  if(entry->kind==SDK_GADGET_SLIDER && (g->value<entry->minimum || g->value>entry->maximum))return refuse(e,2,0);
+  if(entry->kind==SDK_GADGET_SCROLLER && g->value<0)return refuse(e,2,0);
+  tags[0].ti_Tag=tag;tags[0].ti_Data=(IPTR)(SIPTR)g->value;
+  if(entry->kind==SDK_GADGET_CHECKBOX)tags[0].ti_Data=g->value!=0;
+  if(entry->kind==SDK_GADGET_LIST && g->value<0)tags[0].ti_Data=(IPTR)~0UL;
+  tags[1].ti_Tag=TAG_DONE;break;}
+ case 1:tags[0].ti_Tag=GA_Disabled;tags[0].ti_Data=!g->value;tags[1].ti_Tag=TAG_DONE;break;
+ case 2:
+  if((entry->kind!=SDK_GADGET_STRING && entry->kind!=SDK_GADGET_TEXT) || !text_valid(&g->text))return refuse(e,2,0);
+  if(entry->kind==SDK_GADGET_STRING && g->text.length>(size_t)entry->maximum)return refuse(e,3,entry->maximum);
+  text=(char *)AllocVec(g->text.length+1,MEMF_PUBLIC);if(!text)return refuse(e,1,ERROR_NO_FREE_STORE);
+  {char *at=text;text_put(&at,&g->text);}
+  tags[0].ti_Tag=entry->kind==SDK_GADGET_STRING?GTST_String:GTTX_Text;tags[0].ti_Data=(IPTR)text;tags[1].ti_Tag=TAG_DONE;break;
+ case 3:{
+  if(entry->kind!=SDK_GADGET_LIST || g->item_count>65535 || (g->item_count && !g->items))return refuse(e,2,0);
+  for(size_t i=0;i<g->item_count;i++)if(!text_valid(&g->items[i]))return refuse(e,2,0);
+  struct GadgetItems *items=gadget_items_new(g->items,g->item_count);if(!items)return refuse(e,1,ERROR_NO_FREE_STORE);
+  struct TagItem detach[]={{GTLV_Labels,(IPTR)~0UL},{TAG_DONE,0}};
+  CALL(slot->gadgets->gadtools,GADTOOLS_SET_ATTRS,(IPTR)entry->gadget,(IPTR)slot->window,0,(IPTR)detach);
+  old=entry->items;entry->items=items;
+  tags[0].ti_Tag=GTLV_Labels;tags[0].ti_Data=(IPTR)&items->list;
+  tags[1].ti_Tag=GTLV_Selected;tags[1].ti_Data=g->value<0?(IPTR)~0UL:(IPTR)g->value;tags[2].ti_Tag=TAG_DONE;break;}
+ case 4:
+  if(entry->kind!=SDK_GADGET_STRING && entry->kind!=SDK_GADGET_INTEGER)return refuse(e,2,0);
+  return (UWORD)(IPTR)CALL(slot->base,INTUITION_ACTIVATE_GADGET,(IPTR)entry->gadget,(IPTR)slot->window,0)?0:refuse(e,1,0);
+ case 5:
+  if(entry->kind==SDK_GADGET_SLIDER){
+   if(g->minimum<-32768 || g->maximum>32767 || g->minimum>=g->maximum || g->value<g->minimum || g->value>g->maximum)return refuse(e,2,0);
+   tags[0]=(struct TagItem){GTSL_Min,(IPTR)(SIPTR)g->minimum};tags[1]=(struct TagItem){GTSL_Max,(IPTR)(SIPTR)g->maximum};tags[2]=(struct TagItem){GTSL_Level,(IPTR)(SIPTR)g->value};
+  }else if(entry->kind==SDK_GADGET_SCROLLER){
+   if(g->maximum<0 || g->visible<1 || g->value<0)return refuse(e,2,0);
+   tags[0]=(struct TagItem){GTSC_Total,(IPTR)g->maximum};tags[1]=(struct TagItem){GTSC_Visible,(IPTR)g->visible};tags[2]=(struct TagItem){GTSC_Top,(IPTR)g->value};
+  }else return refuse(e,2,0);
+  tags[3].ti_Tag=TAG_DONE;entry->minimum=g->minimum;entry->maximum=g->maximum;entry->visible=g->visible;break;
+ default:return refuse(e,2,0);
+ }
+ CALL(slot->gadgets->gadtools,GADTOOLS_SET_ATTRS,(IPTR)entry->gadget,(IPTR)slot->window,0,(IPTR)tags);
+ FreeVec(text);FreeVec(old);return 0;
+}
+/* The part of a window to which drawing is limited. */
+#define LAYERS_INSTALL_CLIP_REGION 29
+#define GFX_OR_RECT_REGION 85
+#define GFX_NEW_REGION 86
+#define GFX_DISPOSE_REGION 89
+static void window_clip_free(struct WindowSlot *slot) {
+ struct WindowClip clip=slot->clip;if(!clip.region)return;
+ memset(&slot->clip,0,sizeof(slot->clip));
+ CALL(clip.layers,LAYERS_INSTALL_CLIP_REGION,(IPTR)slot->window->RPort->Layer,0);
+ CALL(clip.graphics,GFX_DISPOSE_REGION,(IPTR)clip.region);
+ library_let(clip.layers);library_let(clip.graphics);
+}
+/* Limits drawing to the rectangles (left, top, right and bottom of each), or takes the limit away. */
+int sdk_intui_window_clip(uint64_t key,uint64_t token,void *graphics,void *layers,const int16_t *rectangles,size_t count,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);if(!slot || !slot->window)return refuse(e,5,0);
+ if(!rectangles){window_clip_free(slot);return 0;}
+ if(!graphics || !layers)return refuse(e,2,0);
+ struct WindowClip clip={library_hold(graphics),library_hold(layers),NULL};int good=clip.graphics && clip.layers;
+ if(good)clip.region=lib_call(graphics,GFX_NEW_REGION,0,NULL);
+ good=good && clip.region;
+ for(size_t i=0;good && i<count;i++){
+  struct Rectangle r={rectangles[4*i],rectangles[4*i+1],rectangles[4*i+2],rectangles[4*i+3]};
+  if(r.MinX<=r.MaxX && r.MinY<=r.MaxY)good=(UWORD)(IPTR)CALL(graphics,GFX_OR_RECT_REGION,(IPTR)clip.region,(IPTR)&r)!=0;
+ }
+ if(!good){
+  if(clip.region)CALL(graphics,GFX_DISPOSE_REGION,(IPTR)clip.region);
+  if(clip.layers)library_let(clip.layers);
+  if(clip.graphics)library_let(clip.graphics);
+  return refuse(e,1,ERROR_NO_FREE_STORE);
+ }
+ window_clip_free(slot);slot->clip=clip;
+ CALL(layers,LAYERS_INSTALL_CLIP_REGION,(IPTR)slot->window->RPort->Layer,(IPTR)clip.region);
+ return 0;
+}
+void *sdk_intui_screen_bitmap(const void *screen) {return screen?((const struct Screen *)screen)->RastPort.BitMap:NULL;}
+void *sdk_intui_window_screen(const void *window) {return window?((const struct Window *)window)->WScreen:NULL;}
+static void window_pointer_free(struct WindowSlot *slot) {
+ void *pointer=slot->pointer;if(!pointer)return;
+ struct TagItem none[]={{TAG_DONE,0}};slot->pointer=NULL;
+ CALL(slot->base,INTUITION_SET_WINDOW_POINTER,(IPTR)slot->window,(IPTR)none);
+ CALL(slot->base,INTUITION_DISPOSE_OBJECT,(IPTR)pointer);
+}
+/* The pointer of the window: what 0 is the usual one, 1 the busy one, 2 the image of width times height
+   points, one byte each, 0 for nothing and 1 to 3 for a colour of the pointer; x and y are its hot spot. */
+int sdk_intui_window_pointer(uint64_t key,uint64_t token,int what,const uint8_t *image,int32_t width,int32_t height,int32_t x,int32_t y,SdkError *e) {
+ if(own(key,e))return -1;
+ struct WindowSlot *slot=window_find(token);if(!slot || !slot->window)return refuse(e,5,0);
+ struct TagItem tags[]={{TAG_DONE,0},{TAG_DONE,0}};void *pointer=NULL;
+ if(what==1){tags[0].ti_Tag=WA_BusyPointer;tags[0].ti_Data=TRUE;}
+ if(what==2){
+  if(!image || width<1 || width>64 || height<1 || height>64 || x<0 || x>=width || y<0 || y>=height)return refuse(e,2,0);
+  size_t row=((size_t)width+15)/16*2,plane=row*(size_t)height;
+  uint8_t *bits=(uint8_t *)AllocVec(plane*2,MEMF_CHIP|MEMF_CLEAR);if(!bits)return refuse(e,1,ERROR_NO_FREE_STORE);
+  for(int32_t v=0;v<height;v++)for(int32_t h=0;h<width;h++){
+   uint8_t c=image[(size_t)v*(size_t)width+(size_t)h],bit=(uint8_t)(0x80>>(h&7));size_t at=(size_t)v*row+(size_t)h/8;
+   if(c&1)bits[at]|=bit;
+   if(c&2)bits[plane+at]|=bit;
+  }
+  struct BitMap map;memset(&map,0,sizeof(map));
+  map.BytesPerRow=(UWORD)row;map.Rows=(UWORD)height;map.Depth=2;map.Planes[0]=bits;map.Planes[1]=bits+plane;
+  /* The class copies the image. */
+  struct TagItem make[]={{POINTERA_BitMap,(IPTR)&map},{POINTERA_XOffset,(IPTR)(SIPTR)-x},{POINTERA_YOffset,(IPTR)(SIPTR)-y},{POINTERA_WordWidth,row/2},{TAG_DONE,0}};
+  pointer=CALL(slot->base,INTUITION_NEW_OBJECT,0,(IPTR)"pointerclass",(IPTR)make);FreeVec(bits);
+  if(!pointer)return refuse(e,1,ERROR_NO_FREE_STORE);
+  tags[0].ti_Tag=WA_Pointer;tags[0].ti_Data=(IPTR)pointer;
+ }
+ void *old=slot->pointer;
+ CALL(slot->base,INTUITION_SET_WINDOW_POINTER,(IPTR)slot->window,(IPTR)tags);slot->pointer=pointer;
+ if(old)CALL(slot->base,INTUITION_DISPOSE_OBJECT,(IPTR)old);
+ return 0;
+}
 static void window_close(struct WindowSlot *slot) {
  void *base=slot->base;struct Window *window=slot->window;
+ window_clip_free(slot);window_menus_free(slot);window_gadgets_free(slot);window_pointer_free(slot);
  record_release(&windows,slot,sizeof(*slot));--stats.windows;
  if(window)lib_call1(base,INTUITION_CLOSE_WINDOW_VECTOR,window);
 }
@@ -3044,17 +3486,242 @@ int sdk_intui_window_info(uint64_t key,uint64_t token,SdkWindowInfo *out,SdkErro
  out->rastport=w->RPort;
  return 0;
 }
-/* Returns 1 and fills the event, or 0 if none is waiting. */
+/* Returns 1 and fills the event, or 0 if none is waiting. Chosen menu entries and gadgets come with their
+   number and value as the classes IDCMP_MENUPICK and IDCMP_GADGETUP, one event for each entry. */
 int sdk_intui_next_event(uint64_t key,uint64_t token,SdkIntuiEvent *out,SdkError *e) {
  if(own(key,e))return -1;
  struct WindowSlot *slot=window_find(token);if(!slot || !slot->window || !out)return refuse(e,5,0);
  if(!slot->window->UserPort)return 0;
- struct IntuiMessage *message=(struct IntuiMessage *)GetMsg(slot->window->UserPort);
- if(!message)return 0;
- out->class_=message->Class;out->code=message->Code;out->qualifier=message->Qualifier;
- out->x=message->MouseX;out->y=message->MouseY;out->seconds=message->Seconds;out->micros=message->Micros;
- ReplyMsg((struct Message *)message);return 1;
+ for(;;){
+  if(slot->menu_next!=MENUNULL && slot->menus){
+   struct MenuItem *item=menu_item_at(slot->menus->strip,slot->menu_next);
+   slot->menu_next=item?item->NextSelect:MENUNULL;if(!item)continue;
+   memset(out,0,sizeof(*out));out->class_=IDCMP_MENUPICK;
+   out->id=(uint32_t)(uintptr_t)GTMENUITEM_USERDATA(item);out->value=(item->Flags&CHECKED)!=0;return 1;
+  }
+  void *gadtools=slot->gadgets?slot->gadgets->gadtools:NULL;
+  struct IntuiMessage *message=gadtools?(struct IntuiMessage *)CALL(gadtools,GADTOOLS_GET_IMSG,(IPTR)slot->window->UserPort):(struct IntuiMessage *)GetMsg(slot->window->UserPort);
+  if(!message)return 0;
+  memset(out,0,sizeof(*out));
+  out->class_=message->Class;out->code=message->Code;out->qualifier=message->Qualifier;
+  out->x=message->MouseX;out->y=message->MouseY;out->seconds=message->Seconds;out->micros=message->Micros;
+  struct GadgetEntry *entry=NULL;
+  if(gadtools && (message->Class&(IDCMP_GADGETUP|IDCMP_GADGETDOWN|IDCMP_MOUSEMOVE)) && message->IAddress){
+   /* The address of a movement is a gadget only when it is one of ours. */
+   for(struct Gadget *g=slot->gadgets->list;g;g=g->NextGadget)
+    if(g==(struct Gadget *)message->IAddress){if(g->GadgetID && g->GadgetID<=slot->gadgets->count)entry=&slot->gadgets->entry[g->GadgetID-1];break;}
+  }
+  if(gadtools)CALL(gadtools,GADTOOLS_REPLY_IMSG,(IPTR)message);
+  else ReplyMsg((struct Message *)message);
+  if(out->class_==IDCMP_MENUPICK && slot->menus){slot->menu_next=out->code;continue;}
+  if(entry){
+   int moving=entry->kind==SDK_GADGET_SLIDER || entry->kind==SDK_GADGET_SCROLLER;
+   if(!moving && entry->kind!=SDK_GADGET_RADIO && out->class_!=IDCMP_GADGETUP)continue;
+   out->class_=IDCMP_GADGETUP;out->id=entry->id;out->value=gadget_value(slot,entry);return 1;
+  }
+  if(out->class_&slot->asked)return 1;
+ }
 }
+
+/* Screens of this program. */
+#define INTUITION_CLOSE_SCREEN 11
+#define INTUITION_PUB_SCREEN_STATUS 92
+#define INTUITION_OPEN_SCREEN 102
+#define INTUITION_GET_DRAW_INFO 115
+#define INTUITION_FREE_DRAW_INFO 116
+/* Pens by colour. The owner keeps the screen open until the pen goes back. */
+#define GFX_OBTAIN_BEST_PEN 140
+#define GFX_SET_RGB32 142
+#define GFX_GET_RGB32 150
+#define GFX_RELEASE_PEN 158
+#define GFX_OBTAIN_PEN 159
+uint64_t sdk_gfx_pen_obtain(uint64_t key,void *graphics,void *screen,uint32_t rgb,int only,uint32_t *pen,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!graphics || !screen || !pen){refuse(e,2,0);return 0;}
+ struct PenSlot *slot=(struct PenSlot *)record_new(&pens,KIND_PEN,sizeof(*slot),e);if(!slot)return 0;
+ struct ColorMap *map=((struct Screen *)screen)->ViewPort.ColorMap;LONG got=-1;
+ IPTR r=(rgb>>16&255)*0x01010101UL,g=(rgb>>8&255)*0x01010101UL,b=(rgb&255)*0x01010101UL;
+ struct TagItem tags[]={{OBP_Precision,PRECISION_IMAGE},{OBP_FailIfBad,FALSE},{TAG_DONE,0}};
+ slot->graphics=library_hold(graphics);
+ if(slot->graphics)got=(LONG)(IPTR)(only?CALL(graphics,GFX_OBTAIN_PEN,(IPTR)map,(IPTR)(ULONG)-1,r,g,b,PENF_EXCLUSIVE)
+  :CALL(graphics,GFX_OBTAIN_BEST_PEN,(IPTR)map,r,g,b,(IPTR)tags));
+ if(got==-1){
+  if(slot->graphics)library_let(slot->graphics);
+  record_release(&pens,slot,sizeof(*slot));refuse(e,1,0);return 0;
+ }
+ slot->screen=(struct Screen *)screen;slot->pen=(uint32_t)got;slot->own=only;*pen=slot->pen;
+ /* ABI-v11 enters a new colour in the palette only. This brings it to the screen as well; for a pen
+    that others use already it is the colour that it has. */
+ ULONG c[3]={0};CALL(graphics,GFX_GET_RGB32,(IPTR)map,slot->pen,1,(IPTR)c);
+ CALL(graphics,GFX_SET_RGB32,(IPTR)&slot->screen->ViewPort,slot->pen,c[0],c[1],c[2]);
+ return slot->token;
+}
+static void pen_release(struct PenSlot *slot) {
+ CALL(slot->graphics,GFX_RELEASE_PEN,(IPTR)slot->screen->ViewPort.ColorMap,slot->pen);
+ library_let(slot->graphics);record_release(&pens,slot,sizeof(*slot));
+}
+int sdk_gfx_pen_release(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct PenSlot *slot=(struct PenSlot *)record_find(&pens,token,KIND_PEN);if(!slot)return refuse(e,5,0);
+ pen_release(slot);return 0;
+}
+/* Gives a pen that only this program uses another colour. */
+int sdk_gfx_pen_color(uint64_t key,uint64_t token,uint32_t rgb,SdkError *e) {
+ if(own(key,e))return -1;
+ struct PenSlot *slot=(struct PenSlot *)record_find(&pens,token,KIND_PEN);if(!slot || !slot->own)return refuse(e,5,0);
+ CALL(slot->graphics,GFX_SET_RGB32,(IPTR)&slot->screen->ViewPort,slot->pen,(rgb>>16&255)*0x01010101UL,(rgb>>8&255)*0x01010101UL,(rgb&255)*0x01010101UL);
+ return 0;
+}
+/* The colour of a pen of the screen. */
+int sdk_gfx_color(uint64_t key,void *graphics,const void *screen,uint32_t pen,uint32_t *rgb,SdkError *e) {
+ if(own(key,e))return -1;
+ const struct ColorMap *map=screen?((const struct Screen *)screen)->ViewPort.ColorMap:NULL;
+ if(!graphics || !map || !rgb || pen>=map->Count)return refuse(e,2,0);
+ ULONG c[3]={0};CALL(graphics,GFX_GET_RGB32,(IPTR)map,pen,1,(IPTR)c);
+ *rgb=(c[0]>>24)<<16|(c[1]>>24)<<8|c[2]>>24;return 0;
+}
+/* The display modes in the order of the system. Returns 1 for the one after previous, 0 at the end. */
+#define GFX_NEXT_DISPLAY_INFO 122
+#define GFX_GET_DISPLAY_INFO_DATA 126
+#define GFX_BEST_MODE_ID 175
+int sdk_gfx_mode_next(uint64_t key,void *graphics,uint32_t previous,SdkDisplayMode *out,SdkError *e) {
+ if(own(key,e))return -1;
+ if(!graphics || !out)return refuse(e,2,0);
+ for(;;){
+  previous=(uint32_t)(IPTR)CALL(graphics,GFX_NEXT_DISPLAY_INFO,previous);if(previous==(uint32_t)INVALID_ID)return 0;
+  struct DisplayInfo info;struct DimensionInfo size;struct NameInfo name;
+  memset(&info,0,sizeof(info));memset(&size,0,sizeof(size));memset(&name,0,sizeof(name));
+  if(!(ULONG)(IPTR)CALL(graphics,GFX_GET_DISPLAY_INFO_DATA,0,(IPTR)&info,sizeof(info),DTAG_DISP,previous) || info.NotAvailable)continue;
+  if(!(ULONG)(IPTR)CALL(graphics,GFX_GET_DISPLAY_INFO_DATA,0,(IPTR)&size,sizeof(size),DTAG_DIMS,previous))continue;
+  CALL(graphics,GFX_GET_DISPLAY_INFO_DATA,0,(IPTR)&name,sizeof(name),DTAG_NAME,previous);
+  memset(out,0,sizeof(*out));out->id=previous;out->depth=size.MaxDepth;
+  out->width=size.Nominal.MaxX-size.Nominal.MinX+1;out->height=size.Nominal.MaxY-size.Nominal.MinY+1;
+  size_t limit=sizeof(name.Name)<sizeof(out->name)-1?sizeof(name.Name):sizeof(out->name)-1;
+  for(size_t i=0;i<limit && name.Name[i];i++)out->name[i]=name.Name[i];
+  return 1;
+ }
+}
+/* The mode that fits best, or 0xffffffff. */
+uint32_t sdk_gfx_mode_best(void *graphics,uint32_t width,uint32_t height,uint32_t depth) {
+ if(!graphics)return (uint32_t)INVALID_ID;
+ struct TagItem tags[]={{BIDTAG_NominalWidth,width},{BIDTAG_NominalHeight,height},{BIDTAG_Depth,depth},{TAG_DONE,0}};
+ return (uint32_t)(IPTR)CALL(graphics,GFX_BEST_MODE_ID,(IPTR)tags);
+}
+/* Two bitmaps of a screen: one is shown while the program draws in the other. */
+#define INTUITION_ALLOC_SCREEN_BUFFER 128
+#define INTUITION_FREE_SCREEN_BUFFER 129
+#define INTUITION_CHANGE_SCREEN_BUFFER 130
+#define GFX_INIT_RAST_PORT 33
+struct ScreenBuffers { void *graphics;struct MsgPort *port;struct ScreenBuffer *buffer[2];struct RastPort rastport;int back; };
+static void screen_buffers_free(struct OwnScreenSlot *slot) {
+ struct ScreenBuffers *b=slot->buffers;if(!b)return;
+ slot->buffers=NULL;
+ /* Freeing the one that is shown brings the bitmap of the screen back. */
+ for(int i=1;i>=0;i--)if(b->buffer[i]){b->buffer[i]->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort=NULL;CALL(slot->base,INTUITION_FREE_SCREEN_BUFFER,(IPTR)slot->screen,(IPTR)b->buffer[i]);}
+ if(b->port)DeleteMsgPort(b->port);
+ if(b->graphics)library_let(b->graphics);
+ FreeVec(b);
+}
+int sdk_intui_screen_buffers(uint64_t key,uint64_t token,void *graphics,SdkError *e) {
+ if(own(key,e))return -1;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);if(!slot)return refuse(e,5,0);
+ if(!graphics){screen_buffers_free(slot);return 0;}
+ if(slot->buffers)return refuse(e,5,0);
+ struct ScreenBuffers *b=(struct ScreenBuffers *)AllocVec(sizeof(*b),MEMF_PUBLIC|MEMF_CLEAR);if(!b)return refuse(e,1,ERROR_NO_FREE_STORE);
+ slot->buffers=b;b->graphics=library_hold(graphics);b->port=CreateMsgPort();
+ b->buffer[0]=(struct ScreenBuffer *)CALL(slot->base,INTUITION_ALLOC_SCREEN_BUFFER,(IPTR)slot->screen,0,SB_SCREEN_BITMAP);
+ b->buffer[1]=(struct ScreenBuffer *)CALL(slot->base,INTUITION_ALLOC_SCREEN_BUFFER,(IPTR)slot->screen,0,SB_COPY_BITMAP);
+ if(!b->graphics || !b->port || !b->buffer[0] || !b->buffer[1]){screen_buffers_free(slot);return refuse(e,1,ERROR_NO_FREE_STORE);}
+ CALL(graphics,GFX_INIT_RAST_PORT,(IPTR)&b->rastport);
+ b->rastport.BitMap=b->buffer[1]->sb_BitMap;b->back=1;return 0;
+}
+void *sdk_intui_screen_back(uint64_t key,uint64_t token) {
+ if(own(key,NULL))return NULL;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);
+ return slot && slot->buffers?&slot->buffers->rastport:NULL;
+}
+/* Shows what was drawn, and waits until the other bitmap may be drawn in. */
+int sdk_intui_screen_swap(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);
+ if(!slot || !slot->buffers)return refuse(e,5,0);
+ struct ScreenBuffers *b=slot->buffers;struct ScreenBuffer *next=b->buffer[b->back];
+ next->sb_DBufInfo->dbi_SafeMessage.mn_ReplyPort=b->port;
+ if(!(ULONG)(IPTR)CALL(slot->base,INTUITION_CHANGE_SCREEN_BUFFER,(IPTR)slot->screen,(IPTR)next))return refuse(e,1,0);
+ while(!GetMsg(b->port))WaitPort(b->port);
+ b->back^=1;b->rastport.BitMap=b->buffer[b->back]->sb_BitMap;return 0;
+}
+static void screen_info(void *base,struct Screen *screen,SdkScreenInfo *out) {
+ static const UWORD order[9]={DETAILPEN,BLOCKPEN,TEXTPEN,SHINEPEN,SHADOWPEN,FILLPEN,FILLTEXTPEN,BACKGROUNDPEN,HIGHLIGHTTEXTPEN};
+ memset(out,0,sizeof(*out));
+ out->width=screen->Width;out->height=screen->Height;out->bar_height=screen->BarHeight+1;
+ out->font_height=screen->Font?screen->Font->ta_YSize:0;out->mouse_x=screen->MouseX;out->mouse_y=screen->MouseY;
+ struct DrawInfo *info=(struct DrawInfo *)CALL(base,INTUITION_GET_DRAW_INFO,(IPTR)screen);if(!info)return;
+ out->depth=info->dri_Depth;
+ for(int i=0;i<9;i++)if(order[i]<info->dri_NumPens)out->pens[i]=info->dri_Pens[order[i]];
+ CALL(base,INTUITION_FREE_DRAW_INFO,(IPTR)screen,(IPTR)info);
+}
+int sdk_intui_screen_info(uint64_t key,uint64_t token,SdkScreenInfo *out,SdkError *e) {
+ if(own(key,e))return -1;
+ struct ScreenSlot *slot=(struct ScreenSlot *)record_find(&pubscreens,token,KIND_SCREEN);
+ if(!slot || !out)return refuse(e,5,0);
+ screen_info(slot->base,(struct Screen *)slot->screen,out);return 0;
+}
+int sdk_intui_own_screen_info(uint64_t key,uint64_t token,SdkScreenInfo *out,SdkError *e) {
+ if(own(key,e))return -1;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);
+ if(!slot || !out)return refuse(e,5,0);
+ screen_info(slot->base,slot->screen,out);return 0;
+}
+uint64_t sdk_intui_own_screen_open(uint64_t key,void *base,const SdkScreen *spec,void **screen,SdkError *e) {
+ if(own(key,e))return 0;
+ if(!base || !spec || !screen || !text_valid(&spec->title) || !text_valid(&spec->name) || spec->title.length>SDK_TITLE_MAX || spec->name.length>63
+  || spec->width<0 || spec->width>32767 || spec->height<0 || spec->height>32767 || spec->depth<0 || spec->depth>32){refuse(e,2,0);return 0;}
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_new(&ownscreens,KIND_OWN_SCREEN,sizeof(*slot),e);if(!slot)return 0;
+ char *at=slot->title;text_put(&at,&spec->title);at=slot->name;text_put(&at,&spec->name);
+ static const UWORD new_look[]={(UWORD)~0};ULONG error=0;struct TagItem tags[16];size_t n=0;
+#define TAG(t,d) (tags[n].ti_Tag=(t),tags[n].ti_Data=(IPTR)(d),n++)
+ TAG(SA_LikeWorkbench,TRUE);TAG(SA_Type,slot->name[0]?PUBLICSCREEN:CUSTOMSCREEN);TAG(SA_Pens,new_look);TAG(SA_SharePens,TRUE);
+ TAG(SA_Title,slot->title);TAG(SA_ErrorCode,&error);
+ if(slot->name[0])TAG(SA_PubName,slot->name);
+ if(spec->width)TAG(SA_Width,spec->width);
+ if(spec->height)TAG(SA_Height,spec->height);
+ if(spec->depth)TAG(SA_Depth,spec->depth);
+ if(spec->mode!=0xffffffffU)TAG(SA_DisplayID,spec->mode);
+ if(spec->flags&SDK_SCREEN_BEHIND)TAG(SA_Behind,TRUE);
+ if(spec->flags&SDK_SCREEN_QUIET)TAG(SA_Quiet,TRUE);
+ if(spec->flags&SDK_SCREEN_AUTOSCROLL)TAG(SA_AutoScroll,TRUE);
+ TAG(TAG_DONE,0);
+#undef TAG
+ slot->screen=(struct Screen *)CALL(base,INTUITION_OPEN_SCREEN,0,(IPTR)tags);
+ if(slot->screen)slot->base=library_hold(base);
+ if(!slot->base){
+  if(slot->screen)CALL(base,INTUITION_CLOSE_SCREEN,(IPTR)slot->screen);
+  record_release(&ownscreens,slot,sizeof(*slot));refuse(e,1,error);return 0;
+ }
+ if(slot->name[0])CALL(base,INTUITION_PUB_SCREEN_STATUS,(IPTR)slot->screen,0);
+ ++stats.pubscreens;*screen=slot->screen;return slot->token;
+}
+/* Returns 0 when a window is still open on it. */
+static int own_screen_close(struct OwnScreenSlot *slot) {
+ void *base=slot->base;struct Screen *screen=slot->screen;
+ screen_buffers_free(slot);
+ /* A public screen is made private first, so that nobody can come while it closes. */
+ if(slot->name[0] && !((UWORD)(IPTR)CALL(base,INTUITION_PUB_SCREEN_STATUS,(IPTR)screen,PSNF_PRIVATE)&1))return 0;
+ if(!(UWORD)(IPTR)CALL(base,INTUITION_CLOSE_SCREEN,(IPTR)screen)){
+  if(slot->name[0])CALL(base,INTUITION_PUB_SCREEN_STATUS,(IPTR)screen,0);
+  return 0;
+ }
+ record_release(&ownscreens,slot,sizeof(*slot));--stats.pubscreens;library_let(base);return 1;
+}
+int sdk_intui_own_screen_close(uint64_t key,uint64_t token,SdkError *e) {
+ if(own(key,e))return -1;
+ struct OwnScreenSlot *slot=(struct OwnScreenSlot *)record_find(&ownscreens,token,KIND_OWN_SCREEN);
+ if(!slot)return refuse(e,5,0);
+ return own_screen_close(slot)?0:refuse(e,1,ERROR_OBJECT_IN_USE);
+}
+/* At the end of the program: waits for the windows that other programs have on a public screen. */
+static void own_screen_end(struct OwnScreenSlot *slot) {while(!own_screen_close(slot))Delay(10);}
 uint64_t sdk_intui_screen_register(uint64_t key,void *base,void *screen,SdkError *e) {
  if(own(key,e))return 0;
  if(!base || !screen){refuse(e,2,0);return 0;}
@@ -3444,6 +4111,8 @@ static int cleanup_remaining(void) {
  for(int kind=1;kind>=0;kind--)for(size_t i=0;i<localeobjs.capacity;i++){struct LocaleSlot *slot=(struct LocaleSlot *)localeobjs.items[i];if(slot && slot->kind==kind)locale_close_registered(slot);}
  for(size_t i=0;i<aslrequests.capacity;i++){struct AslSlot *slot=(struct AslSlot *)aslrequests.items[i];if(slot)asl_free_registered(slot);}
  for(size_t i=0;i<windows.capacity;i++){struct WindowSlot *slot=(struct WindowSlot *)windows.items[i];if(slot)window_close(slot);}
+ for(size_t i=0;i<pens.capacity;i++){struct PenSlot *slot=(struct PenSlot *)pens.items[i];if(slot)pen_release(slot);}
+ for(size_t i=0;i<ownscreens.capacity;i++){struct OwnScreenSlot *slot=(struct OwnScreenSlot *)ownscreens.items[i];if(slot)own_screen_end(slot);}
  for(size_t i=0;i<pubscreens.capacity;i++){struct ScreenSlot *slot=(struct ScreenSlot *)pubscreens.items[i];if(slot)screen_unlock_registered(slot);}
  for(size_t i=0;i<rastports.capacity;i++){struct RastSlot *slot=(struct RastSlot *)rastports.items[i];if(slot)rast_release(slot);}
  for(size_t i=0;i<bitmaps.capacity;i++){struct BitmapSlot *slot=(struct BitmapSlot *)bitmaps.items[i];if(slot)bitmap_free_registered(slot);}
@@ -3460,7 +4129,7 @@ static int cleanup_remaining(void) {
  if(registry_pool){
   /* The tables are the pool's last users; the pool is retired with them. */
   APTR pool=registry_pool;registry_pool=NULL;
-  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
+  rastports=(struct Registry){0};bitmaps=(struct Registry){0};windows=(struct Registry){0};pubscreens=(struct Registry){0};aslrequests=(struct Registry){0};localeobjs=(struct Registry){0};iconobjs=(struct Registry){0};wbports=(struct Registry){0};wbobjects=(struct Registry){0};objects=(struct Registry){0};rexxhosts=(struct Registry){0};rexxcalls=(struct Registry){0};brokers=(struct Registry){0};audios=(struct Registry){0};watches=(struct Registry){0};matches=(struct Registry){0};ownscreens=(struct Registry){0};pens=(struct Registry){0};directories=(struct Registry){0};files=(struct Registry){0};libraries=(struct Registry){0};ports=(struct Registry){0};messages=(struct Registry){0};devices=(struct Registry){0};requests=(struct Registry){0};
   DeletePool(pool);
  }
 #ifdef AMI_SDK_TESTING
