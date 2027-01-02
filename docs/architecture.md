@@ -66,9 +66,10 @@ The bridge is a small C library (about 2,000 lines of production source). It own
 
 ## Generated code
 
-Two sets of Rust sources are generated and committed, so application builds never run a generator and never need an AROS source tree:
+Three sets of Rust sources are generated and committed, so application builds never run a generator and never need an AROS source tree:
 
 - **`aros-sys` backends** (`crates/aros-sys/src/generated/`) are produced by `aros-api-gen` from the allowlist and the two SDKs. They differ per ABI because the call convention differs.
+- **The C interface** (`crates/aros-sys/src/ndk/`) has the structures, constants and functions of the AROS headers under their C names. `bindgen` reads the structures and constants of each SDK, and `bindings/ndk/generator` reads the functions and divides everything by ABI.
 - **The MUI surface** (`aros-mui-sys` bindings and the `aros-mui` classes, attributes, methods and values) is produced by `cargo xtask generate mui` from a canonical model, `bindings/mui/api.json`. The model is derived from pinned commits of the two AROS source trees and records, for every symbol, which ABI profiles declare it. The same generator writes the ABI-specific `cfg` gating, the documentation comments on every generated item (including the sentence "Available on ABI-v1 targets only." where it applies) and independent C layout checks.
 
 `cargo xtask check mui` regenerates everything and fails if a committed file differs, which keeps the committed sources reproducible from the pinned inputs.

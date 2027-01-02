@@ -289,6 +289,8 @@ compile_error!("aros-sys implements the vector ABI of x86-64 AROS and of AArch64
 compile_error!("aros-sys requires AROS ABI-v1 or ABI-v11");
 
 mod generated;
+#[cfg(feature = "ndk")]
+pub mod ndk;
 pub use generated::{
     asl, cybergraphics, datatypes, diskfont, dos, exec, graphics, icon, intuition, locale,
     lowlevel, timer, utility, workbench,

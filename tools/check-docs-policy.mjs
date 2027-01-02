@@ -3,7 +3,7 @@
 //
 // Keeps the documentation rules from being forgotten. Every crate published to
 // the ami-rust registry must deny `missing_docs`, and nothing in its sources
-// may switch the lint off. Every published crate must also have a guide page,
+// may switch the lint off, except in the generated C names of aros-sys. Every published crate must also have a guide page,
 // `docs/api/<crate>.md`, that is listed in the site's content collection and in
 // its sidebar.
 //
@@ -61,6 +61,10 @@ function* sourceFiles(directory) {
   }
 }
 
+// Generated declarations under their C names, which the C documentation describes. Only these files
+// may allow missing documentation.
+const C_NAMES = new Set(['crates/aros-sys/src/ndk/mod.rs']);
+
 /** Every problem found, as one string per problem. */
 export function check(root) {
   const problems = [];
@@ -83,6 +87,7 @@ export function check(root) {
     if (!collection.includes(`'api/${crate.name}.md'`)) problems.push(`${crate.name}: guide page is not in website/src/content.config.ts`);
     if (!sidebar.includes(`link: '/api/${crate.name}/'`)) problems.push(`${crate.name}: guide page is not in the sidebar of website/astro.config.mjs`);
     for (const file of sourceFiles(join(crate.directory, 'src'))) {
+      if (C_NAMES.has(file.slice(root.length + 1))) continue;
       const text = readFileSync(file, 'utf8');
       if (/#!?\[\s*(allow|warn|expect)\s*\([^\]]*\bmissing_docs\b/.test(text)) {
         problems.push(`${file.slice(root.length + 1)}: weakens the missing_docs lint`);

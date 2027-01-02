@@ -8,6 +8,10 @@ repository = "https://github.com/metaneutrons/ami-rust"
 license-file = "LICENSE"
 readme = "README.md"
 
+[features]
+# The whole C interface of AROS as `aros_sys::ndk`: structures, constants and library functions.
+ndk = []
+
 [lints.rust]
 missing_docs = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = [

@@ -1,0 +1,14 @@
+[package]
+name = "ndk-generator"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Maintainer-only generator for aros_sys::ndk"
+
+[dependencies]
+quote = "1"
+syn = { version = "2", features = ["full"] }
+
+# Not a member of the tooling workspace, whose lock file belongs to the inputs of the toolchain.
+[workspace]

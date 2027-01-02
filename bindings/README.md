@@ -18,6 +18,9 @@ inputs are the Deadwood 2026.09 Development SDK and source at release commit
 actual consulted header bytes by SHA-256. Pinning another release
 regenerates the ABI-v1 half.
 
+The complete C interface, `aros_sys::ndk`, has no allowlist. See
+[`ndk/`](ndk/README.md).
+
 Generation uses the repository's Rust 1.98.1 formatter. Set `RUSTFMT` to an
 equivalent executable when that toolchain is not the active rustup default.
 
