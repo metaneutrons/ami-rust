@@ -200,6 +200,12 @@ pub enum Operation {
     ProgramRun = 63,
     /// Restarting the machine.
     Restart = 64,
+    /// Reading the standard input.
+    Stdin = 65,
+    /// Parsing or comparing a pattern.
+    Pattern = 66,
+    /// Searching with a pattern.
+    PatternSearch = 67,
 }
 
 /// Allocation-free error returned by a safe SDK operation.
@@ -903,6 +909,145 @@ impl<'ctx> Stderr<'ctx> {
     }
 }
 
+/// The standard input of the program.
+///
+/// From a Shell this is the console, or the file after `<`. A program that Workbench started has
+/// none, and reading fails.
+///
+/// The value reads ahead to find the end of a line, so keep one for the whole program: bytes it has
+/// read and not returned are lost when it is dropped.
+///
+/// ```ignore
+/// # use aros::{Stdin, Stdout};
+/// let mut input = Stdin::new(context)?;
+/// let mut line = [0; 256];
+/// Stdout::new(context)?.write_all(b"Name: ")?;
+/// if let Some(length) = input.read_line(&mut line)? {
+///     let name = &line[..length];
+/// }
+/// ```
+pub struct Stdin<'ctx> {
+    context: &'ctx Context,
+    token: u64,
+    buffer: [u8; STDIN_BUFFER],
+    start: usize,
+    end: usize,
+    _task_affine: PhantomData<*mut ()>,
+}
+
+const STDIN_BUFFER: usize = 256;
+
+impl<'ctx> Stdin<'ctx> {
+    /// Borrows the standard input of `context`. It is not closed when this is dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::State`] if the context is no longer valid.
+    pub fn new(context: &'ctx Context) -> Result<Self, Error> {
+        // SAFETY: no pointer is passed.
+        let token = unsafe { sys::sdk_stdin(context.key()) };
+        require_token(token, Operation::Stdin)?;
+        Ok(Self {
+            context,
+            token,
+            buffer: [0; STDIN_BUFFER],
+            start: 0,
+            end: 0,
+            _task_affine: PhantomData,
+        })
+    }
+
+    /// Whether a person is at the other end: a console, and not a file.
+    pub fn is_interactive(&self) -> bool {
+        // SAFETY: no pointer is passed.
+        unsafe { sys::sdk_stdin_interactive(self.context.key()) != 0 }
+    }
+
+    /// Reads up to 64 KiB and returns the number of bytes, 0 at the end of the input. A console
+    /// returns when a line is complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns a limit error for a longer buffer and a native error if the program has no
+    /// standard input or DOS refuses the read.
+    pub fn read(&mut self, buffer: &mut [u8]) -> Result<usize, Error> {
+        if buffer.is_empty() {
+            return Ok(0);
+        }
+        if self.start < self.end {
+            let length = buffer.len().min(self.end - self.start);
+            buffer[..length].copy_from_slice(&self.buffer[self.start..self.start + length]);
+            self.start += length;
+            return Ok(length);
+        }
+        self.read_native(buffer)
+    }
+
+    /// Reads a line without its line feed and returns its length, or `None` at the end of the
+    /// input. A last line without a line feed is a line too.
+    ///
+    /// # Errors
+    ///
+    /// Returns a limit error if the line does not fit into `line`; it then holds the beginning,
+    /// and the next call goes on with the rest. Other errors are those of [`read`](Self::read).
+    pub fn read_line(&mut self, line: &mut [u8]) -> Result<Option<usize>, Error> {
+        let mut length = 0;
+        let mut any = false;
+        loop {
+            if self.start == self.end {
+                let mut buffer = [0; STDIN_BUFFER];
+                let count = self.read_native(&mut buffer)?;
+                if count == 0 {
+                    return Ok(any.then_some(length));
+                }
+                self.buffer = buffer;
+                self.start = 0;
+                self.end = count;
+            }
+            any = true;
+            while self.start < self.end {
+                let byte = self.buffer[self.start];
+                if byte == b'\n' {
+                    self.start += 1;
+                    return Ok(Some(length));
+                }
+                let Some(slot) = line.get_mut(length) else {
+                    return Err(Error::limit(Operation::Stdin));
+                };
+                *slot = byte;
+                length += 1;
+                self.start += 1;
+            }
+        }
+    }
+
+    fn read_native(&mut self, buffer: &mut [u8]) -> Result<usize, Error> {
+        if buffer.len() > MAX_TRANSFER {
+            return Err(Error::limit(Operation::Stdin));
+        }
+        let mut native_error = fresh_sys_error();
+        // SAFETY: the buffer is writable for its length.
+        let result = unsafe {
+            sys::sdk_file_io(
+                self.context.key(),
+                self.token,
+                buffer.as_mut_ptr(),
+                buffer.len(),
+                0,
+                &mut native_error,
+            )
+        };
+        if result < 0 {
+            return Err(Error::native(Operation::Stdin, native_error));
+        }
+        let count = result as usize;
+        if count > buffer.len() {
+            return Err(Error::state(Operation::Stdin));
+        }
+        Ok(count)
+    }
+}
+
 /// Owned reference to an optional native library.
 ///
 /// The handle borrows its creating [`Context`] and is confined to that
@@ -1472,6 +1617,7 @@ mod assign;
 mod device;
 mod env;
 mod fs;
+mod pattern;
 mod program;
 mod watch;
 pub use args::*;
@@ -1479,5 +1625,6 @@ pub use assign::*;
 pub use device::*;
 pub use env::*;
 pub use fs::*;
+pub use pattern::*;
 pub use program::*;
 pub use watch::*;

@@ -4,12 +4,13 @@
 
 use aros::{
     AppStatus, BytePath, Context, Error, ErrorKind, File, FileMode, MAX_PROGRAM_ARGUMENT_BYTES,
-    Program, Stderr, Stdout, flush_volume, restart_machine,
+    Program, Stderr, Stdin, Stdout, flush_volume, restart_machine,
 };
 
 const SELF: &[u8] = b"NATIVERUN:prog";
 const OUTPUT: &[u8] = b"RAM:run-program-output";
 const INPUT: &[u8] = b"RAM:run-program-input";
+const LINES: &[u8] = b"RAM:run-program-lines";
 const NO_PROGRAM: &[u8] = b"RAM:run-program-text";
 
 /// Prints what the checks found, and remembers whether one failed.
@@ -109,6 +110,23 @@ fn parent(context: &Context) -> Result<AppStatus, Error> {
     report.check(
         b"input",
         code == 0 && file_ends(context, &output, b"run-program-input\n")?,
+    )?;
+
+    // The same input through the standard input of this program, whole and line by line.
+    let text = b"first\n\nlong line of 24 bytes...\nlast";
+    let lines_path = BytePath::new(LINES)?;
+    write_file(context, &lines_path, text)?;
+    let read = Program::new(&this).input(&lines_path).output(&output);
+    let code = read.arguments(b"cat").run(context)?;
+    report.check(
+        b"standard input",
+        code == 0 && file_is(context, &output, text)?,
+    )?;
+    let code = read.arguments(b"lines").run(context)?;
+    let lines = b"[first]\n[]\n[long line of 24]+\n[ bytes...]\n[last]\nend\n";
+    report.check(
+        b"standard input by lines",
+        code == 0 && file_is(context, &output, lines)?,
     )?;
 
     for (mode, expected) in [(&b"code 10"[..], 10), (b"code 20", 20)] {
@@ -213,6 +231,48 @@ fn show(context: &Context) -> Result<AppStatus, Error> {
     Ok(AppStatus::Success)
 }
 
+/// Copies the input to the output.
+fn cat(context: &Context) -> Result<AppStatus, Error> {
+    let mut input = Stdin::new(context)?;
+    let mut buffer = [0; 7];
+    loop {
+        let count = input.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        Stdout::new(context)?.write_all(&buffer[..count])?;
+    }
+    Ok(if input.is_interactive() {
+        AppStatus::Error
+    } else {
+        AppStatus::Success
+    })
+}
+
+/// Prints the lines of the input in brackets; a `+` stands for a line with more to come.
+fn lines(context: &Context) -> Result<AppStatus, Error> {
+    let mut input = Stdin::new(context)?;
+    let mut out = Stdout::new(context)?;
+    let mut line = [0; 15];
+    loop {
+        let (length, ending): (usize, &[u8]) = match input.read_line(&mut line) {
+            Ok(Some(length)) => (length, b"]\n"),
+            Ok(None) => break,
+            Err(error) if error.kind == ErrorKind::Limit => (line.len(), b"]+\n"),
+            Err(error) => return Err(error),
+        };
+        out.write_all(b"[")?;
+        out.write_all(&line[..length])?;
+        out.write_all(ending)?;
+    }
+    out.write_all(b"end\n")?;
+    // The end stays the end.
+    Ok(match input.read(&mut line)? {
+        0 => AppStatus::Success,
+        _ => AppStatus::Error,
+    })
+}
+
 fn restart(context: &Context) -> Result<AppStatus, Error> {
     flush_volume(context, &BytePath::new(b"RAM:")?)?;
     Stdout::new(context)?.write_all(b"RESULT restarting\n")?;
@@ -234,6 +294,8 @@ fn application(context: &Context) -> AppStatus {
             Some(b"10") => AppStatus::Error,
             _ => AppStatus::Fatal,
         }),
+        b"cat" => cat(context),
+        b"lines" => lines(context),
         b"restart" => restart(context),
         _ => Ok(AppStatus::Fatal),
     };

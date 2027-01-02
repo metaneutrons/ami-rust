@@ -42,6 +42,10 @@ pub struct Entry {
 }
 
 impl Entry {
+    pub(super) const fn from_raw(raw: SdkEntry) -> Self {
+        Self { raw }
+    }
+
     /// Returns the entry's name as bytes, which need not be UTF-8.
     ///
     /// For [`metadata`] it is the final component of the path, or the volume

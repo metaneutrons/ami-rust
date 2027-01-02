@@ -122,6 +122,15 @@
         "name": "assigns"
       },
       {
+        "name": "patterns"
+      },
+      {
+        "name": "patterns-forgotten"
+      },
+      {
+        "name": "requester"
+      },
+      {
         "name": "churn"
       },
       {
@@ -264,6 +273,8 @@
             "expect": [
               "RESULT output and errors in one file: ok",
               "RESULT input: ok",
+              "RESULT standard input: ok",
+              "RESULT standard input by lines: ok",
               "RESULT no such program: ok",
               "RESULT no program: ok",
               "RESULT C:AddDataTypes REFRESH: ok",
@@ -869,7 +880,7 @@
             "name": "unsupported",
             "expected_return_code": 0,
             "expect": [
-              "RESULT fs summary 5 of 5 checks passed"
+              "RESULT fs summary 1 of 1 checks passed"
             ]
           },
           {
@@ -1035,6 +1046,27 @@
             "expected_return_code": 0,
             "expect": [
               "RESULT fs summary 3 of 3 checks passed"
+            ]
+          },
+          {
+            "name": "links",
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT fs summary 34 of 34 checks passed"
+            ]
+          },
+          {
+            "name": "locks",
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT fs summary 16 of 16 checks passed"
+            ]
+          },
+          {
+            "name": "exe",
+            "expected_return_code": 0,
+            "expect": [
+              "RESULT fs summary 5 of 5 checks passed"
             ]
           },
           {

@@ -23,7 +23,7 @@ Native host build scripts and procedural macros need the normal native prerequis
 
 0.6 does not promise any of the following:
 
-- in `std`: links, file locks, `env::current_exe`, `Child::kill` and `Command::env_clear`, which return `ErrorKind::Unsupported`; and the known issues that [Rust std](/std/#known-issues) lists;
+- in `std`: links, file locks and `env::current_exe` (these three come with 0.7.0), `Child::kill` and `Command::env_clear`, which return `ErrorKind::Unsupported`; and the known issues that [Rust std](/std/#known-issues) lists;
 - a network stack: `std::net` needs AROSTCP, which the project neither ships nor starts, and traffic beyond the loopback interface, IPv6 and name servers is untested;
 - physical hardware, CPUs other than the qualified profile, or emulators other than the recorded one;
 - AArch64 beyond the experimental target, in particular Raspberry Pi hardware, and any other AROS architecture;

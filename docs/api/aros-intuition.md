@@ -42,6 +42,28 @@ fn hello_window(context: &Context) -> Result<(), aros_intuition::Error> {
 }
 ```
 
+## Questions and notices
+
+A `Requester` is a small window with a text and a row of buttons. It is available since 0.7.0.
+
+```rust
+use aros_intuition::{Error, Intuition, Requester, Window};
+
+fn may_overwrite(intuition: &Intuition<'_>, window: &Window<'_, '_>) -> Result<bool, Error> {
+    let answer = Requester::new(b"The file exists.\nReplace it?")
+        .title(b"Example")
+        .buttons(&[b"Replace", b"Cancel"])
+        .show(intuition, Some(window))?;
+    Ok(answer == 0)
+}
+```
+
+`show` waits for the choice and returns the place of the button, counted from 0 at the left. Without `buttons` there is one, `OK`, which makes a notice. Left Amiga with V stands for the first button and with B for the last one, unless the user has chosen other keys. Put the button that cancels last. The requester opens on the screen of the window, or on the default public screen with `None`. The program does nothing else until the choice is made, and its window events wait.
+
+The text can have several lines and at most 1023 bytes, the row of buttons at most 255, a title 127. They are shown as they are: a `%` is a percent sign. A button cannot contain `|`. If the requester does not fit on the screen, the result is an error and never an answer.
+
+`Intuition::beep` flashes the screens and plays the alert sound of the user.
+
 ## Waiting for a window and a timer together
 
 `Window::signal_mask` is the signal set of the window's port. Combine it with the mask of an `aros-timer` alarm and wait for both in one call, then read events until none is left:

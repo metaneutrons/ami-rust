@@ -20,6 +20,7 @@ mod m12;
 mod m13;
 mod m14;
 mod m15;
+mod m16;
 mod m2;
 mod m3;
 mod m4;
@@ -2795,6 +2796,27 @@ fn application(context: &Context) -> AppStatus {
                 success(context, b"qualification-assigns", 7)
             } else {
                 fatal(context, 128)
+            }
+        }
+        Some("patterns") => {
+            if m16::patterns(context) {
+                success(context, b"qualification-patterns", 38)
+            } else {
+                fatal(context, 129)
+            }
+        }
+        Some("patterns-forgotten") => {
+            if m16::patterns_forgotten(context) {
+                success(context, b"qualification-patterns-forgotten", 1)
+            } else {
+                fatal(context, 130)
+            }
+        }
+        Some("requester") => {
+            if m16::requester(context) {
+                success(context, b"qualification-requester", 9)
+            } else {
+                fatal(context, 131)
             }
         }
         Some("clipboard-forgotten") => {

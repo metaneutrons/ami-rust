@@ -31,7 +31,7 @@ must start there (`CD RAM:ami-rust-m1`).
   name goes to the C library unchanged.
 - `env::current_dir` returns the name of the **volume**, which is not always the name the program used:
   after `CD RAM:x` it is `RAM Disk:x`. Both name the same directory.
-- `env::temp_dir()` is `T:`. `env::home_dir()` is `None`. `env::current_exe()` is `Unsupported`.
+- `env::temp_dir()` is `T:`. `env::home_dir()` is `None`. `env::current_exe()` is the file of the program (see `exe` in `examples/std-fs`).
 - `env::split_paths` and `join_paths` use `;`, because `:` belongs to volume names.
 
 ## Modes and results

@@ -62,13 +62,14 @@ static int script_window_visible(void) {
 }
 /* A class with bit 8 set is a pointer event whose position is relative to the
    found window: non-negative values from its top left corner, negative values
-   from its right and bottom edges. */
+   from its right and bottom edges. With bit 9 set as well, x counts from the
+   middle of the window. */
 static void script_send(struct IOStdReq *io,const struct ScriptEvent *e) {
  struct InputEvent event;memset(&event,0,sizeof(event));
  int32_t x=e->x,y=e->y;
  if((e->class_&0x100) && test_script_window){
   struct Window *w=test_script_window;
-  x=(x<0?w->LeftEdge+w->Width+x:w->LeftEdge+x);y=(y<0?w->TopEdge+w->Height+y:w->TopEdge+y);
+  x=(e->class_&0x200?w->LeftEdge+w->Width/2+x:x<0?w->LeftEdge+w->Width+x:w->LeftEdge+x);y=(y<0?w->TopEdge+w->Height+y:w->TopEdge+y);
  }
  event.ie_Class=(UBYTE)(e->class_&0xff);event.ie_Code=(UWORD)e->code;event.ie_Qualifier=(UWORD)e->qualifier;
  event.ie_X=(WORD)x;event.ie_Y=(WORD)y;

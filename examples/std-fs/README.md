@@ -24,13 +24,16 @@ create, create_new), `read`, `write`, `seek`, `stream_position`, `set_len`, `syn
 In the third slice: `fs::rename`, `fs::canonicalize`, `fs::set_times`, `File::set_times` and
 `File::set_modified`.
 
-Everything else in `std::fs` returns `ErrorKind::Unsupported`, which the `unsupported` mode checks:
-`File::lock`, `try_lock` and the shared forms, `read_link`, `hard_link`, symbolic links and
-`set_times_nofollow`; setting only the access time (DOS keeps one date); and `env::current_exe`. Paths
+In the fourth slice: `fs::hard_link`, `fs::read_link`, soft links (`fs::soft_link` and
+`std::os::aros::fs::symlink`), `File::lock`, `try_lock`, the shared forms and `unlock`, and
+`env::current_exe`.
+
+Everything else in `std::fs` returns `ErrorKind::Unsupported`: `set_times_nofollow`, and setting only the
+access time, because DOS keeps one date (the `unsupported` mode checks it). Paths
 (`volume:dir/name`, `.` and `..`, the current directory) are tested by `examples/std-path`.
 
-What the file metadata contains: the size, the type (file or directory; there is no `symlink`
-without symbolic links), the read-only flag, and one date. DOS keeps one date per object, so
+What the file metadata contains: the size, the type (file, directory or
+soft link), the read-only flag, and one date. DOS keeps one date per object, so
 `modified()` and `accessed()` return the same value with a resolution of one second, and
 `created()` is `Unsupported`. The date is already converted from the DOS epoch (1978) by the C
 library, so `std` does not convert it: a file written now is within a second of `SystemTime::now`,
@@ -49,8 +52,8 @@ Each was found by this test, and each has a check that fails without the workaro
    one opened for writing. `std` refuses both with `EBADF`.
 3. **Append.** A write on a handle opened for append after a `seek` did not go to the end. `std`
    moves to the end before every write of an append handle, and holds the lock of the C library until the
-   data is written, so that threads with handles of their own do not write over each other. DOS has no such
-   lock between two programs.
+   data is written, so that threads with handles of their own do not write over each other. Two
+   programs need `File::lock` for that.
 4. **Seek past the end.** The C library extends the file at once, on both ABIs, and for a
    handle that can only read as well: a read-only `seek(Start(3000))` on a 1000-byte file made it
    3000 bytes long. On ABI-v11 it also extends by the wrong amount: `Start(n)` and `Current(n)`
@@ -168,7 +171,7 @@ All modes pass: 310 checks on ABI-v1 (x86-64 and AArch64) and 318 on ABI-v11. Th
 | `dup` | 2 | `try_clone` shares the position and survives the original |
 | `unlink` | 6 | `remove_file`, missing files, a file that is open |
 | `sync` | 3 | `flush`, `sync_all`, `sync_data` |
-| `unsupported` | 5 | the calls above return `Unsupported` |
+| `unsupported` | 1 | setting only the access time is `Unsupported` |
 | `paths` | 5 | names with spaces and dots, `NIL:`, a file at the root of a volume, a relative path |
 | `errors` | 5 | a write, `create_dir` and `remove_file` on the read-only volume give a kind and a readable message; the volume can be listed and examined |
 | `requesters` | 13 | the window pointer of the process is the same after the calls as before; the setting `std::os::aros::fs`: default, on, off, scoped, 1,000 changes, no residue |
@@ -187,6 +190,9 @@ All modes pass: 310 checks on ABI-v1 (x86-64 and AArch64) and 318 on ABI-v11. Th
 | `appends` | 1 | three threads append 200 lines each through handles of their own; no line is lost |
 | `values` | 14 | texts of negative and unknown error numbers, `set_len` and the position, `sync_all` of a handle that reads, paths that start with a colon |
 | `softlink` | 3 | a soft link made with `C:MakeLink` is a link for `symlink_metadata`; `remove_dir_all` and `remove_file` of it leave the target |
+| `links` | 34 | hard links (the same file, its first name removed, over a file, of a directory, of nothing, to another volume) and soft links (absolute, relative, one directory up, to a directory, to nothing): made, recognised, read through, read with `read_link`, listed and removed |
+| `locks` | 16 | exclusive and shared locks between two handles, duplicates, another spelling of the name, a change from shared to exclusive, waiting, another program, a program that ends with a lock, and three programs that count in one file |
+| `exe` | 5 | `current_exe` is this program, also in a thread and after a change of directory; a copy has its own name |
 | `renamedate` | 2 | the date set on an open file stays with it when it is renamed |
 | `settimes` | 23 | dates from 1978 to 2106 and past 2038, a fraction of a second, 1977, 1970 and after 2106 refused, both times, none, a directory, a missing file, `File::set_modified` (also after a change of directory, on a written file, with a later write, with a duplicate open, on a clone), now |
 

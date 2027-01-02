@@ -32,13 +32,13 @@ unsafe extern "C" {
     fn sdk_test_script_join(timeout_ms: u32) -> i32;
 }
 
-const CLASS_RAWKEY: u32 = 1;
-const CLASS_RAWMOUSE: u32 = 2;
-const IN_WINDOW: u32 = 0x100;
-const RELATIVE_MOUSE: u32 = 1 << 15;
-const LEFT_BUTTON: u32 = 0x68;
-const NO_BUTTON: u32 = 0xff;
-const UP: u32 = 0x80;
+pub(super) const CLASS_RAWKEY: u32 = 1;
+pub(super) const CLASS_RAWMOUSE: u32 = 2;
+pub(super) const IN_WINDOW: u32 = 0x100;
+pub(super) const RELATIVE_MOUSE: u32 = 1 << 15;
+pub(super) const LEFT_BUTTON: u32 = 0x68;
+pub(super) const NO_BUTTON: u32 = 0xff;
+pub(super) const UP: u32 = 0x80;
 const RETURN: u32 = 0x44;
 const ESCAPE: u32 = 0x45;
 const CURSOR_DOWN: u32 = 0x4d;
@@ -80,9 +80,37 @@ fn raw_code(byte: u8) -> Option<u32> {
     })
 }
 
-fn add(delay: u32, class: u32, code: u32, qualifier: u32, x: i32, y: i32) -> bool {
+pub(super) fn add(delay: u32, class: u32, code: u32, qualifier: u32, x: i32, y: i32) -> bool {
     // SAFETY: test-only controls of the native bridge.
     unsafe { sdk_test_script_add(delay, class, code, qualifier, x, y) == 0 }
+}
+
+/// Forgets the events of the last script.
+pub(super) fn reset() {
+    // SAFETY: test-only control of the native bridge.
+    unsafe { sdk_test_script_reset() };
+}
+
+/// Runs the script when a window with this title appears on the screen of `parent`.
+pub(super) fn start(title: &[u8], parent: &Window<'_, '_>) -> bool {
+    // SAFETY: test-only control of the native bridge; the window is open.
+    unsafe { sdk_test_script_start(title.as_ptr(), title.len(), parent.as_raw()) == 0 }
+}
+
+/// Waits for the end of the script. False if its window never appeared.
+pub(super) fn join() -> bool {
+    // SAFETY: test-only control of the native bridge.
+    unsafe { sdk_test_script_join(10_000) == 2 }
+}
+
+pub(super) fn open_input() {
+    // SAFETY: test-only control of the native bridge.
+    unsafe { sdk_test_input_open() };
+}
+
+pub(super) fn close_input() {
+    // SAFETY: test-only control of the native bridge.
+    unsafe { sdk_test_input_close() };
 }
 
 fn press(code: u32) -> bool {

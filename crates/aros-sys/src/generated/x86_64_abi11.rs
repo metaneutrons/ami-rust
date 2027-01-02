@@ -2070,7 +2070,7 @@ pub mod icon {
     }
 }
 
-/// Raw calls through the Intuition vector table: 17 functions, each an `unsafe` call
+/// Raw calls through the Intuition vector table: 21 functions, each an `unsafe` call
 /// whose requirements are listed under its `# Safety` heading.
 pub mod intuition {
     use super::*;
@@ -2442,6 +2442,100 @@ pub mod intuition {
             );
         }
         result
+    }
+
+    /// Raw `BuildEasyRequestArgs` call through Intuition vector 99 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn build_easy_request_args(
+        base: *mut Library,
+        ref_window: *mut Window,
+        easy_struct: *mut c_void,
+        idcmp: u32,
+        args: *mut c_void,
+    ) -> *mut Window {
+        let function = unsafe { vector(base, 99) };
+        let result: usize;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") ref_window as usize,
+                in("rsi") easy_struct as usize,
+                in("rdx") idcmp as usize,
+                in("rcx") args as usize,
+                lateout("rax") result,
+                clobber_abi("C"),
+            );
+        }
+        result as *mut Window
+    }
+
+    /// Raw `SysReqHandler` call through Intuition vector 100 (minimum version 36).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn sys_req_handler(
+        base: *mut Library,
+        window: *mut Window,
+        idcmp_flags_ptr: *mut u32,
+        wait_input: i16,
+    ) -> i32 {
+        let function = unsafe { vector(base, 100) };
+        let result: i32;
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") window as usize,
+                in("rsi") idcmp_flags_ptr as usize,
+                in("rdx") wait_input as usize,
+                lateout("eax") result,
+                clobber_abi("C"),
+            );
+        }
+        result
+    }
+
+    /// Raw `FreeSysRequest` call through Intuition vector 62 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn free_sys_request(base: *mut Library, window: *mut Window) {
+        let function = unsafe { vector(base, 62) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") window as usize,
+                clobber_abi("C"),
+            );
+        }
+    }
+
+    /// Raw `DisplayBeep` call through Intuition vector 16 (minimum version 0).
+    ///
+    /// # Safety
+    /// `base` and every pointer argument must satisfy the native AROS contract.
+    pub unsafe fn display_beep(base: *mut Library, screen: *mut c_void) {
+        let function = unsafe { vector(base, 16) };
+        // SAFETY: ABI-v11 uses the SysV argument registers and requires the library base in r12.
+        unsafe {
+            asm!(
+                "call {function}",
+                function = in(reg) function,
+                in("r12") base,
+                in("rdi") screen as usize,
+                clobber_abi("C"),
+            );
+        }
     }
 }
 
