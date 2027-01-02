@@ -59,7 +59,6 @@ The bridge enforces these limits; the safe crates report a refusal as an error o
 
 | Bound | Value |
 | --- | --- |
-| Command-line arguments | 32, with at most 4096 bytes in all |
 | Path or name argument | 128 bytes including the terminating NUL |
 | One file transfer | 64 KiB per call |
 | Message payload | 256 bytes |

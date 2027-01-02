@@ -45,9 +45,14 @@ impl Context {
     /// Iterates over the native `argv` entries as byte slices.
     ///
     /// The slices borrow native argument storage and are valid only while this
-    /// context is live. They are not required to be UTF-8. The runtime accepts
-    /// at most 32 arguments and at most 4096 encoded argument bytes in total,
-    /// including each argument's terminating NUL.
+    /// context is live. They are not required to be UTF-8.
+    ///
+    /// The first argument is the name of the program. When Workbench started the
+    /// program, the arguments are full paths: first that of the program, then
+    /// those of the files whose icons the user chose with it, or of the file
+    /// that the user opened. So a program that works on the files among its
+    /// arguments needs nothing else for Workbench. See also
+    /// [`from_workbench`](Self::from_workbench).
     ///
     /// # Examples
     ///
@@ -64,6 +69,18 @@ impl Context {
             context: self,
             index: 0,
         }
+    }
+
+    /// Tells whether Workbench started the program, by a double click for
+    /// example. Otherwise a shell or another program did.
+    ///
+    /// When such a program prints or reads, AROS opens a small console window
+    /// for it, which closes when the program ends. Its settings are in the tool types of its icon; see
+    /// [`program_path`](crate::program_path). Since 0.7.0; programs built with
+    /// earlier versions end with return code 10 when Workbench starts them.
+    pub fn from_workbench(&self) -> bool {
+        // SAFETY: a context exists only after `sdk_begin`.
+        unsafe { aros_sys::sdk_from_workbench() != 0 }
     }
 
     /// Emits a bounded diagnostic label and decimal code through the native
@@ -107,8 +124,7 @@ impl Context {
 ///
 /// Each item borrows the argument storage owned by the native runtime and is
 /// valid only while the [`Context`] used to create this iterator remains live.
-/// No argument bytes are copied or converted to UTF-8. The validated runtime
-/// bounds the collection to 32 arguments and 4096 encoded bytes in total.
+/// No argument bytes are copied or converted to UTF-8.
 pub struct Args<'a> {
     context: &'a Context,
     index: usize,

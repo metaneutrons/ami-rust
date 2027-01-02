@@ -31,7 +31,7 @@ If the build stops with a message about `RUSTC_WRAPPER`, see [troubleshooting](/
 ami-rust-sha256sum Work:report.txt
 ```
 
-For each file it prints the digest as 64 lowercase hexadecimal digits, two spaces and the path, in the format of the Unix `sha256sum` command. Paths are limited to 127 bytes, and the whole argument list to 4096 bytes. A file that cannot be read produces an error message on standard error; the program carries on with the remaining files and returns code 10 at the end.
+For each file it prints the digest as 64 lowercase hexadecimal digits, two spaces and the path, in the format of the Unix `sha256sum` command. Paths are limited to 127 bytes. A file that cannot be read produces an error message on standard error; the program carries on with the remaining files and returns code 10 at the end.
 
 ## Where to look in the source
 

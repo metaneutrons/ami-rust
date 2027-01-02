@@ -38,6 +38,28 @@ fn project_icon(context: &Context) -> Result<(), aros_icon::Error> {
 }
 ```
 
+## The settings of a program
+
+The user changes the settings of a program in the tool types of its own icon. `aros::program_path` gives the path to open. A program without an icon gets `Error::NotFound` and keeps its defaults.
+
+```rust
+use aros::{Context, program_path};
+use aros_icon::{DiskObject, Error, Icons};
+
+fn starts_quiet(context: &Context) -> Result<bool, Error> {
+    let mut buffer = [0; 127];
+    let length = program_path(context, &mut buffer)?;
+    let icons = Icons::open(context)?;
+    match DiskObject::open(&icons, &buffer[..length]) {
+        Ok(icon) => Ok(icon.find_tool_type(b"QUIET").is_some()),
+        Err(Error::NotFound) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+```
+
+`program_path` is available since 0.7.0.
+
 ## Drawing an icon
 
 `on_screen` finds the colors for a screen and scales the image, and then passes a `ScreenIcon` to a closure. `ScreenIcon::draw` draws the icon with its label on a canvas of that screen, as chosen or not and with or without the frame, and `area` returns the space it needs. Draw all you need within one call, because the preparation is the slow part.

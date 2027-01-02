@@ -32,7 +32,9 @@ aros::entry!(application, alloc);
 | `entry!(application, alloc)` | Also installs `ExecAllocator`; native allocation may still fail. |
 | `AppStatus` | Return `Success`, `Error`, or `Fatal` from the entry function. |
 | `Context` | Borrowed proof of the active application task. Use it to create every safe SDK handle. |
-| `Context::args()` | Iterates the arguments as borrowed bytes. The first is the program name. They need not be UTF-8, and there are at most 32 of them, 4096 bytes in total. |
+| `Context::args()` | Iterates the arguments as borrowed bytes. The first is the program name. They need not be UTF-8. When Workbench started the program, they are the full paths of the program and of the files chosen with it. |
+| `Context::from_workbench()` | Tells whether Workbench started the program (since 0.7.0). |
+| `program_path(context, out)` | The full path of the program's own file, which is also that of its icon (since 0.7.0). |
 | `Context::diagnostic(label, code)` | Emits a bounded, allocation-free diagnostic. |
 | `Context::statistics()` | Returns an `aros_sys::SdkStats` snapshot without allocating. |
 | `ExecAllocator` | Global allocator backed by public Exec allocation. Available with the default `alloc` feature. |
@@ -111,7 +113,7 @@ fn greet(context: &Context) -> Result<(), Error> {
 
 `Stdin` reads ahead, so make one and keep it. When a line is longer than the buffer,
 `read_line` fills the buffer and returns a `Limit` error; the next call goes on with
-the rest. A program that Workbench started has no standard input, and reading fails.
+the rest. For a program that Workbench started, AROS opens a window and waits for input there.
 
 ## Libraries, signals and local messages
 
